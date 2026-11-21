@@ -20,6 +20,7 @@ import {
   Newspaper,
   Megaphone,
   Mail,
+  Inbox,
   ShieldOff,
   Send,
   FileText,
@@ -75,6 +76,10 @@ export const NAV: readonly NavEntry[] = [
       { kind: 'link', name: 'Monthly transfers', href: '/admin/sponsorship/transfers', icon: Send },
     ],
   },
+
+  // The organisation's mailboxes, read and answered in one place. Admin only
+  // (not in ROLE_ALLOWED): donors' and partners' correspondence lives here.
+  { kind: 'link', name: 'Mail', href: '/admin/mail', icon: Inbox },
 
   {
     kind: 'group',

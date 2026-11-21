@@ -149,6 +149,27 @@ async def send_donation_followups(ctx: dict[str, Any]) -> None:
         db.close()
 
 
+async def sync_mailboxes(ctx: dict[str, Any]) -> None:
+    """Every 2 min, read new mail from the mailboxes connected to the console.
+
+    IMAP is blocking, so it runs in a thread; each mailbox is bounded per run
+    (see mail_console.sync.MAX_PER_FOLDER), and a first import continues on
+    the next run.
+    """
+    import asyncio
+
+    from mail_console.sync import sync_all
+
+    def _run() -> dict:
+        db = SessionLocal()
+        try:
+            return sync_all(db)
+        finally:
+            db.close()
+
+    await asyncio.to_thread(_run)
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Worker settings (consumed by `arq backend.marketing.queue.WorkerSettings`)
 # ─────────────────────────────────────────────────────────────────────
@@ -173,6 +194,7 @@ class WorkerSettings:
     cron_jobs = [
         cron(scan_outbox, second={0, 15, 30, 45}),  # every 15s
         cron(send_donation_followups, minute=set(range(0, 60, 5)), second=20),
+        cron(sync_mailboxes, minute=set(range(0, 60, 2)), second=40, timeout=600),
     ]
     redis_settings = _redis_settings()
     max_jobs = 10

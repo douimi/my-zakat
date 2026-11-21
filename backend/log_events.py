@@ -149,6 +149,21 @@ SPONSORSHIP_EVENTS = (
 )
 
 # ---------------------------------------------------------------------------
+# Mail console (mail_console/): the organisation's mailboxes, read over IMAP
+# and replied to through Resend. A failing sync is silent in the UI until
+# someone notices old mail, so it gets its own event.
+# ---------------------------------------------------------------------------
+MAIL_MAILBOX_CONNECTED = "mail.mailbox_connected"  # staff added or re-authenticated a mailbox
+MAIL_SYNCED = "mail.synced"                        # a sync run imported messages
+MAIL_SYNC_FAILED = "mail.sync_failed"              # login refused or server unreachable
+MAIL_SENT = "mail.sent"                            # staff sent, replied, forwarded or followed up
+MAIL_SEND_FAILED = "mail.send_failed"
+
+MAIL_EVENTS = (
+    MAIL_MAILBOX_CONNECTED, MAIL_SYNCED, MAIL_SYNC_FAILED, MAIL_SENT, MAIL_SEND_FAILED,
+)
+
+# ---------------------------------------------------------------------------
 # Everything else worth finding again.
 # ---------------------------------------------------------------------------
 AUTH_LOGIN = "auth.login"
@@ -175,12 +190,15 @@ REASON_EMAIL_SEND_FAILED = "email_send_failed"
 REASON_PDF_FAILED = "pdf_failed"
 REASON_DB_ERROR = "db_error"
 REASON_UNEXPECTED = "unexpected"
+REASON_MAIL_LOGIN_FAILED = "mail_login_failed"      # the mailbox password was refused
+REASON_MAIL_SERVER_ERROR = "mail_server_error"      # IMAP unreachable or misbehaving
 
 REASONS = (
     REASON_STRIPE_NOT_CONFIGURED, REASON_STRIPE_ERROR, REASON_INVALID_AMOUNT,
     REASON_CARD_DECLINED, REASON_WEBHOOK_SECRET_MISSING, REASON_BAD_SIGNATURE,
     REASON_BAD_PAYLOAD, REASON_EMAIL_SEND_FAILED, REASON_PDF_FAILED,
     REASON_DB_ERROR, REASON_UNEXPECTED,
+    REASON_MAIL_LOGIN_FAILED, REASON_MAIL_SERVER_ERROR,
 )
 
 # Every donation/payment event, for the dashboard and for tests.
@@ -203,6 +221,6 @@ PROPOSAL_EVENTS = (
     AGREEMENT_SAVED, AGREEMENT_ISSUED,
 )
 
-ALL_EVENTS = PAYMENT_EVENTS + PROPOSAL_EVENTS + SPONSORSHIP_EVENTS + (
+ALL_EVENTS = PAYMENT_EVENTS + PROPOSAL_EVENTS + SPONSORSHIP_EVENTS + MAIL_EVENTS + (
     AUTH_LOGIN, AUTH_REGISTER, REQUEST_FAILED, CONTENT_CHANGED,
 )

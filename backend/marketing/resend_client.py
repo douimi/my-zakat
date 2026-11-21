@@ -42,6 +42,9 @@ def send_email(
     attachments: list[dict[str, Any]] | None = None,
     idempotency_key: str | None = None,
     tags: list[dict[str, str]] | None = None,
+    extra_to: list[str] | None = None,
+    cc: list[str] | None = None,
+    bcc: list[str] | None = None,
 ) -> str:
     """Send a single email through Resend; return the provider message id.
 
@@ -59,13 +62,17 @@ def send_email(
 
     payload: dict[str, Any] = {
         "from": sender,
-        "to": [f"{to_name} <{to_email}>" if to_name else to_email],
+        "to": [f"{to_name} <{to_email}>" if to_name else to_email] + list(extra_to or []),
         "subject": subject,
         "html": body_html,
         "text": body_text,
     }
     if reply_to:
         payload["reply_to"] = reply_to
+    if cc:
+        payload["cc"] = list(cc)
+    if bcc:
+        payload["bcc"] = list(bcc)
     if headers:
         payload["headers"] = headers
     if tags:
@@ -95,6 +102,24 @@ def send_email(
 
     logger.info("Resend accepted email to %s (message id=%s)", to_email, message_id)
     return message_id
+
+
+def fetch_message_id(provider_id: str) -> str | None:
+    """The RFC 822 Message-ID Resend gave a sent email, if it says yet.
+
+    Needed to recognise the recipient's reply (its In-Reply-To names it).
+    Best effort: None when the API does not return it.
+    """
+    try:
+        email = resend.Emails.get(provider_id)
+    except Exception as exc:
+        logger.info("Resend: could not read back message %s: %s", provider_id, exc)
+        return None
+    value = email.get("message_id") if isinstance(email, dict) else getattr(email, "message_id", None)
+    if not value:
+        return None
+    value = str(value).strip()
+    return value if value.startswith("<") else "<%s>" % value
 
 
 def encode_attachment(filename: str, file_bytes: bytes, content_type: str = "application/octet-stream") -> dict[str, Any]:

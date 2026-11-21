@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, BigInteger, String, Text, Float, Date, DateTime, Boolean, ForeignKey, UniqueConstraint, JSON, text
+from sqlalchemy import Column, Integer, BigInteger, String, Text, Float, Date, DateTime, Boolean, ForeignKey, UniqueConstraint, Index, JSON, text
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.sql import func
 from database import Base
@@ -1304,3 +1304,92 @@ class SponsorshipPayout(Base):
     disbursement_id = Column(
         Integer, ForeignKey("sponsorship_disbursements.id", ondelete="SET NULL"), nullable=True,
     )
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Mail console (migration 44): the organisation's mailboxes, read over IMAP,
+# replied to through Resend. See mail_console/.
+# ─────────────────────────────────────────────────────────────────────
+
+class Mailbox(Base):
+    __tablename__ = "mailboxes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    email = Column(String(255), nullable=False, unique=True)
+    display_name = Column(String(200), nullable=True)
+    signature = Column(Text, nullable=True)
+    imap_host = Column(String(255), nullable=False)
+    imap_port = Column(Integer, nullable=False, default=993)
+    imap_username = Column(String(255), nullable=False)
+    imap_password_enc = Column(Text, nullable=False)  # never returned by the API
+    inbox_folder = Column(String(255), nullable=False, default="INBOX")
+    sent_folder = Column(String(255), nullable=True)  # detected on first sync
+    import_since = Column(Date, nullable=False)
+    is_active = Column(Boolean, nullable=False, default=True)
+    last_sync_at = Column(DateTime, nullable=True)
+    last_sync_error = Column(Text, nullable=True)
+    sync_started_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MailFolderState(Base):
+    __tablename__ = "mail_folder_states"
+
+    mailbox_id = Column(Integer, ForeignKey("mailboxes.id", ondelete="CASCADE"), primary_key=True)
+    folder = Column(String(255), primary_key=True)
+    uidvalidity = Column(BigInteger, nullable=True)
+    last_uid = Column(BigInteger, nullable=False, default=0)
+
+
+class MailThread(Base):
+    __tablename__ = "mail_threads"
+
+    id = Column(Integer, primary_key=True, index=True)
+    mailbox_id = Column(Integer, ForeignKey("mailboxes.id", ondelete="CASCADE"), nullable=False, index=True)
+    subject = Column(Text, nullable=True)
+    subject_key = Column(String(255), nullable=True)
+    counterpart_email = Column(String(255), nullable=True)
+    counterpart_name = Column(String(255), nullable=True)
+    last_message_at = Column(DateTime, nullable=True)
+    last_direction = Column(String(3), nullable=True)  # in | out
+    message_count = Column(Integer, nullable=False, default=0)
+    unread_count = Column(Integer, nullable=False, default=0)
+    snippet = Column(Text, nullable=True)
+    is_closed = Column(Boolean, nullable=False, default=False)
+    follow_up_at = Column(DateTime, nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class MailMessage(Base):
+    __tablename__ = "mail_messages"
+    __table_args__ = (
+        Index("uq_mail_messages_uid", "mailbox_id", "folder", "uid", unique=True,
+              postgresql_where=text("uid IS NOT NULL"), sqlite_where=text("uid IS NOT NULL")),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    mailbox_id = Column(Integer, ForeignKey("mailboxes.id", ondelete="CASCADE"), nullable=False, index=True)
+    thread_id = Column(Integer, ForeignKey("mail_threads.id", ondelete="CASCADE"), nullable=False, index=True)
+    folder = Column(String(255), nullable=True)
+    uid = Column(BigInteger, nullable=True)
+    message_id = Column(Text, nullable=True)
+    in_reply_to = Column(Text, nullable=True)
+    references_header = Column(Text, nullable=True)
+    direction = Column(String(3), nullable=False)  # in | out
+    from_email = Column(String(255), nullable=True)
+    from_name = Column(String(255), nullable=True)
+    to_addrs = Column(JSONType, nullable=False, default=list)  # [{"name", "email"}]
+    cc_addrs = Column(JSONType, nullable=False, default=list)
+    reply_to_addrs = Column(JSONType, nullable=False, default=list)  # where a reply should go
+    subject = Column(Text, nullable=True)
+    sent_at = Column(DateTime, nullable=True)
+    snippet = Column(String(300), nullable=True)
+    body_text = Column(Text, nullable=True)
+    body_html = Column(Text, nullable=True)
+    attachments = Column(JSONType, nullable=False, default=list)  # [{"index", "filename", "content_type", "size"}]
+    is_read = Column(Boolean, nullable=False, default=False)
+    outbox_id = Column(Integer, ForeignKey("email_outbox.id", ondelete="SET NULL"), nullable=True)
+    sent_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)

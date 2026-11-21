@@ -18,6 +18,7 @@ from s3_service import ensure_bucket_exists
 from audit_middleware import AuditMiddleware
 from routers import auth, admin, donations, events, stories, contact, testimonials, subscriptions, volunteers, settings, user, slideshow, urgent_needs, media, static_files, gallery, program_categories, programs, cleanup, s3_media, campaigns, marketing, marketing_templates, marketing_segments, marketing_campaigns, fundraising_projects, tracking, project_proposals, proposal_portal, media_library, media_library_files, nisab
 from routers import sponsorship_public, sponsorship_portal, sponsorship_admin
+from routers import mail as mail_router
 
 # Check if running in test mode
 TESTING_MODE = os.getenv("TESTING", "false").lower() == "true"
@@ -250,6 +251,7 @@ app.include_router(nisab.router, prefix="/api/nisab", tags=["nisab"])
 app.include_router(sponsorship_portal.router, prefix="/api/sponsorship/portal", tags=["sponsorship-portal"])
 app.include_router(sponsorship_admin.router, prefix="/api/sponsorship/admin", tags=["sponsorship-admin"])
 app.include_router(sponsorship_public.router, prefix="/api/sponsorship", tags=["sponsorship"])
+app.include_router(mail_router.router, prefix="/api/mail", tags=["mail"])
 
 @app.get("/")
 async def root():
