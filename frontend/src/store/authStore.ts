@@ -51,7 +51,7 @@ function buildAuthState(user: User | null) {
   }
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
+const SIGNED_OUT = {
   user: null,
   token: null,
   isAuthenticated: false,
@@ -59,7 +59,41 @@ export const useAuthStore = create<AuthState>((set) => ({
   isManager: false,
   isFieldStaff: false,
   isStaff: false,
-  role: 'user',
+  role: 'user' as Role,
+}
+
+/**
+ * The session saved by login(), read synchronously.
+ *
+ * The store starts from it, so the very first render already knows who is
+ * signed in. Restoring it later (in an effect) let AdminRoute see a signed-out
+ * user for one render on every reload: /admin/... bounced to /login, which then
+ * sent the signed-in user to the home page.
+ */
+function readStoredSession() {
+  if (typeof window === 'undefined') return SIGNED_OUT
+  try {
+    // The previous auth system's format: App clears it and asks to sign in again.
+    if (localStorage.getItem('user_type') === 'admin' || localStorage.getItem('admin_data')) return SIGNED_OUT
+    const token = localStorage.getItem('auth_token')
+    const userData = localStorage.getItem('user_data')
+    if (!token || !userData) return SIGNED_OUT
+    const user = JSON.parse(userData) as User
+    return { user, token, isAuthenticated: true, ...buildAuthState(user) }
+  } catch (error) {
+    console.error('Error parsing user data:', error)
+    try {
+      localStorage.removeItem('auth_token')
+      localStorage.removeItem('user_data')
+    } catch {
+      // storage unavailable: stay signed out
+    }
+    return SIGNED_OUT
+  }
+}
+
+export const useAuthStore = create<AuthState>((set) => ({
+  ...readStoredSession(),
 
   login: (user, token) => {
     if (typeof window !== 'undefined') {
@@ -95,25 +129,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   initFromStorage: () => {
-    if (typeof window !== 'undefined') {
-      const token = localStorage.getItem('auth_token')
-      const userData = localStorage.getItem('user_data')
-
-      if (token && userData) {
-        try {
-          const user = JSON.parse(userData)
-          set({
-            user,
-            token,
-            isAuthenticated: true,
-            ...buildAuthState(user),
-          })
-        } catch (error) {
-          console.error('Error parsing user data:', error)
-          localStorage.removeItem('auth_token')
-          localStorage.removeItem('user_data')
-        }
-      }
-    }
+    const session = readStoredSession()
+    if (session.isAuthenticated) set(session)
   },
 }))
