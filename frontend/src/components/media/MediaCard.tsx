@@ -19,19 +19,40 @@ export function formatBytes(bytes: number): string {
 interface MediaCardProps {
   asset: MediaAsset
   onSelect: (asset: MediaAsset) => void
+  /** Multi-selection (downloads, and later social publishing). Without
+   *  onToggleSelect the card has no checkbox. */
+  selected?: boolean
+  onToggleSelect?: (asset: MediaAsset) => void
 }
 
-const MediaCard = ({ asset, onSelect }: MediaCardProps) => {
+const MediaCard = ({ asset, onSelect, selected = false, onToggleSelect }: MediaCardProps) => {
   const status = STATUS_META[asset.status]
   const StatusIcon = status.icon
   const label = asset.title || asset.filename
 
   return (
+    // The checkbox sits beside the card's button, not inside it: an input
+    // nested in a <button> is invalid and its clicks would open the drawer.
+    <div className="relative">
+    {onToggleSelect && (
+      <label className="absolute top-2 left-2 z-10 bg-white/90 rounded p-1 shadow-sm cursor-pointer">
+        <input
+          type="checkbox"
+          checked={selected}
+          onChange={() => onToggleSelect(asset)}
+          aria-label={`Select ${label}`}
+          className="w-4 h-4 accent-primary-600 cursor-pointer"
+        />
+      </label>
+    )}
     <button
       type="button"
       onClick={() => onSelect(asset)}
       aria-label={label}
-      className="group text-left bg-white rounded-lg border border-gray-200 overflow-hidden hover:border-primary-400 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-primary-500"
+      className={clsx(
+        'group w-full text-left bg-white rounded-lg border overflow-hidden hover:border-primary-400 hover:shadow-md transition focus:outline-none focus:ring-2 focus:ring-primary-500',
+        selected ? 'border-primary-500 ring-2 ring-primary-500' : 'border-gray-200'
+      )}
     >
       <div className="aspect-square bg-gray-100 flex items-center justify-center overflow-hidden">
         {asset.thumbnail_url ? (
@@ -66,6 +87,7 @@ const MediaCard = ({ asset, onSelect }: MediaCardProps) => {
         </div>
       </div>
     </button>
+    </div>
   )
 }
 

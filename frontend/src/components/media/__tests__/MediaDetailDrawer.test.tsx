@@ -30,7 +30,7 @@ const asset: MediaAsset = {
   content_type: 'image/jpeg', size_bytes: 2048, width: 800, height: 600, duration_seconds: null,
   title: null, description: null, tags: [], status: 'private', review_note: null,
   reviewed_at: null, created_at: '2026-03-14T10:00:00Z', updated_at: '2026-03-14T10:00:00Z',
-  url: '/api/media-library/1/file', thumbnail_url: '/api/media-library/1/thumb',
+  url: '/api/media-library/1/file', thumbnail_url: '/api/media-library/1/thumb', has_original: false, original_size_bytes: null, original_content_type: null, original_url: null,
 }
 
 const detail = (overrides: Partial<MediaAsset> = {}) =>

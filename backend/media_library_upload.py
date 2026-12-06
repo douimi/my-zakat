@@ -56,6 +56,7 @@ from typing import Callable, Optional
 
 from logging_config import get_logger
 from media_library_service import (
+    build_original_key,
     build_thumbnail_key,
     canonical_content_type,
     is_allow_listed_content_type,
@@ -115,6 +116,11 @@ class ProcessedUpload:
     height: Optional[int]
     thumbnail_bytes: Optional[bytes]
     checksum: str
+    # The upload exactly as it arrived -- before compression, EXIF stripping
+    # or transcoding -- and the type its bytes sniffed to. Stored privately by
+    # store_original(); never served publicly (it can carry GPS coordinates).
+    original_content: bytes = b""
+    original_content_type: str = ""
 
 
 def process_upload_bytes(
@@ -190,6 +196,9 @@ def process_upload_bytes(
     # canonical type, derived from the bytes rather than the caller.
     media_type = media_type_of(sniffed_content_types)
     content_type = declared if declared in sniffed_content_types else canonical_content_type(sniffed_content_types)
+    # Captured before either branch below rebinds content/content_type: the
+    # original is the bytes as uploaded, labelled with what they sniffed to.
+    original_content, original_content_type = content, content_type
     width = height = None
     thumbnail_bytes = None
 
@@ -226,7 +235,30 @@ def process_upload_bytes(
         height=height,
         thumbnail_bytes=thumbnail_bytes,
         checksum=checksum,
+        original_content=original_content,
+        original_content_type=original_content_type,
     )
+
+
+def store_original(
+    processed: ProcessedUpload,
+    object_key: str,
+    *,
+    upload_file_fn: Optional[Callable[..., str]] = None,
+) -> str:
+    """Write the untouched upload beside its web copy; return its key.
+
+    Called before store_processed_upload(), and not best-effort: a staff
+    member who uploads expects the original to be kept, so a failure here
+    fails the upload (the caller sees the exception) rather than quietly
+    keeping only the re-encoded copy. The key sits under "originals/", a
+    prefix no public route serves.
+    """
+    upload_file_fn = upload_file_fn or upload_file
+    original_key = build_original_key(object_key)
+    upload_file_fn(processed.original_content, original_key,
+                   content_type=processed.original_content_type)
+    return original_key
 
 
 def store_processed_upload(
@@ -268,6 +300,7 @@ def cleanup_upload_artifacts(
     *,
     context: str = "Insert failed",
     delete_file_fn: Optional[Callable[..., bool]] = None,
+    original_key: Optional[str] = None,
 ) -> None:
     """Best-effort compensating delete for objects store_processed_upload()
     wrote, when nothing ends up pointing at them.
@@ -311,3 +344,5 @@ def cleanup_upload_artifacts(
         logger.error("%s and S3 cleanup also failed; orphan object left at %s", context, object_key)
     if thumbnail_key and not delete_file_fn(thumbnail_key, cleanup_db=False):
         logger.error("%s and S3 cleanup also failed; orphan thumbnail left at %s", context, thumbnail_key)
+    if original_key and not delete_file_fn(original_key, cleanup_db=False):
+        logger.error("%s and S3 cleanup also failed; orphan original left at %s", context, original_key)

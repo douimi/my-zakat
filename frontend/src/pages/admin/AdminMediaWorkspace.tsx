@@ -4,9 +4,11 @@ import MediaFilters from '../../components/media/MediaFilters'
 import MediaGrid from '../../components/media/MediaGrid'
 import MediaUploader from '../../components/media/MediaUploader'
 import MediaDetailDrawer from '../../components/media/MediaDetailDrawer'
+import MediaSelectionBar, { useMediaSelection } from '../../components/media/MediaSelectionBar'
+import { useAuthStore } from '../../store/authStore'
 import ProjectFolderList, { type FolderSelection } from '../../components/media/ProjectFolderList'
 import { PageHeader } from '../../components/admin'
-import { FolderOpen } from 'lucide-react'
+import { Download, FolderOpen } from 'lucide-react'
 import {
   mediaLibraryApi, type ListQuery, type MediaAsset, type ProjectFolder,
 } from '../../utils/mediaLibraryApi'
@@ -15,6 +17,8 @@ const PAGE_SIZE = 48
 
 const AdminMediaWorkspace = () => {
   const { showError } = useToast()
+  const { user } = useAuthStore()
+  const selection = useMediaSelection()
   const [query, setQuery] = useState<ListQuery>({
     q: '', type: 'all', status: 'all', sort: 'created_at', order: 'desc', page: 1,
   })
@@ -56,8 +60,14 @@ const AdminMediaWorkspace = () => {
   const refresh = () => { load(); loadFolders() }
   const openFolder = (value: FolderSelection) => {
     setFolder(value)
+    selection.clear()
     setQuery((c) => ({ ...c, page: 1 }))
   }
+
+  // The open folder, or the whole workspace when no folder is open.
+  const folderZipUrl = folder !== null
+    ? mediaLibraryApi.originalsZipUrl({ projectId: folder })
+    : user ? mediaLibraryApi.originalsZipUrl({ ownerId: user.id }) : null
 
   // Any filter change resets to page 1; an explicit page change does not.
   const patchQuery = (patch: Partial<ListQuery>) =>
@@ -88,15 +98,33 @@ const AdminMediaWorkspace = () => {
 
           <MediaFilters query={query} onChange={patchQuery} showStatusFilter />
 
-          <p className="text-sm text-gray-500">
-            {total} item{total === 1 ? '' : 's'}
-          </p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-gray-500">
+              {total} item{total === 1 ? '' : 's'}
+            </p>
+            {total > 0 && folderZipUrl && (
+              <a href={folderZipUrl} download
+                className="inline-flex items-center gap-1.5 text-sm text-primary-700 hover:text-primary-900">
+                <Download className="w-4 h-4" />
+                {folder !== null ? 'Download originals of this folder' : 'Download all my originals'}
+              </a>
+            )}
+          </div>
 
           <MediaGrid
             items={items}
             loading={loading}
             onSelect={(asset) => setSelectedId(asset.id)}
             emptyHint="Drop a photo or video above to add your first item."
+            selectedIds={selection.selectedIds}
+            onToggleSelect={selection.toggle}
+          />
+
+          <MediaSelectionBar
+            selectedIds={selection.selectedIds}
+            pageItems={items}
+            onSelectAll={selection.selectAll}
+            onClear={selection.clear}
           />
 
           {pageCount > 1 && (

@@ -56,6 +56,7 @@ from media_library_upload import (
     ContentTypeMismatch,
     cleanup_upload_artifacts,
     process_upload_bytes,
+    store_original,
     store_processed_upload,
 )
 from models import MediaAsset, ProjectProposal, ProposalVersion, User
@@ -367,7 +368,16 @@ async def upload_media(
     # nothing is not. Writing to S3 only after the duplicate-checksum check
     # above is what keeps a rejected duplicate from leaving an orphan too —
     # see media_library_upload's module docstring.
-    thumbnail_key = store_processed_upload(processed, object_key)
+    # The untouched upload first: if keeping it fails, the upload fails, and
+    # nothing else has been written yet. If the web copy then fails, the
+    # original is removed so no object is left with no row pointing at it.
+    original_key = store_original(processed, object_key)
+    try:
+        thumbnail_key = store_processed_upload(processed, object_key)
+    except Exception:
+        cleanup_upload_artifacts(object_key, None, context="Web copy upload failed",
+                                 original_key=original_key)
+        raise
 
     asset = MediaAsset(
         project_id=resolved_project_id,
@@ -387,6 +397,9 @@ async def upload_media(
         width=processed.width,
         height=processed.height,
         thumbnail_key=thumbnail_key,
+        original_key=original_key,
+        original_content_type=processed.original_content_type,
+        original_size_bytes=len(processed.original_content),
         checksum_sha256=checksum,
         title=(title or None),
         description=(description or None),
@@ -403,7 +416,7 @@ async def upload_media(
         db.rollback()
         # S3 first, row second (see the comment above store_processed_upload()):
         # a failed insert must not leave an object with nothing pointing at it.
-        cleanup_upload_artifacts(object_key, thumbnail_key)
+        cleanup_upload_artifacts(object_key, thumbnail_key, original_key=original_key)
         logger.error("Could not index uploaded media %s: %s", object_key, exc)
         raise HTTPException(status_code=500, detail="Could not save the uploaded file.") from exc
 
@@ -997,6 +1010,7 @@ async def delete_media(
 
     object_key = asset.object_key
     thumbnail_key = asset.thumbnail_key
+    original_key = asset.original_key
     # Captured before the commit below: reading current_user.email afterwards
     # would find the instance expired and force a needless re-SELECT just for
     # this log line.
@@ -1022,7 +1036,8 @@ async def delete_media(
     # no awareness of media_assets, so it can never discover an S3 object
     # with no row pointing at it. The only recovery path for that orphan is
     # the ERROR log line below, which names the key.
-    cleanup_upload_artifacts(object_key, thumbnail_key, context=f"Deleted media {asset_id}")
+    cleanup_upload_artifacts(object_key, thumbnail_key, context=f"Deleted media {asset_id}",
+                             original_key=original_key)
 
     logger.info(
         "Media %s deleted by %s (role=%s)",

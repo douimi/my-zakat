@@ -26,6 +26,11 @@ export interface MediaAsset {
   updated_at: string
   url: string
   thumbnail_url: string | null
+  /** False for media uploaded before originals were kept: only the web copy exists. */
+  has_original: boolean
+  original_size_bytes: number | null
+  original_content_type: string | null
+  original_url: string | null
 }
 
 export interface MediaAssetDetail extends MediaAsset {
@@ -181,6 +186,22 @@ export const mediaLibraryApi = {
   /** Absolute URL — <img> and <video> cannot use the relative API path in dev. */
   fileUrl(id: number): string {
     return getStaticFileUrl(`/api/media-library/${id}/file`)
+  },
+
+  /** The untouched upload, as a download. Works from a plain link: the
+   *  server reads the media_session cookie. */
+  originalUrl(id: number): string {
+    return getStaticFileUrl(`/api/media-library/${id}/original`)
+  },
+
+  /** A ZIP of originals: a selection, a project folder or a workspace. Media
+   *  with no original contributes its web copy, named "…_web". */
+  originalsZipUrl(scope: { ids?: number[]; projectId?: number | 'unassigned'; ownerId?: number | 'unassigned' }): string {
+    const params = new URLSearchParams()
+    if (scope.ids?.length) params.set('ids', scope.ids.join(','))
+    if (scope.projectId !== undefined) params.set('project_id', String(scope.projectId))
+    if (scope.ownerId !== undefined) params.set('owner_id', String(scope.ownerId))
+    return getStaticFileUrl(`/api/media-library/originals/zip?${params.toString()}`)
   },
 
   thumbUrl(id: number, width?: number): string {

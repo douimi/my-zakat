@@ -10,6 +10,8 @@ vi.mock('../../../utils/mediaLibraryApi', () => ({
     workspaces: vi.fn(),
     projects: vi.fn(),
     thumbUrl: (id: number) => `http://api.test/api/media-library/${id}/thumb`,
+    originalsZipUrl: (scope: { ids?: number[]; projectId?: unknown; ownerId?: unknown }) =>
+      `zip?ids=${scope.ids?.join(',') ?? ''}&project=${scope.projectId ?? ''}&owner=${scope.ownerId ?? ''}`,
   },
 }))
 
@@ -54,7 +56,7 @@ const makeAsset = (overrides: Partial<MediaAsset> = {}): MediaAsset => ({
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
   url: '/api/media-library/1/file',
-  thumbnail_url: null,
+  thumbnail_url: null, has_original: false, original_size_bytes: null, original_content_type: null, original_url: null,
   ...overrides,
 })
 
@@ -248,5 +250,40 @@ describe('AdminMediaLibrary', () => {
     expect(screen.getByText('Every project')).toBeInTheDocument()
     fireEvent.click(screen.getByRole('button', { name: 'People' }))
     expect(screen.getByText('Every workspace')).toBeInTheDocument()
+  })
+
+  it('downloads the originals of the checked cards as one ZIP', async () => {
+    vi.mocked(mediaLibraryApi.list).mockResolvedValue({
+      items: [makeAsset({ id: 1, filename: 'a.jpg' }), makeAsset({ id: 2, filename: 'b.jpg' })],
+      total: 2, page: 1, page_size: 48,
+    })
+    render(<AdminMediaLibrary />)
+
+    expect(screen.queryByRole('region', { name: /selected media/i })).not.toBeInTheDocument()
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Select a.jpg' }))
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Select b.jpg' }))
+
+    const bar = screen.getByRole('region', { name: /selected media/i })
+    expect(within(bar).getByText('2 selected')).toBeInTheDocument()
+    expect(within(bar).getByRole('link', { name: /download originals/i }))
+      .toHaveAttribute('href', 'zip?ids=1,2&project=&owner=')
+
+    fireEvent.click(within(bar).getByRole('button', { name: /clear selection/i }))
+    expect(screen.queryByRole('region', { name: /selected media/i })).not.toBeInTheDocument()
+  })
+
+  it('offers the originals of an open project folder, never of the whole library', async () => {
+    vi.mocked(mediaLibraryApi.projects).mockResolvedValue({ projects: [makeFolder()] })
+    vi.mocked(mediaLibraryApi.list).mockResolvedValue({
+      items: [makeAsset()], total: 1, page: 1, page_size: 48,
+    })
+    render(<AdminMediaLibrary />)
+
+    await screen.findByRole('checkbox', { name: 'Select photo.jpg' })
+    expect(screen.queryByRole('link', { name: /originals of this/i })).not.toBeInTheDocument()
+
+    fireEvent.click(await screen.findByText('Rice distribution'))
+    expect(await screen.findByRole('link', { name: /download originals of this folder/i }))
+      .toHaveAttribute('href', 'zip?ids=&project=5&owner=')
   })
 })

@@ -340,6 +340,24 @@ def download_file(object_key: str) -> Optional[bytes]:
         return None
 
 
+def iter_file_chunks(object_key: str, chunk_size: int = 1024 * 1024):
+    """Yield an object's bytes in chunks, without holding it all in memory.
+
+    For downloads of originals, which can be multi-gigabyte videos: unlike
+    download_file(), nothing here reads the whole body at once. Raises
+    whatever boto raises if the object is missing; callers check first.
+    """
+    client = get_s3_client()
+    response = client.get_object(Bucket=S3_BUCKET_NAME, Key=object_key)
+    body = response['Body']
+    try:
+        for chunk in body.iter_chunks(chunk_size):
+            if chunk:
+                yield chunk
+    finally:
+        body.close()
+
+
 def get_file_info(object_key: str) -> Optional[dict]:
     """
     Get file metadata from S3

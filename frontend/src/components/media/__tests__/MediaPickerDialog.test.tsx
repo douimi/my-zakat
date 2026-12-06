@@ -13,7 +13,7 @@ const asset = (id: number, filename: string) => ({
   duration_seconds: null, title: null, description: null, tags: [],
   status: 'public', review_note: null, reviewed_at: null,
   created_at: '2026-01-01T00:00:00Z', updated_at: '2026-01-01T00:00:00Z',
-  url: `/api/media-library/${id}/file`, thumbnail_url: `/api/media-library/${id}/thumb`,
+  url: `/api/media-library/${id}/file`, thumbnail_url: `/api/media-library/${id}/thumb`, has_original: false, original_size_bytes: null, original_content_type: null, original_url: null,
 })
 
 describe('MediaPickerDialog', () => {

@@ -562,6 +562,20 @@ def build_thumbnail_key(object_key: str) -> str:
     return f"{prefix}{stem}_thumb.jpg"
 
 
+ORIGINALS_PREFIX = "originals/"
+
+
+def build_original_key(object_key: str) -> str:
+    """Where the untouched upload lives: the web copy's key under "originals/".
+
+    The web copy's key already carries a random name and the uploaded file's
+    own extension, so prefixing it keeps both, and keeps the pair findable
+    from either side. "originals/" is deliberately outside "images/" and
+    "videos/", the only prefixes the legacy public routes serve.
+    """
+    return f"{ORIGINALS_PREFIX}{object_key}"
+
+
 def asset_file_url(asset_id: int) -> str:
     """The public path an asset's bytes are served from.
 
@@ -605,5 +619,11 @@ def serialize_asset(asset: "MediaAsset") -> dict:
         "created_at": asset.created_at,
         "updated_at": asset.updated_at,
         "url": asset_file_url(asset.id),
+        # Only the fact that an original exists and how big it is -- never
+        # its key: nothing outside the download route should address it.
+        "has_original": bool(asset.original_key),
+        "original_size_bytes": asset.original_size_bytes,
+        "original_content_type": asset.original_content_type,
+        "original_url": f"/api/media-library/{asset.id}/original" if asset.original_key else None,
         "thumbnail_url": f"/api/media-library/{asset.id}/thumb" if has_thumbnail else None,
     }

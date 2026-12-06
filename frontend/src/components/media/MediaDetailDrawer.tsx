@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { X, Trash2, Send, Globe, Undo2, RotateCcw } from 'lucide-react'
+import { X, Trash2, Send, Globe, Undo2, RotateCcw, Download } from 'lucide-react'
 import { useToast } from '../../contexts/ToastContext'
 import {
   mediaLibraryApi, type MediaAssetDetail, type ProjectFolder, type Workspace,
@@ -147,6 +147,22 @@ const MediaDetailDrawer = ({
               {asset.width && <div className="flex justify-between"><dt>Dimensions</dt><dd>{asset.width} × {asset.height}</dd></div>}
               <div className="flex justify-between"><dt>Status</dt><dd className="capitalize">{asset.status}</dd></div>
             </dl>
+
+            {asset.has_original ? (
+              <a href={mediaLibraryApi.originalUrl(asset.id)} download
+                className="btn-secondary w-full inline-flex items-center justify-center gap-2">
+                <Download className="w-4 h-4" />
+                Download original
+                {asset.original_size_bytes != null && (
+                  <span className="text-gray-500 font-normal">({formatBytes(asset.original_size_bytes)})</span>
+                )}
+              </a>
+            ) : (
+              <p className="text-xs text-gray-500">
+                The original file was not kept: this was uploaded before originals were stored.
+                Only the web copy above exists.
+              </p>
+            )}
 
             {asset.review_note && (
               <p className="text-sm bg-amber-50 border border-amber-200 text-amber-900 rounded-lg p-3">

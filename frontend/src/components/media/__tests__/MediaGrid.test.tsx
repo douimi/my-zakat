@@ -24,7 +24,7 @@ const asset = (overrides: Partial<MediaAsset> = {}): MediaAsset => ({
   created_at: '2026-03-14T10:00:00Z',
   updated_at: '2026-03-14T10:00:00Z',
   url: '/api/media-library/1/file',
-  thumbnail_url: '/api/media-library/1/thumb',
+  thumbnail_url: '/api/media-library/1/thumb', has_original: false, original_size_bytes: null, original_content_type: null, original_url: null,
   ...overrides,
 })
 

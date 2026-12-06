@@ -9,6 +9,8 @@ vi.mock('../../../utils/mediaLibraryApi', () => ({
     list: vi.fn(),
     projects: vi.fn(),
     upload: vi.fn(),
+    originalsZipUrl: (scope: { ids?: number[]; projectId?: unknown; ownerId?: unknown }) =>
+      `zip?ids=${scope.ids?.join(',') ?? ''}&project=${scope.projectId ?? ''}&owner=${scope.ownerId ?? ''}`,
   },
 }))
 
@@ -53,7 +55,7 @@ const makeAsset = (overrides: Partial<MediaAsset> = {}): MediaAsset => ({
   created_at: '2026-01-01T00:00:00Z',
   updated_at: '2026-01-01T00:00:00Z',
   url: '/api/media-library/1/file',
-  thumbnail_url: null,
+  thumbnail_url: null, has_original: false, original_size_bytes: null, original_content_type: null, original_url: null,
   ...overrides,
 })
 

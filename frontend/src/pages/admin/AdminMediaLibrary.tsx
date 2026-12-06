@@ -5,10 +5,11 @@ import { useAuthStore } from '../../store/authStore'
 import MediaFilters from '../../components/media/MediaFilters'
 import MediaGrid from '../../components/media/MediaGrid'
 import MediaDetailDrawer from '../../components/media/MediaDetailDrawer'
+import MediaSelectionBar, { useMediaSelection } from '../../components/media/MediaSelectionBar'
 import { formatBytes } from '../../components/media/MediaCard'
 import ProjectFolderList, { type FolderSelection } from '../../components/media/ProjectFolderList'
 import { PageHeader } from '../../components/admin'
-import { Layers } from 'lucide-react'
+import { Download, Layers } from 'lucide-react'
 import {
   mediaLibraryApi,
   type ListQuery,
@@ -22,6 +23,7 @@ const PAGE_SIZE = 48
 const AdminMediaLibrary = () => {
   const { showError } = useToast()
   const { user } = useAuthStore()
+  const selection = useMediaSelection()
   const [tab, setTab] = useState<'all' | 'review'>('all')
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [ownerId, setOwnerId] = useState<number | 'unassigned' | null>(null)
@@ -88,17 +90,26 @@ const AdminMediaLibrary = () => {
   // One axis at a time. Switching clears the other filter, so the grid never
   // silently shows "this project AND this person" with only one of them visible.
   const switchBrowse = (value: 'project' | 'person') => {
+    selection.clear()
     setBrowseBy(value)
     setFolder(null)
     setOwnerId(null)
     setQuery((c) => ({ ...c, page: 1 }))
   }
   const openFolder = (value: FolderSelection) => {
+    selection.clear()
     setFolder(value)
     setQuery((c) => ({ ...c, page: 1 }))
   }
   const patchQuery = (patch: Partial<ListQuery>) =>
     setQuery((current) => ({ ...current, ...patch, page: patch.page ?? 1 }))
+
+  // A ZIP of the open project folder or person's workspace. Not offered for
+  // "everything": that would be the whole library in one download.
+  const scopeZipUrl = tab !== 'all' ? null
+    : folder !== null ? mediaLibraryApi.originalsZipUrl({ projectId: folder })
+    : ownerId !== null ? mediaLibraryApi.originalsZipUrl({ ownerId })
+    : null
 
   const pendingTotal = workspaces.reduce((sum, w) => sum + w.submitted_count, 0)
   const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE))
@@ -116,7 +127,7 @@ const AdminMediaLibrary = () => {
           <button
             key={value}
             type="button"
-            onClick={() => { setTab(value); setQuery((c) => ({ ...c, page: 1 })) }}
+            onClick={() => { setTab(value); selection.clear(); setQuery((c) => ({ ...c, page: 1 })) }}
             className={clsx(
               'px-4 py-2 text-sm font-medium border-b-2 -mb-px whitespace-nowrap',
               tab === value
@@ -148,7 +159,7 @@ const AdminMediaLibrary = () => {
               <ProjectFolderList folders={folders} selected={folder} onSelect={openFolder} />
             ) : (
             <div className="flex gap-2 overflow-x-auto pb-1 md:block md:space-y-1 md:overflow-visible md:pb-0">
-            <button type="button" onClick={() => setOwnerId(null)}
+            <button type="button" onClick={() => { selection.clear(); setOwnerId(null) }}
               className={clsx('shrink-0 md:w-full text-left px-3 py-2 rounded-lg text-sm border md:border-0 whitespace-nowrap md:whitespace-normal',
                 ownerId === null ? 'bg-primary-50 text-primary-800 font-medium border-primary-200' : 'border-gray-200 hover:bg-gray-50')}>
               Every workspace
@@ -156,7 +167,7 @@ const AdminMediaLibrary = () => {
             {workspaces.map((workspace) => {
               const value = workspace.owner_id ?? 'unassigned'
               return (
-                <button key={String(value)} type="button" onClick={() => setOwnerId(value)}
+                <button key={String(value)} type="button" onClick={() => { selection.clear(); setOwnerId(value) }}
                   className={clsx('shrink-0 max-w-[14rem] md:max-w-none md:w-full text-left px-3 py-2 rounded-lg text-sm border md:border-0',
                     ownerId === value ? 'bg-primary-50 text-primary-800 font-medium border-primary-200' : 'border-gray-200 hover:bg-gray-50')}>
                   <span className="block truncate">{workspace.owner_name}</span>
@@ -174,13 +185,31 @@ const AdminMediaLibrary = () => {
 
         <div className="flex-1 space-y-4 min-w-0">
           <MediaFilters query={query} onChange={patchQuery} showStatusFilter={tab === 'all'} />
-          <p className="text-sm text-gray-500">{total} item{total === 1 ? '' : 's'}</p>
+          <div className="flex items-center justify-between gap-3">
+            <p className="text-sm text-gray-500">{total} item{total === 1 ? '' : 's'}</p>
+            {total > 0 && scopeZipUrl && (
+              <a href={scopeZipUrl} download
+                className="inline-flex items-center gap-1.5 text-sm text-primary-700 hover:text-primary-900">
+                <Download className="w-4 h-4" />
+                {folder !== null ? 'Download originals of this folder' : 'Download originals of this workspace'}
+              </a>
+            )}
+          </div>
 
           <MediaGrid
             items={items}
             loading={loading}
             onSelect={(asset) => setSelectedId(asset.id)}
             emptyHint={tab === 'review' ? 'Nothing is waiting for review.' : 'No media matches these filters.'}
+            selectedIds={selection.selectedIds}
+            onToggleSelect={selection.toggle}
+          />
+
+          <MediaSelectionBar
+            selectedIds={selection.selectedIds}
+            pageItems={items}
+            onSelectAll={selection.selectAll}
+            onClear={selection.clear}
           />
 
           {pageCount > 1 && (

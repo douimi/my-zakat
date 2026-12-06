@@ -267,6 +267,14 @@ async def serve_image(filename: str, request: Request, w: int = 0, fmt: str = ""
         else:
             object_key = f"images/{filename}"
 
+    # Only the legacy public prefixes. A full URL is turned into a key by
+    # taking everything after the bucket name, so without this check a crafted
+    # URL could reach any object in the bucket -- private workspace media,
+    # report attachments, sponsorship documents, the originals under
+    # "originals/" -- none of which this route is meant to serve.
+    if not object_key or not object_key.startswith(("images/", "videos/")):
+        raise HTTPException(status_code=404, detail="Image not found")
+
     # Build cache key
     cache_key = make_cache_key(object_key, w or None, output_format or None)
 

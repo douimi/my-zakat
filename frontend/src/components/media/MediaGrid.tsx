@@ -7,9 +7,12 @@ interface MediaGridProps {
   loading: boolean
   onSelect: (asset: MediaAsset) => void
   emptyHint?: string
+  /** Pass both to show a checkbox on every card. */
+  selectedIds?: Set<number>
+  onToggleSelect?: (asset: MediaAsset) => void
 }
 
-const MediaGrid = ({ items, loading, onSelect, emptyHint }: MediaGridProps) => {
+const MediaGrid = ({ items, loading, onSelect, emptyHint, selectedIds, onToggleSelect }: MediaGridProps) => {
   if (loading) {
     return (
       <div
@@ -38,7 +41,13 @@ const MediaGrid = ({ items, loading, onSelect, emptyHint }: MediaGridProps) => {
   return (
     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4">
       {items.map((asset) => (
-        <MediaCard key={asset.id} asset={asset} onSelect={onSelect} />
+        <MediaCard
+          key={asset.id}
+          asset={asset}
+          onSelect={onSelect}
+          selected={selectedIds?.has(asset.id) ?? false}
+          onToggleSelect={onToggleSelect}
+        />
       ))}
     </div>
   )

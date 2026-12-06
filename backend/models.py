@@ -1006,6 +1006,14 @@ class MediaAsset(Base):
     height = Column(Integer, nullable=True)
     duration_seconds = Column(Float, nullable=True)
     thumbnail_key = Column(String(500), nullable=True)
+    # The untouched upload (migration 45). object_key is the re-encoded web
+    # copy; this is what the camera produced, metadata (GPS included) and all.
+    # Never public, whatever `status` says: only the download route in
+    # media_library_files.py reads it, for the owner, admins and managers.
+    # NULL = uploaded before originals were kept; that original is gone.
+    original_key = Column(String(500), nullable=True)
+    original_content_type = Column(String(100), nullable=True)
+    original_size_bytes = Column(BigInteger, nullable=True)
     checksum_sha256 = Column(String(64), nullable=True)
     title = Column(String(200), nullable=True)
     description = Column(Text, nullable=True)
