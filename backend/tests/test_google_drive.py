@@ -533,3 +533,51 @@ def test_the_client_reads_drives_resumable_answers():
     assert done.complete and done.file["id"] == "f1"
     with pytest.raises(DriveSessionGone):
         client.upload_status(uri, 5)
+
+
+# ── Moving existing project files ─────────────────────────────────────
+
+def test_the_project_move_script_files_everything_under_its_project(
+        db_session, drive, _fake_s3, monkeypatch):
+    import database
+    import s3_service
+    from conftest import TestingSessionLocal
+    from scripts import move_project_files_to_drive as move
+
+    monkeypatch.setattr(database, "SessionLocal", TestingSessionLocal)
+    deleted = []
+    monkeypatch.setattr(s3_service, "get_s3_client", lambda: type(
+        "C", (), {"delete_object": lambda self, Bucket, Key: deleted.append(Key)})())
+
+    d = _dossier(db_session)
+    svc.mark_funded(db_session, d, reviewer_id=None)
+    report = svc.submit_report(db_session, d, narrative="Done.", submitted_ip=None)
+    # A receipt from before the Drive portal, under the old public prefix.
+    _fake_s3["images/invoice.pdf"] = b"%PDF-1.7 invoice"
+    old = ProposalReportAttachment(report_id=report.id, filename="invoice.pdf",
+                                   object_key="images/invoice.pdf", content_type="application/pdf",
+                                   kind="document", size_bytes=16)
+    db_session.add(old)
+    _fake_s3["originals/a.jpg"] = b"photo"
+    asset = _asset(db_session, d.id)
+    db_session.commit()
+
+    monkeypatch.setattr("sys.argv", ["move", "--dry-run"])
+    assert move.main() == 0
+    assert drive.files == {}
+
+    monkeypatch.setattr("sys.argv", ["move"])
+    assert move.main() == 0
+    db_session.refresh(old)
+    db_session.refresh(report)
+    db_session.refresh(asset)
+    assert drive.files[old.drive_file_id]["data"] == b"%PDF-1.7 invoice"
+    assert drive.files[old.drive_file_id]["parents"] == [report.drive_folder_id]
+    assert old.object_key == "images/invoice.pdf"          # kept until confirmed
+    assert drive.files[asset.drive_file_id]["data"] == b"photo"
+
+    monkeypatch.setattr("sys.argv", ["move", "--delete-from-server"])
+    assert move.main() == 0
+    db_session.refresh(old)
+    assert old.object_key is None and deleted == ["images/invoice.pdf"]
+    assert len([f for f in drive.files.values() if f["name"] == "invoice.pdf"]) == 1   # not copied twice

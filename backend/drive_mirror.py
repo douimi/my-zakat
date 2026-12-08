@@ -83,12 +83,17 @@ def _asset_bytes(asset: MediaAsset) -> tuple[Optional[bytes], str]:
     return s3_service.download_file(asset.object_key), asset.content_type
 
 
-def mirror_assets(db: Session, limit: int = ASSETS_PER_PASS) -> int:
-    """Copy filed media without a Drive copy into their project folders."""
+def mirror_assets(db: Session, limit: int = ASSETS_PER_PASS, start_after: int = 0) -> int:
+    """Copy filed media without a Drive copy into their project folders.
+
+    `start_after` lets a caller walk the whole backlog in id order, so files
+    that keep failing cannot hold back the ones after them.
+    """
     assets = (
         db.query(MediaAsset)
         .join(ProjectProposal, ProjectProposal.id == MediaAsset.project_id)
         .filter(MediaAsset.drive_file_id.is_(None))
+        .filter(MediaAsset.id > start_after)
         .filter(ProjectProposal.status.in_(drive_folders.FOLDER_STATUSES))
         .order_by(MediaAsset.id.asc())
         .limit(limit)
@@ -126,7 +131,7 @@ def mirror_assets(db: Session, limit: int = ASSETS_PER_PASS) -> int:
     return copied
 
 
-def mirror_agreements(db: Session, limit: int = AGREEMENTS_PER_PASS) -> int:
+def mirror_agreements(db: Session, limit: int = AGREEMENTS_PER_PASS, start_after: int = 0) -> int:
     """Snapshot issued agreements into their project's "Agreement" folder.
 
     The agreement is rendered on demand and never stored by the site; the copy
@@ -138,6 +143,7 @@ def mirror_agreements(db: Session, limit: int = AGREEMENTS_PER_PASS) -> int:
         db.query(ProposalAgreement)
         .filter(ProposalAgreement.issued_at.isnot(None))
         .filter(ProposalAgreement.drive_file_id.is_(None))
+        .filter(ProposalAgreement.id > start_after)
         .order_by(ProposalAgreement.id.asc())
         .limit(limit)
         .all()

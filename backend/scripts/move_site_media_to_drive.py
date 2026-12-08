@@ -16,6 +16,9 @@ Safe to re-run: a key already in Drive is skipped. The MinIO copy is KEPT
 unless --delete-from-server is given; run that only once the site has been
 checked, as it is what makes the move final. The application's private files
 (sponsorship documents, donation proofs, old report attachments) never move.
+Report attachments uploaded before 2026-11-10 sit under images/<name>; they are
+project files, skipped here and moved into their report's folder by
+scripts/move_project_files_to_drive.py, which should run first.
 Requires the Drive configuration; SITE_MEDIA_STORAGE need not be set yet.
 """
 import argparse
@@ -78,13 +81,16 @@ def main() -> int:
         print("Drive is not configured (GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON, GOOGLE_DRIVE_SHARED_DRIVE_ID).")
         return 2
 
-    from database import SessionLocal
-    db = SessionLocal()
+    import database
+    from models import ProposalReportAttachment
+    db = database.SessionLocal()
     moved = skipped = kept_private = failed = deleted = 0
     total_bytes = 0
     try:
+        project_files = {k for (k,) in db.query(ProposalReportAttachment.object_key)
+                         .filter(ProposalReportAttachment.object_key.isnot(None)).all()}
         for key, size in minio_keys():
-            if not site_media_store.is_site_key(key):
+            if not site_media_store.is_site_key(key) or key in project_files:
                 kept_private += 1
                 continue
             row = site_media_store.lookup(key)

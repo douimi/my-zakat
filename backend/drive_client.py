@@ -14,6 +14,11 @@ Configuration (backend and worker):
   GOOGLE_DRIVE_SHARED_DRIVE_ID       the Shared Drive the site writes to
   GOOGLE_DRIVE_ROOT_FOLDER_ID        optional; the folder project folders go
                                      in, defaulting to the Shared Drive's root
+  GOOGLE_DRIVE_IMPERSONATE           optional; a Workspace user the service
+                                     account acts as (domain-wide delegation).
+                                     Lets the Shared Drive stay closed to
+                                     everyone outside the organisation, which
+                                     a bare service account is not part of.
 
 Tests never reach Google: they install a fake with set_client_for_tests().
 """
@@ -128,7 +133,8 @@ def get_client() -> "DriveClient":
             info = _service_account_info()
             if info is None:
                 raise DriveNotConfigured("The Drive service account key could not be read.")
-            _client = DriveClient.from_service_account(info)
+            _client = DriveClient.from_service_account(
+                info, subject=_env("GOOGLE_DRIVE_IMPERSONATE") or None)
         return _client
 
 
@@ -175,11 +181,13 @@ class DriveClient:
         self.session = session
 
     @classmethod
-    def from_service_account(cls, info: dict) -> "DriveClient":
+    def from_service_account(cls, info: dict, subject: Optional[str] = None) -> "DriveClient":
         from google.auth.transport.requests import AuthorizedSession
         from google.oauth2 import service_account
 
         credentials = service_account.Credentials.from_service_account_info(info, scopes=SCOPES)
+        if subject:
+            credentials = credentials.with_subject(subject)
         return cls(AuthorizedSession(credentials))
 
     # Folders and files ────────────────────────────────────────────────
