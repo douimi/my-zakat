@@ -1,6 +1,14 @@
 """
 S3-compatible storage service using MinIO
 Handles file uploads, downloads, and URL generation
+
+The website's media can live in Google Drive instead (site_media_store.py,
+SITE_MEDIA_STORAGE=drive). Every function here keeps its name and contract and
+routes per key: a key recorded in drive_objects is read from Drive (through a
+disposable disk cache), anything else from MinIO, and new website media is
+written to Drive when that is switched on. Callers do not change, and neither do
+the URLs stored in content rows. The application's private files
+(site_media_store.APPLICATION_PREFIXES) always stay in MinIO.
 """
 import os
 import boto3
@@ -9,12 +17,31 @@ from botocore.exceptions import ClientError, NoCredentialsError
 from typing import Optional, BinaryIO
 from datetime import datetime
 import io
+import logging
 from dotenv import load_dotenv
 from logging_config import get_logger
 
 load_dotenv()
 
 logger = get_logger(__name__)
+
+
+def _drive_row(object_key: str):
+    """The Drive record for a website media key, or None to use MinIO.
+
+    Never raises: if the lookup itself fails, MinIO is tried, which still holds
+    everything not yet moved.
+    """
+    try:
+        import site_media_store
+        if not object_key or not site_media_store.reads_enabled():
+            return None
+        if not site_media_store.is_site_key(object_key):
+            return None
+        return site_media_store.lookup(object_key)
+    except Exception as exc:
+        logger.warning("Drive lookup failed for %s, trying MinIO: %s", object_key, exc)
+        return None
 
 # S3 Configuration
 S3_ENDPOINT = os.getenv("S3_ENDPOINT", "http://minio:9000")
@@ -127,6 +154,19 @@ def upload_file(
     Returns:
         Public URL of the uploaded file
     """
+    import site_media_store
+    if site_media_store.writes_enabled() and site_media_store.is_site_key(object_key):
+        try:
+            site_media_store.put(object_key, file_content, content_type, metadata)
+            return get_file_url(object_key)
+        except Exception as exc:
+            # Kept on the server rather than lost: the move script picks it
+            # up once Drive is reachable again.
+            import log_events as ev
+            logger.event(ev.DRIVE_SYNC_FAILED, "could not store a website file in Drive; kept on the server",
+                         level=logging.ERROR, exc=exc, outcome=ev.OUTCOME_FAILURE,
+                         reason=ev.REASON_DRIVE_ERROR, object_key=object_key)
+
     ensure_bucket_exists()
     client = get_s3_client()
     
@@ -186,6 +226,10 @@ def delete_file(object_key: str, cleanup_db: bool = True) -> bool:
         True if deleted successfully, False otherwise
     """
     try:
+        if _drive_row(object_key) is not None:
+            import site_media_store
+            site_media_store.delete(object_key)
+            logger.info("Deleted website file from Drive (to the Drive trash): %s", object_key)
         client = get_s3_client()
         client.delete_object(Bucket=S3_BUCKET_NAME, Key=object_key)
         logger.info("Deleted file from S3: %s", object_key)
@@ -234,6 +278,8 @@ def file_exists(object_key: str) -> bool:
     Returns:
         True if file exists, False otherwise
     """
+    if _drive_row(object_key) is not None:
+        return True
     try:
         client = get_s3_client()
         client.head_object(Bucket=S3_BUCKET_NAME, Key=object_key)
@@ -327,6 +373,13 @@ def download_file(object_key: str) -> Optional[bytes]:
     Returns:
         File content as bytes, or None if not found
     """
+    row = _drive_row(object_key)
+    if row is not None:
+        try:
+            import site_media_store
+            return site_media_store.read(row)
+        except Exception as exc:
+            logger.error("Could not read %s from Drive, trying MinIO: %s", object_key, exc)
     try:
         client = get_s3_client()
         response = client.get_object(Bucket=S3_BUCKET_NAME, Key=object_key)
@@ -347,6 +400,11 @@ def iter_file_chunks(object_key: str, chunk_size: int = 1024 * 1024):
     download_file(), nothing here reads the whole body at once. Raises
     whatever boto raises if the object is missing; callers check first.
     """
+    row = _drive_row(object_key)
+    if row is not None:
+        import site_media_store
+        yield from site_media_store.iter_chunks(row, chunk_size)
+        return
     client = get_s3_client()
     response = client.get_object(Bucket=S3_BUCKET_NAME, Key=object_key)
     body = response['Body']
@@ -368,6 +426,10 @@ def get_file_info(object_key: str) -> Optional[dict]:
     Returns:
         Dictionary with file info (size, content_type, last_modified) or None
     """
+    row = _drive_row(object_key)
+    if row is not None:
+        import site_media_store
+        return site_media_store.info(row)
     try:
         client = get_s3_client()
         response = client.head_object(Bucket=S3_BUCKET_NAME, Key=object_key)
@@ -409,11 +471,38 @@ def list_files(prefix: str = "") -> list:
                     'last_modified': obj['LastModified'],
                     'url': get_file_url(obj['Key'])
                 })
-        
+        _merge_drive_listing(files, prefix)
         return files
     except Exception as e:
         logger.error("Error listing files from S3: %s", e)
-        return []
+        files = []
+        _merge_drive_listing(files, prefix)
+        return files
+
+
+def _merge_drive_listing(files: list, prefix: str) -> None:
+    """Add the website files stored in Drive under `prefix` to a MinIO listing."""
+    try:
+        import site_media_store
+        seen = {f['key'] for f in files}
+        for row in site_media_store.list_keys(prefix):
+            if row.object_key not in seen:
+                files.append({'key': row.object_key, 'size': row.size_bytes,
+                              'last_modified': row.created_at,
+                              'url': get_file_url(row.object_key)})
+    except Exception as exc:
+        logger.warning("Could not list website files in Drive: %s", exc)
+
+
+def read_range(object_key: str, start: int, end: int) -> bytes:
+    """Bytes start..end inclusive, for HTTP Range requests (video seeking)."""
+    row = _drive_row(object_key)
+    if row is not None:
+        import site_media_store
+        return site_media_store.read_range(row, start, end)
+    client = get_s3_client()
+    response = client.get_object(Bucket=S3_BUCKET_NAME, Key=object_key, Range=f'bytes={start}-{end}')
+    return response['Body'].read()
 
 
 def generate_object_key(media_type: str, filename: str) -> str:

@@ -107,6 +107,12 @@ services:
       - GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=${GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON:-}
       - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
       - GOOGLE_DRIVE_ROOT_FOLDER_ID=${GOOGLE_DRIVE_ROOT_FOLDER_ID:-}
+      # "drive" stores the website's media in Drive (site_media_store.py);
+      # anything else keeps it in MinIO. The cache is disposable: Drive is the
+      # only copy, the cache only spares Google a request per page view.
+      - SITE_MEDIA_STORAGE=${SITE_MEDIA_STORAGE:-}
+      - DRIVE_CACHE_DIR=/app/cache/drive
+      - DRIVE_CACHE_MAX_MB=${DRIVE_CACHE_MAX_MB:-5120}
     depends_on:
       db:
         condition: service_healthy
@@ -116,6 +122,7 @@ services:
         condition: service_healthy
     volumes:
       - backend_uploads:/app/uploads
+      - drive_cache:/app/cache/drive
     networks:
       - traefik-network
       - internal
@@ -173,6 +180,8 @@ services:
       - GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=${GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON:-}
       - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
       - GOOGLE_DRIVE_ROOT_FOLDER_ID=${GOOGLE_DRIVE_ROOT_FOLDER_ID:-}
+      - SITE_MEDIA_STORAGE=${SITE_MEDIA_STORAGE:-}
+      - DRIVE_CACHE_MAX_MB=512
     depends_on:
       db:
         condition: service_healthy
@@ -367,3 +376,4 @@ volumes:
   loki_data:
   grafana_data:
   promtail_positions:
+  drive_cache:

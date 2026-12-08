@@ -16,7 +16,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY . .
 
 # Create uploads directory
-RUN mkdir -p uploads/images uploads/videos
+RUN mkdir -p uploads/images uploads/videos cache/drive
 
 # Create certificates directory
 RUN mkdir -p certificates

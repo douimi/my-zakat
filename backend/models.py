@@ -1094,6 +1094,33 @@ class DriveUpload(Base):
     expires_at = Column(DateTime, nullable=False)
 
 
+class DriveObject(Base):
+    """A website media object stored in Google Drive (migration 47).
+
+    Keyed by the same object key the site has always used, so URLs held in
+    content rows never change. A key without a row is still in MinIO. See
+    site_media_store.py.
+    """
+    __tablename__ = "drive_objects"
+
+    object_key = Column(String(500), primary_key=True)
+    drive_file_id = Column(String(128), nullable=False, index=True)
+    size_bytes = Column(BigInteger, nullable=False)
+    content_type = Column(String(100), nullable=True)
+    md5 = Column(String(64), nullable=True)
+    section = Column(String(100), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class DrivePath(Base):
+    """A website folder in Drive ("Website/Slideshow"), created once."""
+    __tablename__ = "drive_paths"
+
+    path = Column(String(300), primary_key=True)
+    folder_id = Column(String(128), nullable=False)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class DriveSyncState(Base):
     """Where the Drive Changes poller stopped (phase 2). A single row, id 1."""
     __tablename__ = "drive_sync_state"

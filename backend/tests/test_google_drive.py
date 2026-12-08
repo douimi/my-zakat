@@ -20,7 +20,8 @@ import drive_mirror
 import drive_uploads
 import proposal_service as svc
 from auth_utils import create_portal_token
-from drive_client import ChunkResult, DriveError, DriveSessionGone
+from drive_client import DriveSessionGone
+from tests.drive_fake import FakeDrive
 from models import (
     DriveUpload, MediaAsset, ProjectProposal, ProposalAgreement, ProposalReportAttachment,
     ProposalVersion,
@@ -30,112 +31,6 @@ APPLICANT = "team@example.com"
 GRANULE = drive_client.CHUNK_GRANULE
 PNG_HEAD = (b"\x89PNG\r\n\x1a\n" + b"\x00\x00\x00\rIHDR"
             + b"\x00\x00\x00\x01\x00\x00\x00\x01\x08\x06\x00\x00\x00")
-
-
-# ── The fake ──────────────────────────────────────────────────────────
-
-class FakeDrive:
-    def __init__(self):
-        self.files = {}
-        self.sessions = {}
-        self.ids = itertools.count(1)
-        self.fail_next = 0          # transient errors to raise on the next chunk calls
-        self.chunk_calls = 0
-
-    def _new_id(self, prefix):
-        return "%s%d" % (prefix, next(self.ids))
-
-    def _public(self, f):
-        out = {k: v for k, v in f.items() if k != "data"}
-        if f.get("data") is not None:
-            out["size"] = str(len(f["data"]))
-            out["md5Checksum"] = hashlib.md5(bytes(f["data"])).hexdigest()
-        return out
-
-    def create_folder(self, name, parent_id, app_properties=None):
-        fid = self._new_id("folder")
-        self.files[fid] = {"id": fid, "name": name, "mimeType": drive_client.FOLDER_MIME,
-                           "parents": [parent_id], "appProperties": app_properties or {},
-                           "trashed": False, "data": None}
-        return self._public(self.files[fid])
-
-    def get_file(self, file_id):
-        if file_id not in self.files:
-            raise DriveError("not found", status=404)
-        return self._public(self.files[file_id])
-
-    def update_file(self, file_id, *, name=None, add_parent=None, remove_parents=None, trashed=None):
-        f = self.files[file_id]
-        if name is not None:
-            f["name"] = name
-        if add_parent:
-            f["parents"] = [p for p in f["parents"] if p not in (remove_parents or [])] + [add_parent]
-        if trashed is not None:
-            f["trashed"] = trashed
-        return self._public(f)
-
-    def move(self, file_id, new_parent_id):
-        return self.update_file(file_id, add_parent=new_parent_id,
-                                remove_parents=list(self.files[file_id]["parents"]))
-
-    def trash(self, file_id):
-        return self.update_file(file_id, trashed=True)
-
-    def start_resumable_upload(self, *, name, parent_id, content_type, size, app_properties=None):
-        uri = "https://upload.example/session/%d" % next(self.ids)
-        self.sessions[uri] = {"name": name, "parent": parent_id, "mime": content_type,
-                              "size": size, "app": app_properties or {},
-                              "data": bytearray(), "gone": False, "file_id": None}
-        return uri
-
-    def _state(self, s):
-        if s["file_id"]:
-            return ChunkResult(received=s["size"], complete=True,
-                               file=self._public(self.files[s["file_id"]]))
-        return ChunkResult(received=len(s["data"]))
-
-    def upload_chunk(self, uri, data, start, total):
-        self.chunk_calls += 1
-        if self.fail_next:
-            self.fail_next -= 1
-            raise DriveError("backend error", status=503)
-        s = self.sessions[uri]
-        if s["gone"]:
-            raise DriveSessionGone("gone", status=404)
-        if start != len(s["data"]) or s["file_id"]:
-            return self._state(s)          # Drive ignores a misplaced chunk
-        s["data"].extend(data)
-        if len(s["data"]) == s["size"]:
-            fid = self._new_id("file")
-            self.files[fid] = {"id": fid, "name": s["name"], "mimeType": s["mime"],
-                               "parents": [s["parent"]], "appProperties": s["app"],
-                               "trashed": False, "data": bytes(s["data"])}
-            s["file_id"] = fid
-        return self._state(s)
-
-    def upload_status(self, uri, total):
-        s = self.sessions[uri]
-        if s["gone"]:
-            raise DriveSessionGone("gone", status=404)
-        return self._state(s)
-
-    def upload_bytes(self, *, name, parent_id, content_type, data, app_properties=None,
-                     chunk_bytes=8 * 1024 * 1024):
-        uri = self.start_resumable_upload(name=name, parent_id=parent_id,
-                                          content_type=content_type, size=len(data),
-                                          app_properties=app_properties)
-        return self.upload_chunk(uri, data, 0, len(data)).file
-
-    def iter_content(self, file_id, chunk_bytes=1024 * 1024):
-        data = self.files[file_id]["data"]
-        for i in range(0, len(data), chunk_bytes):
-            yield data[i:i + chunk_bytes]
-
-    def download(self, file_id):
-        return bytes(self.files[file_id]["data"])
-
-    def in_folder(self, folder_id):
-        return [f for f in self.files.values() if folder_id in f["parents"]]
 
 
 # ── Fixtures ──────────────────────────────────────────────────────────

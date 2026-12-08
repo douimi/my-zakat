@@ -9,6 +9,7 @@ from s3_service import (
     extract_object_key_from_url,
     get_file_info,
     get_s3_client,
+    read_range,
     S3_BUCKET_NAME,
 )
 from logging_config import get_logger
@@ -90,11 +91,8 @@ def stream_s3_object(
             raise HTTPException(status_code=416, detail="Range Not Satisfiable")
         end = min(end, file_size - 1)
 
-        client = get_s3_client()
-        s3_response = client.get_object(
-            Bucket=S3_BUCKET_NAME, Key=object_key, Range=f'bytes={start}-{end}'
-        )
-        chunk = s3_response['Body'].read()
+        # From Drive (via the disk cache) or MinIO, wherever the key lives.
+        chunk = read_range(object_key, start, end)
         return Response(
             content=chunk,
             status_code=206,

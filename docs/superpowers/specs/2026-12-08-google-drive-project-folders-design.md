@@ -36,7 +36,7 @@ small chunks, resuming where it stopped after a cut, with no size limit.
 | Folder identity | Folder and file **ids** are stored in the database. Nothing is ever looked up by name, so renaming or moving a folder in Drive breaks nothing. |
 | Upload path from the portal | Browser → our API in chunks (1–8 MiB, adaptive) → relayed to a Drive resumable session. See "Relay, not direct" below. |
 | Size limits on the Drive path | **None** — no per-file, per-report or per-project cap (user's decision 2026-12-04). The only ceiling is Drive's own (750 GB/day per account). The legacy multipart path keeps its limits and stays as the fallback when Drive is not configured. |
-| What the site serves publicly | Unchanged: the compressed web copy in MinIO. Drive is never hot-linked (no CDN, API quotas, abuse throttling) and never shared by link. |
+| What the site serves publicly | The web copy, from wherever it is stored: MinIO, or Drive once the website's media has moved there (see "Website media in Drive"). Drive is never hot-linked (no CDN, API quotas, abuse throttling) and never shared by link: the API serves it through a disposable disk cache. |
 | Originals | Drive holds the original (report attachments: the only copy; media library: a mirror of the private original). Originals carry GPS and must never become public. |
 | Files added in Drive | Imported as **private / to review** (phase 2), never published automatically. |
 | Deleting | From the admin: the Drive file goes to the Drive trash (recoverable 30 days), not a hard delete. A file deleted in Drive that a public page uses keeps its web copy and raises an alert instead of breaking the page (phase 2). |
@@ -192,6 +192,53 @@ The cron `sync_site_to_drive` (every 2 minutes) also:
 
 When an agreement is first issued (`issued_at` stamped), the cron renders the PDF
 and stores it in `Agreement/`, recording `proposal_agreements.drive_file_id`.
+
+## Website media in Drive (added 2026-12-08)
+
+The user asked for every image and video the website uses, in every section,
+to be stored in Drive, leaving the server's storage to the application.
+
+**Where.** `Website/<section>` in the Shared Drive: Slideshow, Stories, Events,
+Gallery, Programs, Program categories, Testimonials, Media library (and
+`Media library/Originals`), Sponsorship photos, Thumbnails, Site settings,
+Unused, Other. The section comes from the `type` each router already passes in
+`upload_file(metadata=…)`, or from the key's prefix.
+
+**How, without changing the site.** `s3_service` keeps every function and
+contract and routes per object key (`site_media_store.py`). A key recorded in
+`drive_objects` (migration 47) is read from Drive; any other key from MinIO.
+URLs held in content rows never change, so no content is rewritten and the move
+can be done file by file and undone by deleting a row.
+
+**What stays on the server.** The application's private files: sponsorship case
+documents (`sponsorship/<id>/…`, but not `sponsorship/<id>/public/…` photos),
+manual-donation proofs, and report attachments from before the Drive portal.
+Plus the database and a cache.
+
+**The cache.** A page view cannot go to Google: Drive throttles files read too
+often, and it would be slow. Each Drive file is fetched once into a bounded disk
+cache (`drive_cache.py`, `DRIVE_CACHE_MAX_MB`, default 5 GB, LRU), and images,
+video ranges and downloads are served from it. It is disposable: emptying it
+loses nothing. Files are cached by Drive id and md5, so a replaced file never
+serves stale bytes.
+
+**Switch and move.**
+
+1. `SITE_MEDIA_STORAGE=drive` (with Drive configured): new website media is
+   written to Drive. A Drive failure at upload keeps the file in MinIO and logs
+   `drive.sync_failed`, so the admin never loses an upload.
+2. `scripts/move_site_media_to_drive.py --dry-run`, then without `--dry-run`:
+   copies everything still in MinIO, finding each legacy file's section from
+   the content that uses it. Re-runnable.
+3. After checking the site: `--delete-from-server` removes the MinIO copies.
+
+Deleting website media puts the Drive file in the Drive trash. Replacing it
+trashes the previous file.
+
+**Known overlap.** A media library asset filed under a project is in
+`Website/Media library` and, through the phase 1 mirror, copied into the
+project's `Photos & videos` folder. A Drive shortcut instead of a copy is the
+obvious refinement.
 
 ## Phase 2 — Drive → site
 

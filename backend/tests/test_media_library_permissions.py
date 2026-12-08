@@ -106,15 +106,8 @@ def test_range_requests_return_partial_content(
 ):
     asset = _asset(db_session, field_staff_user.id, status="public", media_type="video")
 
-    class _Body:
-        def read(self):
-            return b"yt"
-
-    class _Client:
-        def get_object(self, Bucket, Key, Range):
-            return {"Body": _Body()}
-
-    monkeypatch.setattr("routers.static_files.get_s3_client", lambda: _Client())
+    # The byte source for a range, wherever the key lives (MinIO or Drive).
+    monkeypatch.setattr("routers.static_files.read_range", lambda key, start, end: b"yt")
 
     response = client.get(f"/api/media-library/{asset.id}/file", headers={"Range": "bytes=1-2"})
     assert response.status_code == 206
