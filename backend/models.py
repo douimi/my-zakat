@@ -717,6 +717,15 @@ class ProjectProposal(Base):
     reviewed_at = Column(DateTime, nullable=True)
     reviewed_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
+    # ── Google Drive (migration 46) ────────────────────────
+    # The project's folder in the Shared Drive and its three subfolders, by
+    # id: renaming or moving them in Drive breaks nothing. NULL = not created
+    # yet (drive_folders.ensure_project_folders creates what is missing).
+    drive_folder_id = Column(String(128), nullable=True)
+    drive_media_folder_id = Column(String(128), nullable=True)
+    drive_reports_folder_id = Column(String(128), nullable=True)
+    drive_agreement_folder_id = Column(String(128), nullable=True)
+
 
 class ProposalVersion(Base):
     """One submission of a proposal's content. Written once, never rewritten.
@@ -868,6 +877,8 @@ class ProposalAgreement(Base):
     # Stamped on first PDF download, so a draft is distinguishable from an
     # agreement that has actually gone out to a field representative.
     issued_at = Column(DateTime, nullable=True)
+    # The issued PDF's snapshot in the project's Drive "Agreement" folder.
+    drive_file_id = Column(String(128), nullable=True)
 
 
 class ProposalReport(Base):
@@ -906,6 +917,9 @@ class ProposalReport(Base):
     decided_at = Column(DateTime, nullable=True)
     decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
+    # This report's "Reports/Report N" folder in Drive (migration 46).
+    drive_folder_id = Column(String(128), nullable=True)
+
     __table_args__ = (
         UniqueConstraint("proposal_id", "report_no", name="uq_proposal_report_no"),
     )
@@ -932,7 +946,10 @@ class ProposalReportAttachment(Base):
     )
 
     filename = Column(String(255), nullable=False)
-    object_key = Column(String(500), nullable=False)
+    # Where the bytes are: MinIO (object_key) or Google Drive (drive_file_id,
+    # migration 46). Exactly one is set.
+    object_key = Column(String(500), nullable=True)
+    drive_file_id = Column(String(128), nullable=True)
     content_type = Column(String(100), nullable=False)
     kind = Column(String(20), nullable=False)      # image | video | document
     size_bytes = Column(Integer, nullable=False)
@@ -1015,6 +1032,12 @@ class MediaAsset(Base):
     original_content_type = Column(String(100), nullable=True)
     original_size_bytes = Column(BigInteger, nullable=True)
     checksum_sha256 = Column(String(64), nullable=True)
+    # Google Drive (migration 46): the copy in the project's "Photos & videos"
+    # folder, its md5 as Drive reports it, and where the asset came from --
+    # 'site' (uploaded here) or 'drive' (dropped into the folder, imported).
+    drive_file_id = Column(String(128), nullable=True, unique=True)
+    drive_md5 = Column(String(64), nullable=True)
+    source = Column(String(10), nullable=False, default="site", server_default="site")
     title = Column(String(200), nullable=True)
     description = Column(Text, nullable=True)
     tags = Column(JSONType, nullable=False, default=list, server_default=text("'[]'"))
@@ -1030,6 +1053,54 @@ class MediaAsset(Base):
     review_note = Column(Text, nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow, server_default=func.now())
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow, server_default=func.now())
+
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Google Drive (migration 46)
+# ─────────────────────────────────────────────────────────────────────
+
+class DriveUpload(Base):
+    """One resumable upload from the portal into a project's Drive folder.
+
+    `session_uri` can write to the Drive file by itself, so no serializer ever
+    returns it. The client authenticates each chunk with its own secret,
+    stored here only as `secret_hash`. See drive_uploads.py.
+    """
+    __tablename__ = "drive_uploads"
+
+    id = Column(String(32), primary_key=True)
+    secret_hash = Column(String(64), nullable=False)
+    purpose = Column(String(30), nullable=False)   # report_attachment
+    proposal_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="CASCADE"),
+                         nullable=False)
+    report_id = Column(Integer, ForeignKey("proposal_reports.id", ondelete="CASCADE"),
+                       nullable=True, index=True)
+    filename = Column(String(255), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    content_type = Column(String(100), nullable=True)   # what the first chunk sniffed to
+    kind = Column(String(20), nullable=True)
+    session_uri = Column(Text, nullable=True)
+    bytes_received = Column(BigInteger, nullable=False, default=0)
+    # open | complete | rejected | failed
+    status = Column(String(20), nullable=False, default="open")
+    drive_file_id = Column(String(128), nullable=True)
+    attachment_id = Column(Integer, ForeignKey("proposal_report_attachments.id",
+                                               ondelete="SET NULL"), nullable=True)
+    error = Column(Text, nullable=True)
+    created_by_email = Column(String(255), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    expires_at = Column(DateTime, nullable=False)
+
+
+class DriveSyncState(Base):
+    """Where the Drive Changes poller stopped (phase 2). A single row, id 1."""
+    __tablename__ = "drive_sync_state"
+
+    id = Column(Integer, primary_key=True)
+    page_token = Column(String(256), nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 # ─────────────────────────────────────────────────────────────────────

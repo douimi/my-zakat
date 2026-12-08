@@ -16,6 +16,12 @@
  *
  * The narrative is saved on the device as it is typed, so a closed tab or an
  * expired session never costs the writing. Files cannot be saved that way.
+ *
+ * When the server stores files in Google Drive (`/api/drive-uploads/mode` says
+ * `drive`), there are no size limits and files go one by one, in chunks that
+ * resume after a cut (utils/resumableUpload.ts): the report is filed first,
+ * then each file follows with its own progress bar. A reloaded page picks an
+ * unfinished file up where it stopped when it is chosen again.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
@@ -31,6 +37,9 @@ import {
   type PortalProposal,
 } from '../../utils/proposalPortalApi'
 import { defineMessages, interpolate, useFormat, useLocale, useT, type Locale } from '../../i18n'
+import {
+  fetchUploadMode, uploadFiles, type FileProgress, type UploadMode,
+} from '../../utils/resumableUpload'
 import { C } from '../../i18n/common'
 
 /** Strings of the report form; AddReportFiles reuses the shared ones. */
@@ -126,6 +135,21 @@ export const REPORT_MESSAGES = defineMessages({
   sendingPercent: { en: 'Sending {percent}%', ar: 'جارٍ الإرسال {percent}%' },
   sendReport: { en: 'Send report', ar: 'أرسل التقرير' },
   writeFirst: { en: 'Write a short description in step 1 to enable sending.', ar: 'اكتب وصفًا قصيرًا في الخطوة 1 حتى يصبح الإرسال ممكنًا.' },
+  acceptsUnlimited: {
+    en: 'Photos, videos or PDFs, of any size. Large files are sent piece by piece and carry on by themselves if the connection drops.',
+    ar: 'صور أو مقاطع فيديو أو ملفات PDF، بأي حجم. تُرسَل الملفات الكبيرة جزءًا بعد جزء، ويستأنف الإرسال وحده إذا انقطع الاتصال.',
+  },
+  fileSent: { en: 'Sent', ar: 'تم الإرسال' },
+  fileWaiting: { en: 'Waiting', ar: 'في الانتظار' },
+  fileOffline: {
+    en: 'No connection. It will continue by itself when the connection is back.',
+    ar: 'لا يوجد اتصال. سيستأنف الإرسال وحده عند عودة الاتصال.',
+  },
+  fileRetrying: { en: 'Connection problem, trying again…', ar: 'مشكلة في الاتصال، جارٍ إعادة المحاولة…' },
+  keepOpen: {
+    en: 'Your report has been filed. Keep this page open while the files are sent: {done} of {count} done. If it closes, choose the same files again and they continue where they stopped.',
+    ar: 'تم تسجيل تقريرك. أبقِ هذه الصفحة مفتوحة أثناء إرسال الملفات: اكتمل {done} من {count}. إذا أُغلقت الصفحة، اختر الملفات نفسها مرة أخرى وسيستأنف إرسالها من حيث توقف.',
+  },
 })
 const RM = REPORT_MESSAGES
 
@@ -169,9 +193,9 @@ export const formatBytes = (bytes: number): string => {
 const MB = 1024 * 1024
 
 /** Why the server would refuse this file, or null. Mirrors report_attachments.py. */
-export const problemWith = (file: File, locale: Locale = 'en'): string | null => {
+export const problemWith = (file: File, locale: Locale = 'en', unlimited = false): string | null => {
   if (file.size === 0) return RM.fileEmpty[locale]
-  if (file.size > REPORT_LIMITS.maxFileBytes) {
+  if (!unlimited && file.size > REPORT_LIMITS.maxFileBytes) {
     return interpolate(RM.fileTooBig[locale], { size: formatBytes(file.size), limit: REPORT_LIMITS.maxFileBytes / MB })
   }
   const type = (file.type || '').toLowerCase()
@@ -208,6 +232,13 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
 
   const resubmitting = proposal.status === 'report_changes_requested'
 
+  // Drive mode: no limits, resumable per-file uploads. Until the server has
+  // answered, the old limits apply, which is the safe side.
+  const [mode, setMode] = useState<UploadMode | null>(null)
+  useEffect(() => { void fetchUploadMode().then(setMode) }, [])
+  const unlimited = mode?.mode === 'drive'
+  const [fileStates, setFileStates] = useState<Record<number, FileProgress | 'done' | string>>({})
+
   useEffect(() => { writeDraft(proposal.id, text) }, [proposal.id, text])
 
   // Leaving mid-upload throws the upload away; the browser asks first.
@@ -218,23 +249,78 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
     return () => window.removeEventListener('beforeunload', warn)
   }, [phase])
 
-  const problems = useMemo(() => files.map((file) => problemWith(file, locale)), [files, locale])
+  const problems = useMemo(() => files.map((file) => problemWith(file, locale, unlimited)), [files, locale, unlimited])
   const totalBytes = files.reduce((sum, f) => sum + f.size, 0)
-  const tooMany = files.length > REPORT_LIMITS.maxFiles
-  const tooLarge = totalBytes > REPORT_LIMITS.maxTotalBytes
+  const tooMany = !unlimited && files.length > REPORT_LIMITS.maxFiles
+  const tooLarge = !unlimited && totalBytes > REPORT_LIMITS.maxTotalBytes
   const filesOk = !tooMany && !tooLarge && problems.every((p) => p === null)
   const canSend = phase === 'editing' && text.trim().length > 0 && filesOk
 
   const addFiles = (picked: FileList | null) => {
     if (!picked) return
     // Appended, not replaced: receipts and photos come in separate trips
-    // through the file dialog.
-    setFiles((prev) => [...prev, ...Array.from(picked)])
+    // through the file dialog. Copied out first: the updater may run after the
+    // input has been cleared, and the FileList with it.
+    const chosen = Array.from(picked)
+    setFiles((prev) => [...prev, ...chosen])
     setError('')
     setAskNoFiles(false)
   }
 
+  /** Drive mode: file the report, then send each file, resumably. */
+  const uploadToDrive = async (driveMode: UploadMode) => {
+    setPhase('uploading')
+    setError('')
+    let result: ReportResult
+    try {
+      result = await submitCompletionReport(proposal.id, text.trim(), [])
+    } catch (err: any) {
+      if (statusOf(err) === 401) {
+        clearPortalToken()
+        await startReauth('expired')
+        return
+      }
+      const detail = detailOf(err)
+      setError(!isAr && typeof detail === 'string' ? detail : t(RM.sendFailed))
+      setPhase('editing')
+      return
+    }
+    writeDraft(proposal.id, '')
+
+    const sent: number[] = files.map(() => 0)
+    setProgress({ loaded: 0, total: totalBytes })
+    let stored: Awaited<ReturnType<typeof uploadFiles>>['stored'] = []
+    try {
+      const outcome = await uploadFiles(proposal.id, files, driveMode, (index, state) => {
+        if ('done' in state) {
+          sent[index] = files[index].size
+          setFileStates((prev) => ({ ...prev, [index]: 'done' }))
+        } else if ('refused' in state) {
+          setFileStates((prev) => ({ ...prev, [index]: isAr ? RM.badType.ar : state.refused }))
+        } else {
+          sent[index] = state.sent
+          setFileStates((prev) => ({ ...prev, [index]: state }))
+        }
+        setProgress({ loaded: sent.reduce((a, b) => a + b, 0), total: totalBytes })
+      })
+      stored = outcome.stored
+    } catch {
+      // The report is filed; whatever did not arrive is reported as missing,
+      // and can be added again from the dossier (it resumes).
+    }
+    onSubmitted({
+      ...result,
+      attachments_offered: files.length,
+      attachments_stored: stored.length,
+      report: { ...result.report, attachments: [...(result.report?.attachments || []), ...stored] },
+    })
+  }
+
   const upload = async () => {
+    if (mode?.mode === 'drive') {
+      await uploadToDrive(mode)
+      return
+    }
     setPhase('uploading')
     setError('')
     setProgress({ loaded: 0, total: totalBytes })
@@ -295,7 +381,9 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
     // Time for the upload at 1 Mbit/s, plus five minutes of slack. Below that
     // the token could expire mid-upload, and the server would refuse the
     // report only once every byte had arrived.
-    const needed = 5 * 60 + (totalBytes * 8) / 1_000_000
+    // In Drive mode the sign-in is needed only to file the report and open the
+    // uploads; the files then travel on their own credentials.
+    const needed = 5 * 60 + (unlimited ? 0 : (totalBytes * 8) / 1_000_000)
     const left = portalTokenSecondsLeft()
     if (left === null || left < needed) {
       await startReauth('expiring')
@@ -375,7 +463,9 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
             </button>
           </p>
           <p className="text-xs text-gray-500 mt-1">
-            {t(RM.accepts, { perFile: REPORT_LIMITS.maxFileBytes / MB, total: REPORT_LIMITS.maxTotalBytes / MB })}
+            {unlimited
+              ? t(RM.acceptsUnlimited)
+              : t(RM.accepts, { perFile: REPORT_LIMITS.maxFileBytes / MB, total: REPORT_LIMITS.maxTotalBytes / MB })}
           </p>
           <input
             ref={inputRef}
@@ -407,6 +497,9 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
                   </button>
                 </div>
                 {problems[i] && <p className="text-xs text-red-700 mt-1">{problems[i]}</p>}
+                {unlimited && phase === 'uploading' && (
+                  <FileProgressLine state={fileStates[i]} size={file.size} />
+                )}
               </li>
             ))}
             <li className={`text-xs pt-1 ${tooLarge || tooMany ? 'text-red-700' : 'text-gray-500'}`}>
@@ -433,9 +526,14 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
               <div className="h-full bg-primary-600 transition-all" style={{ width: `${percent}%` }} />
             </div>
             <p className="text-sm text-gray-700">
-              {percent < 100
-                ? t(RM.sendingProgress, { percent, loaded: formatBytes(progress.loaded), total: formatBytes(progress.total) })
-                : t(RM.receivedSaving)}
+              {unlimited
+                ? t(RM.keepOpen, {
+                  done: Object.values(fileStates).filter((v) => v === 'done').length,
+                  count: files.length,
+                })
+                : percent < 100
+                  ? t(RM.sendingProgress, { percent, loaded: formatBytes(progress.loaded), total: formatBytes(progress.total) })
+                  : t(RM.receivedSaving)}
             </p>
           </div>
         )}
@@ -509,6 +607,27 @@ const ReportForm = ({ proposal, email, onSubmitted, onCancel, adminView = false 
           <p className="ms-8 text-xs text-gray-500">{t(RM.writeFirst)}</p>
         )}
       </section>
+    </div>
+  )
+}
+
+/** One file's line under its name while Drive uploads run. */
+export const FileProgressLine = ({ state, size }: { state: FileProgress | 'done' | string | undefined; size: number }) => {
+  const t = useT()
+  if (state === 'done') return <p className="text-xs text-green-700 mt-1">✓ {t(RM.fileSent)}</p>
+  if (typeof state === 'string') return <p className="text-xs text-red-700 mt-1">{state}</p>
+  if (!state) return <p className="text-xs text-gray-500 mt-1">{t(RM.fileWaiting)}</p>
+  const pct = size ? Math.min(100, Math.round((state.sent / size) * 100)) : 0
+  return (
+    <div className="mt-1 space-y-0.5" data-testid="file-progress">
+      <div className="h-1.5 bg-gray-200 rounded-full overflow-hidden">
+        <div className="h-full bg-primary-600 transition-all" style={{ width: `${pct}%` }} />
+      </div>
+      <p className={`text-xs ${state.phase === 'sending' ? 'text-gray-600' : 'text-amber-700'}`}>
+        {state.phase === 'offline' ? t(RM.fileOffline)
+          : state.phase === 'retrying' ? t(RM.fileRetrying)
+          : `${pct}% · ${formatBytes(state.sent)} / ${formatBytes(size)}`}
+      </p>
     </div>
   )
 }

@@ -28,3 +28,6 @@ redis==5.0.4
 premailer==3.10.0
 svix==1.40.0  # Resend webhook signature verification
 openpyxl==3.1.5
+# Google Drive project folders (drive_client.py): service-account auth + REST
+google-auth==2.43.0
+requests==2.32.5

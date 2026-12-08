@@ -11,6 +11,13 @@ import {
   verifyPortalCode,
 } from '../../../utils/proposalPortalApi'
 
+// The server's upload mode: the multipart path unless a test says otherwise.
+vi.mock('../../../utils/resumableUpload', async (importActual) => ({
+  ...(await importActual<typeof import('../../../utils/resumableUpload')>()),
+  fetchUploadMode: vi.fn().mockResolvedValue({ mode: 'legacy' }),
+  uploadFiles: vi.fn(),
+}))
+
 vi.mock('../../../utils/proposalPortalApi', async (importActual) => ({
   ...(await importActual<typeof import('../../../utils/proposalPortalApi')>()),
   clearPortalToken: vi.fn(),
@@ -243,5 +250,61 @@ describe('ReportForm — a report with no file', () => {
 
     expect(screen.queryByText(/no file is attached/i)).toBeNull()
     expect(screen.getByRole('button', { name: /send report/i })).toBeEnabled()
+  })
+})
+
+describe('with files stored in Google Drive', () => {
+  const DRIVE = { mode: 'drive' as const, chunk_bytes: 1024 * 1024, granule_bytes: 256 * 1024 }
+
+  beforeEach(async () => {
+    const { fetchUploadMode } = await import('../../../utils/resumableUpload')
+    vi.mocked(fetchUploadMode).mockResolvedValue(DRIVE)
+  })
+
+  it('has no size limit', async () => {
+    const { user } = setup()
+    expect(await screen.findByText(/of any size/i)).toBeInTheDocument()
+    await attach(user, fileOf('film.mp4', 'video/mp4', 3000 * MB))
+    expect(screen.queryByText(/limit is/i)).not.toBeInTheDocument()
+  })
+
+  it('files the report first, then sends the files resumably', async () => {
+    const { uploadFiles } = await import('../../../utils/resumableUpload')
+    const attachment = { id: 5, filename: 'film.mp4', content_type: 'video/mp4', kind: 'video' as const, size_bytes: 3000 * MB }
+    vi.mocked(submitCompletionReport).mockResolvedValue({
+      status: 'report_submitted', attachments_stored: 0, attachments_offered: 0,
+      report: { attachments: [] } as never,
+    })
+    vi.mocked(uploadFiles).mockImplementation(async (_id, _files, _mode, onFile) => {
+      onFile(0, { sent: 100 * MB, total: 3000 * MB, phase: 'offline' })
+      onFile(0, { done: attachment })
+      return { stored: [attachment], refused: 0 }
+    })
+    const { user, onSubmitted } = setup()
+    await screen.findByText(/of any size/i)
+    await describeWork(user)
+    const film = fileOf('film.mp4', 'video/mp4', 3000 * MB)
+    await attach(user, film)
+    await user.click(screen.getByRole('button', { name: /send report/i }))
+
+    await waitFor(() => expect(onSubmitted).toHaveBeenCalled())
+    expect(submitCompletionReport).toHaveBeenCalledWith(7, 'Fed 48 families.', [])
+    expect(vi.mocked(uploadFiles).mock.calls[0][1]).toEqual([film])
+    expect(onSubmitted.mock.calls[0][0]).toMatchObject({
+      attachments_offered: 1, attachments_stored: 1, report: { attachments: [attachment] },
+    })
+  })
+
+  it('does not ask for a new code for a long upload: chunks need no sign-in', async () => {
+    const { uploadFiles } = await import('../../../utils/resumableUpload')
+    vi.mocked(uploadFiles).mockResolvedValue({ stored: [], refused: 0 })
+    vi.mocked(portalTokenSecondsLeft).mockReturnValue(10 * 60)
+    const { user } = setup()
+    await screen.findByText(/of any size/i)
+    await describeWork(user)
+    await attach(user, fileOf('film.mp4', 'video/mp4', 3000 * MB))
+    await user.click(screen.getByRole('button', { name: /send report/i }))
+    await waitFor(() => expect(submitCompletionReport).toHaveBeenCalled())
+    expect(requestPortalCode).not.toHaveBeenCalled()
   })
 })

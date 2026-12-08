@@ -19,6 +19,7 @@ from audit_middleware import AuditMiddleware
 from routers import auth, admin, donations, events, stories, contact, testimonials, subscriptions, volunteers, settings, user, slideshow, urgent_needs, media, static_files, gallery, program_categories, programs, cleanup, s3_media, campaigns, marketing, marketing_templates, marketing_segments, marketing_campaigns, fundraising_projects, tracking, project_proposals, proposal_portal, media_library, media_library_files, nisab
 from routers import sponsorship_public, sponsorship_portal, sponsorship_admin
 from routers import mail as mail_router
+from routers import drive_uploads as drive_uploads_router
 
 # Check if running in test mode
 TESTING_MODE = os.getenv("TESTING", "false").lower() == "true"
@@ -242,6 +243,7 @@ app.include_router(marketing_templates.router, prefix="/api/marketing", tags=["m
 app.include_router(marketing_segments.router, prefix="/api/marketing", tags=["marketing-segments"])
 app.include_router(marketing_campaigns.router, prefix="/api/marketing", tags=["marketing-campaigns"])
 app.include_router(proposal_portal.router, prefix="/api/project-proposals/portal", tags=["proposal-portal"])
+app.include_router(drive_uploads_router.router, prefix="/api/drive-uploads", tags=["drive-uploads"])
 app.include_router(project_proposals.router, prefix="/api/project-proposals", tags=["project-proposals"])
 app.include_router(fundraising_projects.router, prefix="/api/fundraising-projects", tags=["fundraising-projects"])
 app.include_router(tracking.router, prefix="/api/tracking", tags=["tracking"])

@@ -50,6 +50,9 @@ _PDF_MAGIC = b"%PDF-"
 _PDF_SNIFF_WINDOW = 1024
 
 
+_DEFAULT_CAP = object()
+
+
 class AttachmentRejected(Exception):
     """A file cannot be stored, with a reason safe to show the uploader."""
 
@@ -89,7 +92,7 @@ def safe_filename(name: Optional[str]) -> str:
 
 def check_attachment(
     *, filename: Optional[str], declared_content_type: Optional[str], content: bytes,
-    size: Optional[int] = None,
+    size: Optional[int] = None, max_bytes: Optional[int] | object = _DEFAULT_CAP,
 ) -> CheckedAttachment:
     """Accept or refuse one uploaded file.
 
@@ -97,16 +100,23 @@ def check_attachment(
     file's measured length when only the head is passed. Measured on the bytes
     the server actually received, never taken from a client header.
 
+    `max_bytes=None` lifts the size cap: the resumable Drive path
+    (drive_uploads.py) has none, by the user's decision. The type check is the
+    same on both paths. Left out, the cap is MAX_ATTACHMENT_BYTES as it stands
+    at call time (read then, not at import, so it can be adjusted in one place).
+
     Raises AttachmentRejected with a message meant for the uploader.
     """
+    if max_bytes is _DEFAULT_CAP:
+        max_bytes = MAX_ATTACHMENT_BYTES
     if size is None:
         size = len(content or b"")
     if size == 0:
         raise AttachmentRejected("That file is empty.")
-    if size > MAX_ATTACHMENT_BYTES:
+    if max_bytes is not None and size > max_bytes:
         raise AttachmentRejected(
             "That file is %.1f MB; the limit is %d MB."
-            % (size / (1024 * 1024), MAX_ATTACHMENT_BYTES // (1024 * 1024))
+            % (size / (1024 * 1024), max_bytes // (1024 * 1024))
         )
 
     declared = (declared_content_type or "").split(";", 1)[0].strip().lower()

@@ -102,6 +102,11 @@ services:
       # absent key degrades to showing the method instead of a figure.
       - METALS_API_KEY=${METALS_API_KEY:-}
       - METALS_API_URL=${METALS_API_URL:-https://api.metals.dev/v1/latest}
+      # Google Drive project folders. Unset = Drive off, the site behaves as
+      # before. See docs/superpowers/specs/2026-12-08-google-drive-project-folders-design.md.
+      - GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=${GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON:-}
+      - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
+      - GOOGLE_DRIVE_ROOT_FOLDER_ID=${GOOGLE_DRIVE_ROOT_FOLDER_ID:-}
     depends_on:
       db:
         condition: service_healthy
@@ -157,6 +162,17 @@ services:
       - RESEND_REPLY_TO=${RESEND_REPLY_TO:-info@myzakat.org}
       - FRONTEND_URL=https://myzakat.org
       - ENVIRONMENT=production
+      # The Drive cron (sync_site_to_drive) copies filed media from MinIO into
+      # the projects' Drive folders, so the worker needs both.
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - S3_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-myzakat-media}
+      - S3_REGION=${S3_REGION:-us-east-1}
+      - S3_USE_SSL=false
+      - GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=${GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON:-}
+      - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
+      - GOOGLE_DRIVE_ROOT_FOLDER_ID=${GOOGLE_DRIVE_ROOT_FOLDER_ID:-}
     depends_on:
       db:
         condition: service_healthy

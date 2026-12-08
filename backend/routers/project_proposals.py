@@ -35,7 +35,7 @@ import secrets
 from types import SimpleNamespace
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from http_headers import content_disposition
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, EmailStr, Field, field_validator
@@ -62,6 +62,8 @@ from proposal_service import (
     ReportCommentRequired,
 )
 from models import ProposalReport, ProposalReportAttachment
+import attachment_storage
+import drive_folders
 import s3_service
 import log_events as ev
 
@@ -326,6 +328,7 @@ async def get_proposal_version(
 async def update_proposal_status(
     proposal_id: int,
     payload: ProposalStatusUpdate,
+    background_tasks: BackgroundTasks,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_manager_or_admin),
 ):
@@ -359,6 +362,11 @@ async def update_proposal_status(
 
     if previous_status != dossier.status:
         _notify_decision(dossier, version)
+
+    # The project's Drive folder, straight after approval rather than at the
+    # worker's next pass. After the response, best effort: the cron retries.
+    if dossier.status == "approved" and not dossier.drive_folder_id:
+        background_tasks.add_task(drive_folders.provision_after_approval, dossier.id)
 
     return proposal_service.serialize_for_admin(dossier, version, db=db)
 
@@ -943,21 +951,14 @@ async def download_report_attachment(
     if attachment is None:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
-    content = s3_service.download_file(attachment.object_key)
-    if content is None:
+    def log_missing():
         logger.event(
             ev.REPORT_SUBMITTED, "an attachment is recorded but missing from storage",
             level=logging.ERROR, outcome=ev.OUTCOME_FAILURE,
             reason=ev.REASON_UNEXPECTED, proposal_id=dossier.id,
             attachment_id=attachment.id, object_key=attachment.object_key,
+            drive_file_id=attachment.drive_file_id,
         )
-        raise HTTPException(status_code=404, detail="The stored file could not be read")
 
-    return StreamingResponse(
-        io.BytesIO(content),
-        media_type=attachment.content_type,
-        headers={
-            "Content-Disposition": content_disposition(attachment.filename),
-        },
-    )
+    return attachment_storage.attachment_response(attachment, on_missing=log_missing)
 

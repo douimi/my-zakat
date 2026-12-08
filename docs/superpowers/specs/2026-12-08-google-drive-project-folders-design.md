@@ -1,0 +1,247 @@
+# Google Drive Project Folders — Design
+
+**Date:** 2026-12-08
+**Status:** Approved by the user 2026-12-08 ("vas-y et commence l'implémentation"). Phase 1 built 2026-12-08 (off until the Google setup exists); phases 2 and 3 not started.
+**Supersedes:** the Cloudflare R2 direction discussed 2026-12-04 (never written up, never built).
+
+## Summary
+
+Every approved project proposal gets a folder in the organisation's Google Workspace
+Shared Drive, created automatically. Files the site receives for a project — the
+field team's report attachments and the media library's photos and videos — land in
+that folder. Files staff drop into the folder from Drive come back into the site,
+waiting for review. Staff can therefore work from Drive or from the admin and see
+the same project.
+
+The field teams (Gaza and elsewhere, on weak and intermittent connections) stop
+using WeTransfer: the portal uploads straight into the project's Drive folder, in
+small chunks, resuming where it stopped after a cut, with no size limit.
+
+## Why
+
+- Field teams send photos and videos by WeTransfer; staff download them and upload
+  them again. The portal could not take them: 100 MB per file, 300 MB per report,
+  one HTTP request per batch, nothing resumes after a cut.
+- The client bought Google Workspace and wants the project's files browsable from
+  Drive as well as from the site.
+
+## Decisions
+
+| Question | Decision |
+|---|---|
+| What a "project" is | A `ProjectProposal` (the funding dossier). `media_assets.project_id` already points there. |
+| When the folder appears | When the proposal is **approved**: the media library already only files under approved-or-later projects (`FILEABLE_STATUSES`). A worker cron also creates any missing folder, which covers projects approved before this shipped and Drive being down at approval time. |
+| Where | One Shared Drive owned by the organisation, a root folder inside it, one folder per project. Files belong to the organisation, not to whoever uploaded them. |
+| How the site authenticates | A Google Cloud service account, member of the Shared Drive as **Content manager**. Key passed as `GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON`. No domain-wide delegation. |
+| Folder identity | Folder and file **ids** are stored in the database. Nothing is ever looked up by name, so renaming or moving a folder in Drive breaks nothing. |
+| Upload path from the portal | Browser → our API in chunks (1–8 MiB, adaptive) → relayed to a Drive resumable session. See "Relay, not direct" below. |
+| Size limits on the Drive path | **None** — no per-file, per-report or per-project cap (user's decision 2026-12-04). The only ceiling is Drive's own (750 GB/day per account). The legacy multipart path keeps its limits and stays as the fallback when Drive is not configured. |
+| What the site serves publicly | Unchanged: the compressed web copy in MinIO. Drive is never hot-linked (no CDN, API quotas, abuse throttling) and never shared by link. |
+| Originals | Drive holds the original (report attachments: the only copy; media library: a mirror of the private original). Originals carry GPS and must never become public. |
+| Files added in Drive | Imported as **private / to review** (phase 2), never published automatically. |
+| Deleting | From the admin: the Drive file goes to the Drive trash (recoverable 30 days), not a hard delete. A file deleted in Drive that a public page uses keeps its web copy and raises an alert instead of breaking the page (phase 2). |
+| Sponsorship | **Out of Drive.** Children's documents and identity papers stay in the private MinIO store. |
+| Non-project site media (slideshow, stories, events…) | Out of scope; unchanged. |
+| Off switch | With no Drive configuration the site behaves exactly as before. Every Drive feature checks `drive_client.is_enabled()`. |
+
+### Relay, not direct
+
+A Drive resumable session URL accepts chunks from anyone holding it. Handing it to
+the browser would let the phone talk to Google directly and keep the bytes off our
+server, but (a) whether Drive's upload endpoint honours CORS for a session created
+server-side is unproven, and (b) the portal deliberately never hands a storage
+credential to a client (see `proposal_service.serialize_attachment`). So the
+browser sends each chunk to our API, which forwards it to the session and returns
+Drive's acknowledged offset. Each request holds one chunk (≤ 8 MiB) in memory and
+nothing touches disk. The wire protocol to our API mirrors Google's
+(`Content-Range: bytes a-b/total`), so switching to direct uploads later, if a spike
+proves it works, is a client-side flag.
+
+### The upload's own credential
+
+A portal sign-in lasts 30 minutes; a 2 GB video over a weak link takes hours. Each
+upload therefore gets its own 256-bit random secret, returned once when the upload
+is created (which requires a valid portal sign-in) and stored only as a SHA-256
+hash. Every chunk and status request for that upload authenticates with it alone.
+It can write exactly one file, of the size declared at creation, into one report's
+folder, and expires with the Drive session (6 days).
+
+## Google-side setup (client)
+
+1. A Google Cloud project with the **Google Drive API** enabled.
+2. A service account in it, with a JSON key.
+3. A Shared Drive, e.g. "MyZakat – Projects", with the service account added as
+   **Content manager**.
+4. Shared Drive settings: *Allow people outside the organisation to access files*
+   **off**; *Allow people who aren't shared drive members to access files* **off**.
+5. Optionally a root folder inside it ("Projects"); otherwise the Shared Drive's
+   root is used.
+
+Environment (backend **and** worker):
+
+| Variable | Meaning |
+|---|---|
+| `GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON` | The key file's JSON, raw or base64. |
+| `GOOGLE_DRIVE_SHARED_DRIVE_ID` | The Shared Drive's id. |
+| `GOOGLE_DRIVE_ROOT_FOLDER_ID` | Optional; defaults to the Shared Drive id (its root). |
+
+`backend/scripts/drive_smoke.py` checks a configuration end to end: create a folder,
+upload a file in chunks through a resumable session, read it back, trash both.
+
+## Folder layout
+
+```
+<root>/
+  Project 7 — Water well, Khan Younis/
+    Photos & videos/        ← media library assets filed under the project
+    Reports/
+      Report 1/             ← that report's attachments, uploaded from the portal
+      Report 2/
+    Agreement/              ← the agreement PDF, snapshotted when issued
+```
+
+Names are display only (`drive_folders.py` constants). The project folder's name is
+`Project <id> — <project name>`; the id prefix keeps it unique and sortable.
+
+## Data model (migration 46)
+
+- `project_proposals`: `drive_folder_id`, `drive_media_folder_id`,
+  `drive_reports_folder_id`, `drive_agreement_folder_id` (all `VARCHAR(128) NULL`).
+- `proposal_reports`: `drive_folder_id`.
+- `proposal_report_attachments`: `drive_file_id`; `object_key` becomes nullable (a
+  Drive-only attachment has no MinIO object). Exactly one of the two is set.
+- `media_assets`: `drive_file_id` (unique when not null), `drive_md5`,
+  `source VARCHAR(10) NOT NULL DEFAULT 'site'` (`site` | `drive`).
+- `proposal_agreements`: `drive_file_id`.
+- `drive_uploads` — one row per resumable upload:
+  `id` (uuid hex), `secret_hash`, `purpose` (`report_attachment`), `proposal_id`,
+  `report_id`, `filename`, `size_bytes`, `content_type`, `kind`, `session_uri`
+  (server-side only, never serialised), `bytes_received`, `status`
+  (`open` | `complete` | `rejected` | `failed`), `drive_file_id`, `attachment_id`,
+  `error`, `created_by_email`, `created_at`, `updated_at`, `expires_at`.
+- `drive_sync_state` (phase 2): the Changes API page token.
+
+## Phase 1 — folders and site → Drive
+
+### Folder provisioning (`drive_folders.py`)
+
+`ensure_project_folders(db, dossier)` is idempotent: it creates what is missing and
+records ids. Called right after an approval (best effort — a Drive error is logged,
+never fails the approval) and by the worker cron `sync_site_to_drive` for every
+fileable project still missing a folder. `ensure_report_folder(db, dossier, report)`
+creates `Reports/Report N` on first use.
+
+### Portal: resumable report attachments (`drive_uploads.py`, `routers/drive_uploads.py`)
+
+| Method | Path | Auth | Purpose |
+|---|---|---|---|
+| `GET` | `/api/drive-uploads/mode` | none | `{"mode": "drive" \| "legacy", "chunk_bytes": …}` so the portal picks its uploader. |
+| `POST` | `/api/project-proposals/portal/{proposal_id}/report/uploads` | portal token | Declare a file (`filename`, `size_bytes`, `content_type`). Report must be awaiting review. Opens the Drive session. Returns `{upload_id, upload_secret, chunk_bytes, bytes_received}`; 503 when Drive is not configured. |
+| `GET` | `/api/drive-uploads/{upload_id}` | `X-Upload-Secret` | Where to resume: asks Drive for its offset. |
+| `PUT` | `/api/drive-uploads/{upload_id}` | `X-Upload-Secret` | One chunk, `Content-Range: bytes a-b/total`. Returns `{bytes_received}` or, on the last chunk, `{status: "complete", attachment}`. |
+
+Rules:
+
+- A chunk must start exactly at the acknowledged offset; otherwise `409` with the
+  offset, and the client realigns. Non-final chunks are multiples of 256 KiB
+  (Drive's rule); our API enforces it so a bad client fails fast.
+- **The type check runs on the first chunk**, before anything reaches Drive: the
+  same sniffer as today (`report_attachments.check_attachment`, size cap disabled).
+  A file that is not a photo, video or PDF is refused after its first chunk, not
+  after its last gigabyte.
+- On completion the attachment row is created (`drive_file_id`, no `object_key`),
+  the report is marked unread for admins, and `report.submitted` is logged as today.
+- A Drive session that has expired or vanished marks the upload `failed`; the
+  client starts a new upload for that file.
+
+The report itself is filed first (narrative only); its files follow one by one and
+appear to admins as they complete. On a weak connection this is the difference
+between "the report arrives with its first photos tonight" and "nothing arrives".
+
+### Portal frontend
+
+`utils/resumableUpload.ts`: one file at a time, chunk size starting at 1 MiB and
+adapting between 256 KiB and 8 MiB to how fast chunks go through, retry with
+backoff (forever while the page is open, pausing while `navigator.onLine` is
+false), and resume across a page reload: pending uploads are remembered in
+`localStorage` by file name, size and last-modified date with their secret; the
+team re-selects the same file and the upload continues from Drive's offset.
+Each file shows its own progress bar. The report form and "add files" use it when
+`/upload-mode` says `drive`; the size and count limits disappear in that mode.
+
+Known limit: a phone browser pauses uploads when the screen locks or the user
+switches app. The upload resumes on return; it does not continue in the background.
+
+### Downloads
+
+Portal and admin attachment downloads stream from Drive when `drive_file_id` is
+set (chunked, never the whole file in memory), from MinIO otherwise.
+
+### Media library → Drive mirror (worker)
+
+The cron `sync_site_to_drive` (every 2 minutes) also:
+
+- copies the original (or, for legacy assets, the web copy) of every asset filed
+  under a project with a Drive folder and no `drive_file_id` into
+  `Photos & videos/`, recording the id;
+- moves the Drive file when an asset is re-filed under another project;
+- trashes the Drive file when an asset is deleted: the delete endpoint does it
+  inline, best effort, and logs a failure rather than blocking the delete.
+
+### Agreement snapshot
+
+When an agreement is first issued (`issued_at` stamped), the cron renders the PDF
+and stores it in `Agreement/`, recording `proposal_agreements.drive_file_id`.
+
+## Phase 2 — Drive → site
+
+The worker polls the Changes API every 2 minutes for the Shared Drive
+(`changes.list` with the stored page token; no webhook to renew). For each change
+under a project folder:
+
+| Change in Drive | Effect on the site |
+|---|---|
+| Photo/video added to a project folder | New `media_assets` row, `source='drive'`, owner none, `status='private'`, filed under the project; worker builds web copy and thumbnail. |
+| Other file added | Listed under the project's "Drive files" (link to Drive), not imported. |
+| Renamed | `filename` updated. |
+| Moved to another project folder | `project_id` updated. |
+| New revision (md5 changed) | Web copy rebuilt. |
+| Trashed/deleted, not used on the site | Asset removed. |
+| Trashed/deleted, used on a public page | Web copy kept, admin alerted (`drive.file_removed_in_use`). |
+
+Files the site itself wrote carry `appProperties.myzakat=1` and are recognised by
+`drive_file_id`, so the poller never re-imports them.
+
+## Phase 3 — migration of existing files
+
+`scripts/drive_backfill.py`, idempotent: folders for every fileable project, then
+existing report attachments (MinIO → `Reports/Report N/`) and project-filed media
+assets. MinIO objects are kept until the user decides otherwise.
+
+## Monitoring
+
+New events (added, none renamed): `drive.folder_created`, `drive.upload_started`,
+`drive.upload_completed`, `drive.upload_rejected`, `drive.upload_failed`,
+`drive.mirrored`, `drive.sync_failed`, and in phase 2 `drive.change_imported`,
+`drive.file_removed_in_use`. Failures carry `reason=drive_error`.
+
+## Limits and risks
+
+- **Drive API quotas**: per-minute request quotas and 750 GB/day of uploads per
+  account (all uploads go through the service account). Far above current volume.
+- **400,000 items per Shared Drive.** A second drive per year or region if ever
+  approached.
+- **Storage** comes out of the Workspace pool. No quota is enforced (user's call);
+  the Shared Drive's usage should be watched in the Workspace admin console.
+- **Relay load**: bytes pass through the API, one chunk per request. Bounded memory,
+  no disk; bandwidth is the field teams' total upload volume, which the server
+  already carried with the multipart path.
+- **Browser background**: see "Known limit" above.
+
+## Open questions for the client (defaults applied until answered)
+
+1. Folder created at approval (default) or at submission?
+2. Drive access for staff only (default) or field teams too?
+3. Non-project site media into Drive? (default: no)
+4. Sponsorship stays out of Drive? (default: yes)
+5. Which Workspace plan, and who will create the service account and Shared Drive?

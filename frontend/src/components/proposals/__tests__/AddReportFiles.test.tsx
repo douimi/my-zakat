@@ -4,6 +4,13 @@ import userEvent from '@testing-library/user-event'
 import AddReportFiles from '../AddReportFiles'
 import { addReportAttachments } from '../../../utils/proposalPortalApi'
 
+// The server's upload mode: the multipart path unless a test says otherwise.
+vi.mock('../../../utils/resumableUpload', async (importActual) => ({
+  ...(await importActual<typeof import('../../../utils/resumableUpload')>()),
+  fetchUploadMode: vi.fn().mockResolvedValue({ mode: 'legacy' }),
+  uploadFiles: vi.fn(),
+}))
+
 vi.mock('../../../utils/proposalPortalApi', async (importActual) => ({
   ...(await importActual<typeof import('../../../utils/proposalPortalApi')>()),
   addReportAttachments: vi.fn(),

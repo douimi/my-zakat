@@ -170,6 +170,30 @@ async def sync_mailboxes(ctx: dict[str, Any]) -> None:
     await asyncio.to_thread(_run)
 
 
+async def sync_site_to_drive(ctx: dict[str, Any]) -> None:
+    """Every 2 min, bring the projects' Google Drive folders up to date.
+
+    Folders for newly approved projects, copies of filed media and issued
+    agreements, and expiry of abandoned uploads (drive_mirror.run_pass). A
+    no-op when Drive is not configured. Drive calls block, so it runs in a
+    thread.
+    """
+    import asyncio
+
+    import drive_mirror
+
+    def _run() -> dict:
+        db = SessionLocal()
+        try:
+            return drive_mirror.run_pass(db)
+        finally:
+            db.close()
+
+    counts = await asyncio.to_thread(_run)
+    if any(counts.values()):
+        logger.info("sync_site_to_drive: %s", counts)
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Worker settings (consumed by `arq backend.marketing.queue.WorkerSettings`)
 # ─────────────────────────────────────────────────────────────────────
@@ -195,6 +219,7 @@ class WorkerSettings:
         cron(scan_outbox, second={0, 15, 30, 45}),  # every 15s
         cron(send_donation_followups, minute=set(range(0, 60, 5)), second=20),
         cron(sync_mailboxes, minute=set(range(0, 60, 2)), second=40, timeout=600),
+        cron(sync_site_to_drive, minute=set(range(1, 60, 2)), second=10, timeout=600),
     ]
     redis_settings = _redis_settings()
     max_jobs = 10

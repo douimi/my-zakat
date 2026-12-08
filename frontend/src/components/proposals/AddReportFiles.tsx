@@ -5,11 +5,20 @@
  * 25 MB limit, cut off by the old 60-second proxy timeout, or sent before the
  * invoices were scanned). Same checks and the same visible progress as the
  * report form, so a 50 MB upload is never a silent wait.
+ *
+ * In Drive mode (see ReportForm) there are no limits and files resume: this is
+ * also where a team whose page closed mid-upload picks the same files again
+ * and sees them continue from where they stopped.
  */
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { AlertCircle, Loader2, Paperclip, Trash2, UploadCloud } from 'lucide-react'
-import { REPORT_LIMITS, addReportAttachments } from '../../utils/proposalPortalApi'
-import { REPORT_MESSAGES as RM, arabicFileCount, formatBytes, problemWith } from './ReportForm'
+import { REPORT_LIMITS, addReportAttachments, type PortalReport } from '../../utils/proposalPortalApi'
+import {
+  FileProgressLine, REPORT_MESSAGES as RM, arabicFileCount, formatBytes, problemWith,
+} from './ReportForm'
+import {
+  fetchUploadMode, uploadFiles, type FileProgress, type UploadMode,
+} from '../../utils/resumableUpload'
 import { defineMessages, useFormat, useLocale, useT } from '../../i18n'
 
 const M = defineMessages({
@@ -62,15 +71,61 @@ const AddReportFiles = ({ proposalId, existingCount, existingBytes, onAdded }: A
   const isAr = locale === 'ar'
   const fmt = useFormat()
 
-  const problems = files.map((file) => problemWith(file, locale))
+  const [mode, setMode] = useState<UploadMode | null>(null)
+  useEffect(() => { void fetchUploadMode().then(setMode) }, [])
+  const unlimited = mode?.mode === 'drive'
+  const [fileStates, setFileStates] = useState<Record<number, FileProgress | 'done' | string>>({})
+
+  const problems = files.map((file) => problemWith(file, locale, unlimited))
   const total = existingBytes + files.reduce((sum, f) => sum + f.size, 0)
-  const tooMany = existingCount + files.length > REPORT_LIMITS.maxFiles
-  const tooLarge = total > REPORT_LIMITS.maxTotalBytes
+  const tooMany = !unlimited && existingCount + files.length > REPORT_LIMITS.maxFiles
+  const tooLarge = !unlimited && total > REPORT_LIMITS.maxTotalBytes
   const uploading = progress !== null
   const canSend = files.length > 0 && !uploading && !tooMany && !tooLarge && problems.every((p) => p === null)
   const percent = progress && progress.total ? Math.min(100, Math.round((progress.loaded / progress.total) * 100)) : 0
 
+  const sendToDrive = async (driveMode: UploadMode) => {
+    setError('')
+    const size = files.reduce((sum, f) => sum + f.size, 0)
+    const sent: number[] = files.map(() => 0)
+    setProgress({ loaded: 0, total: size })
+    try {
+      const { stored } = await uploadFiles(proposalId, files, driveMode, (index, state) => {
+        if ('done' in state) {
+          sent[index] = files[index].size
+          setFileStates((prev) => ({ ...prev, [index]: 'done' }))
+        } else if ('refused' in state) {
+          setFileStates((prev) => ({ ...prev, [index]: isAr ? RM.badType.ar : state.refused }))
+        } else {
+          sent[index] = state.sent
+          setFileStates((prev) => ({ ...prev, [index]: state }))
+        }
+        setProgress({ loaded: sent.reduce((a, b) => a + b, 0), total: size })
+      })
+      const offered = files.length
+      setFiles([])
+      setFileStates({})
+      onAdded({
+        status: 'report_submitted',
+        attachments_offered: offered,
+        attachments_stored: stored.length,
+        report: { attachments: stored } as unknown as PortalReport,
+      })
+    } catch (err: any) {
+      const detail = err?.body?.detail
+      setError(!isAr && typeof detail === 'string' ? detail
+        : err?.status === 401 ? t(M.sessionExpired)
+        : t(M.sendFailed))
+    } finally {
+      setProgress(null)
+    }
+  }
+
   const send = async () => {
+    if (mode?.mode === 'drive') {
+      await sendToDrive(mode)
+      return
+    }
     setError('')
     setProgress({ loaded: 0, total: files.reduce((sum, f) => sum + f.size, 0) })
     try {
@@ -99,7 +154,13 @@ const AddReportFiles = ({ proposalId, existingCount, existingBytes, onAdded }: A
         </button>
         <input ref={inputRef} type="file" multiple accept="image/*,video/*,application/pdf" className="hidden"
           data-testid="add-report-file-input"
-          onChange={(e) => { setFiles((prev) => [...prev, ...Array.from(e.target.files || [])]); e.target.value = '' }} />
+          onChange={(e) => {
+            // Copied out before the input is cleared: the state updater may run
+            // later, when e.target.files is already empty.
+            const picked = Array.from(e.target.files || [])
+            setFiles((prev) => [...prev, ...picked])
+            e.target.value = ''
+          }} />
       </div>
 
       {files.length > 0 && (
@@ -118,6 +179,7 @@ const AddReportFiles = ({ proposalId, existingCount, existingBytes, onAdded }: A
                 </button>
               </div>
               {problems[i] && <p className="text-xs text-red-700 mt-1">{problems[i]}</p>}
+              {unlimited && uploading && <FileProgressLine state={fileStates[i]} size={file.size} />}
             </li>
           ))}
           {(tooMany || tooLarge) && (

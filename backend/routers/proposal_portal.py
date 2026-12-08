@@ -41,8 +41,11 @@ import logging
 import os
 import io as _io
 import email_service
+import attachment_storage
+import drive_uploads
 import report_attachments
 import s3_service
+from routers import drive_uploads as drive_upload_routes
 from models import ProposalReport, ProposalReportAttachment
 from report_attachments import AttachmentRejected
 from models import ProjectProposal
@@ -323,6 +326,48 @@ async def _store_staged(db: Session, dossier: ProjectProposal, report, staged) -
     return stored
 
 
+class ReportUploadRequest(BaseModel):
+    filename: str = Field(min_length=1, max_length=1000)
+    size_bytes: int = Field(gt=0)
+    content_type: Optional[str] = Field(default=None, max_length=200)
+
+
+@router.post("/{proposal_id}/report/uploads", status_code=status.HTTP_201_CREATED)
+async def open_report_upload(
+    proposal_id: int,
+    payload: ReportUploadRequest,
+    email: str = Depends(get_portal_email),
+    acting_staff: Optional[str] = Depends(get_portal_actor),
+    db: Session = Depends(get_db),
+):
+    """Declare one file for the report awaiting review; its chunks follow.
+
+    The resumable path into Google Drive (drive_uploads.py), with no size
+    limit. Answers 503 when Drive is not set up, so the portal falls back to
+    the multipart endpoints above. The returned `upload_secret` is shown only
+    here: it is what authenticates every chunk, long after this sign-in lapses.
+    """
+    if not drive_uploads.is_available():
+        raise HTTPException(status_code=503, detail="Resumable uploads are not available.")
+    dossier = _own_dossier(db, proposal_id, email)
+    report = proposal_service.current_report(db, dossier)
+    if (dossier.status != proposal_service.REPORT_SUBMITTED
+            or report is None or report.decision is not None):
+        raise HTTPException(
+            status_code=409,
+            detail="Files can only be added to a report that is waiting for review.",
+        )
+    try:
+        upload, secret = drive_uploads.create_report_upload(
+            db, dossier=dossier, report=report, filename=payload.filename,
+            size_bytes=payload.size_bytes, declared_content_type=payload.content_type,
+            email=acting_staff or email)
+    except drive_uploads.UploadProblem as exc:
+        return drive_upload_routes.problem_response(exc)
+    return {**drive_uploads.serialize(upload), "upload_secret": secret,
+            **drive_uploads.mode()}
+
+
 @router.post("/{proposal_id}/report/attachments", status_code=status.HTTP_201_CREATED)
 async def add_report_attachments(
     proposal_id: int,
@@ -476,12 +521,4 @@ async def download_own_report_attachment(
     if attachment is None:
         raise HTTPException(status_code=404, detail="Attachment not found")
 
-    content = s3_service.download_file(attachment.object_key)
-    if content is None:
-        raise HTTPException(status_code=404, detail="The stored file could not be read")
-    return StreamingResponse(
-        _io.BytesIO(content),
-        media_type=attachment.content_type,
-        headers={"Content-Disposition": content_disposition(attachment.filename)},
-    )
-
+    return attachment_storage.attachment_response(attachment)

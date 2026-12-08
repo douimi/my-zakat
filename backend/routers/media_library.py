@@ -38,6 +38,7 @@ from sqlalchemy.orm import Session
 
 from auth_utils import MANAGER_ROLES, STAFF_ROLES, role_of, get_current_manager_or_admin, get_current_staff
 from database import get_db
+import drive_mirror
 from logging_config import get_logger
 from media_library_service import (
     asset_file_url,
@@ -776,6 +777,9 @@ async def refile_media(
     asset.project_id = _resolve_project_id(db, payload.project_id)
     db.commit()
     db.refresh(asset)
+    if asset.project_id != previous_project_id:
+        # Its Drive copy follows it into the new project's folder.
+        drive_mirror.follow_refile(db, asset)
     # The previous folder too, so a mistaken move can be traced and undone.
     logger.info(
         "Media %s refiled from project_id=%s to project_id=%s by %s",
@@ -1011,6 +1015,7 @@ async def delete_media(
     object_key = asset.object_key
     thumbnail_key = asset.thumbnail_key
     original_key = asset.original_key
+    drive_file_id = asset.drive_file_id
     # Captured before the commit below: reading current_user.email afterwards
     # would find the instance expired and force a needless re-SELECT just for
     # this log line.
@@ -1038,6 +1043,10 @@ async def delete_media(
     # the ERROR log line below, which names the key.
     cleanup_upload_artifacts(object_key, thumbnail_key, context=f"Deleted media {asset_id}",
                              original_key=original_key)
+    # Its copy in the project's Drive folder goes to the Drive trash, where it
+    # stays recoverable for 30 days. Best effort, like the S3 cleanup above.
+    if drive_file_id:
+        drive_mirror.trash_quietly(drive_file_id, asset_id=asset_id)
 
     logger.info(
         "Media %s deleted by %s (role=%s)",

@@ -164,6 +164,25 @@ MAIL_EVENTS = (
 )
 
 # ---------------------------------------------------------------------------
+# Google Drive (drive_*.py): project folders in the organisation's Shared Drive
+# and the field teams' resumable uploads into them. A broken Drive setup is
+# silent in the UI (the portal falls back, folders simply never appear), so
+# failures carry reason=drive_error.
+# ---------------------------------------------------------------------------
+DRIVE_FOLDER_CREATED = "drive.folder_created"        # a project or report folder now exists
+DRIVE_UPLOAD_STARTED = "drive.upload_started"        # the portal declared a file
+DRIVE_UPLOAD_COMPLETED = "drive.upload_completed"    # the last chunk landed; attachment recorded
+DRIVE_UPLOAD_REJECTED = "drive.upload_rejected"      # first chunk was not a photo, video or PDF
+DRIVE_UPLOAD_FAILED = "drive.upload_failed"          # Drive lost the session or refused a chunk
+DRIVE_MIRRORED = "drive.mirrored"                    # a media asset or agreement copied into Drive
+DRIVE_SYNC_FAILED = "drive.sync_failed"              # a worker pass could not reach Drive
+
+DRIVE_EVENTS = (
+    DRIVE_FOLDER_CREATED, DRIVE_UPLOAD_STARTED, DRIVE_UPLOAD_COMPLETED,
+    DRIVE_UPLOAD_REJECTED, DRIVE_UPLOAD_FAILED, DRIVE_MIRRORED, DRIVE_SYNC_FAILED,
+)
+
+# ---------------------------------------------------------------------------
 # Everything else worth finding again.
 # ---------------------------------------------------------------------------
 AUTH_LOGIN = "auth.login"
@@ -192,6 +211,7 @@ REASON_DB_ERROR = "db_error"
 REASON_UNEXPECTED = "unexpected"
 REASON_MAIL_LOGIN_FAILED = "mail_login_failed"      # the mailbox password was refused
 REASON_MAIL_SERVER_ERROR = "mail_server_error"      # IMAP unreachable or misbehaving
+REASON_DRIVE_ERROR = "drive_error"                  # Google Drive refused or failed a call
 
 REASONS = (
     REASON_STRIPE_NOT_CONFIGURED, REASON_STRIPE_ERROR, REASON_INVALID_AMOUNT,
@@ -199,6 +219,7 @@ REASONS = (
     REASON_BAD_PAYLOAD, REASON_EMAIL_SEND_FAILED, REASON_PDF_FAILED,
     REASON_DB_ERROR, REASON_UNEXPECTED,
     REASON_MAIL_LOGIN_FAILED, REASON_MAIL_SERVER_ERROR,
+    REASON_DRIVE_ERROR,
 )
 
 # Every donation/payment event, for the dashboard and for tests.
@@ -221,6 +242,6 @@ PROPOSAL_EVENTS = (
     AGREEMENT_SAVED, AGREEMENT_ISSUED,
 )
 
-ALL_EVENTS = PAYMENT_EVENTS + PROPOSAL_EVENTS + SPONSORSHIP_EVENTS + MAIL_EVENTS + (
+ALL_EVENTS = PAYMENT_EVENTS + PROPOSAL_EVENTS + SPONSORSHIP_EVENTS + MAIL_EVENTS + DRIVE_EVENTS + (
     AUTH_LOGIN, AUTH_REGISTER, REQUEST_FAILED, CONTENT_CHANGED,
 )
