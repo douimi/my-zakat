@@ -21,7 +21,7 @@ import {
 const PAGE_SIZE = 48
 
 const AdminMediaLibrary = () => {
-  const { showError } = useToast()
+  const { showError, showSuccess } = useToast()
   const { user } = useAuthStore()
   const selection = useMediaSelection()
   const [tab, setTab] = useState<'all' | 'review'>('all')
@@ -39,6 +39,35 @@ const AdminMediaLibrary = () => {
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
   const [selectedId, setSelectedId] = useState<number | null>(null)
+
+  /** Publish or reject every checked item at once; reports what was skipped. */
+  const bulkReview = async (decision: 'approve' | 'reject', note?: string) => {
+    try {
+      const result = await mediaLibraryApi.bulkReview([...selection.selectedIds], decision, note)
+      const verb = decision === 'approve' ? 'published' : 'rejected'
+      if (result.done.length) showSuccess(`${result.done.length} item${result.done.length === 1 ? '' : 's'} ${verb}`)
+      if (result.skipped.length) {
+        showError(`${result.skipped.length} skipped`, result.skipped.slice(0, 3).map((s) => `#${s.id}: ${s.reason}`).join(' · '))
+      }
+      selection.clear()
+      refresh()
+    } catch {
+      showError('Could not apply that decision.')
+    }
+  }
+
+  /** Check everything waiting in the queue, not just this page (up to 500). */
+  const selectWholeQueue = async () => {
+    try {
+      const pages = Math.min(Math.ceil(total / 200), 3)
+      for (let page = 1; page <= pages; page++) {
+        const data = await mediaLibraryApi.list({ ...query, status: 'submitted', ownerId: null, projectId: null, page, pageSize: 200 })
+        selection.selectAll(data.items)
+      }
+    } catch {
+      showError('Could not load the whole queue.')
+    }
+  }
 
   const loadWorkspaces = useCallback(async () => {
     try {
@@ -210,6 +239,10 @@ const AdminMediaLibrary = () => {
             pageItems={items}
             onSelectAll={selection.selectAll}
             onClear={selection.clear}
+            onPublish={() => bulkReview('approve')}
+            onReject={tab === 'review' ? (note) => bulkReview('reject', note) : undefined}
+            totalAvailable={tab === 'review' ? total : undefined}
+            onSelectEverything={tab === 'review' ? selectWholeQueue : undefined}
           />
 
           {pageCount > 1 && (

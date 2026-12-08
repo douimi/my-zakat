@@ -158,6 +158,16 @@ export const mediaLibraryApi = {
     return data
   },
 
+  /** The same decision on many items. Items that cannot take it are skipped, not fatal. */
+  async bulkReview(
+    ids: number[],
+    decision: 'approve' | 'reject' | 'unpublish',
+    note?: string
+  ): Promise<{ done: number[]; skipped: { id: number; reason: string }[] }> {
+    const { data } = await api.post('/api/media-library/bulk/review', { ids, decision, note })
+    return data
+  },
+
   async remove(id: number): Promise<void> {
     await api.delete(`/api/media-library/${id}`)
   },

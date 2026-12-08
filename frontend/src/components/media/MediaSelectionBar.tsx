@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react'
-import { Download, X } from 'lucide-react'
+import { CheckCircle2, Download, Loader2, X, XCircle } from 'lucide-react'
 import { mediaLibraryApi, type MediaAsset } from '../../utils/mediaLibraryApi'
 
 /** The set of checked cards. Survives paging, so a selection can span pages. */
@@ -29,12 +29,31 @@ interface MediaSelectionBarProps {
   pageItems: MediaAsset[]
   onSelectAll: (items: MediaAsset[]) => void
   onClear: () => void
+  /** Reviewers only: publish or reject everything checked, in one go. */
+  onPublish?: () => Promise<void>
+  onReject?: (note: string) => Promise<void>
+  /** "Select all N" beyond this page, when the caller can fetch them. */
+  totalAvailable?: number
+  onSelectEverything?: () => Promise<void>
 }
 
 /** Actions on the checked cards. Hidden while nothing is checked. */
-const MediaSelectionBar = ({ selectedIds, pageItems, onSelectAll, onClear }: MediaSelectionBarProps) => {
+const MediaSelectionBar = ({
+  selectedIds, pageItems, onSelectAll, onClear, onPublish, onReject, totalAvailable, onSelectEverything,
+}: MediaSelectionBarProps) => {
+  const [busy, setBusy] = useState<'publish' | 'reject' | 'select' | null>(null)
   const count = selectedIds.size
   if (count === 0) return null
+
+  const run = async (kind: 'publish' | 'reject' | 'select', action: () => Promise<void>) => {
+    setBusy(kind)
+    try { await action() } finally { setBusy(null) }
+  }
+  const reject = () => {
+    // One reason for the whole batch: it is what the uploaders read.
+    const note = window.prompt(`Why are these ${count} items rejected? The uploaders will see this.`)
+    if (note && note.trim() && onReject) void run('reject', () => onReject(note.trim()))
+  }
 
   const allOnPage = pageItems.length > 0 && pageItems.every((item) => selectedIds.has(item.id))
 
@@ -50,7 +69,27 @@ const MediaSelectionBar = ({ selectedIds, pageItems, onSelectAll, onClear }: Med
           Select this page
         </button>
       )}
+      {onSelectEverything && totalAvailable !== undefined && totalAvailable > count && (
+        <button type="button" disabled={busy !== null} onClick={() => void run('select', onSelectEverything)}
+          className="text-sm underline text-gray-200 hover:text-white disabled:opacity-60">
+          Select all {totalAvailable}
+        </button>
+      )}
       <div className="flex-1" />
+      {onPublish && (
+        <button type="button" disabled={busy !== null} onClick={() => void run('publish', onPublish)}
+          className="inline-flex items-center gap-2 bg-green-500 text-white rounded-lg px-3 py-1.5 text-sm font-semibold hover:bg-green-600 disabled:opacity-60">
+          {busy === 'publish' ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+          Publish {count}
+        </button>
+      )}
+      {onReject && (
+        <button type="button" disabled={busy !== null} onClick={reject}
+          className="inline-flex items-center gap-2 bg-white/10 text-white rounded-lg px-3 py-1.5 text-sm font-medium hover:bg-white/20 disabled:opacity-60">
+          {busy === 'reject' ? <Loader2 className="w-4 h-4 animate-spin" /> : <XCircle className="w-4 h-4" />}
+          Reject {count}
+        </button>
+      )}
       <a
         href={mediaLibraryApi.originalsZipUrl({ ids: [...selectedIds] })}
         download

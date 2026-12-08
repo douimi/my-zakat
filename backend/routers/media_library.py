@@ -14,6 +14,7 @@ Staff (admin | manager | field_staff):
 Admin or manager only:
   GET    /api/media-library/workspaces     workspaces with counts and total size
   POST   /api/media-library/{id}/review    approve -> public, reject/unpublish -> private
+  POST   /api/media-library/bulk/review    the same decision on many ids at once
   POST   /api/media-library/{id}/reassign  move an asset into another workspace
 
 Upload, listing, detail, metadata editing, reassignment, the workspaces
@@ -940,6 +941,49 @@ async def withdraw_submission(
     return serialize_asset(asset)
 
 
+class BulkReviewDecision(ReviewDecision):
+    ids: list[int]
+
+    @model_validator(mode="after")
+    def _bounded(self):
+        if not self.ids:
+            raise ValueError("Choose at least one item.")
+        if len(self.ids) > 500:
+            raise ValueError("At most 500 items at a time.")
+        return self
+
+
+@router.post("/bulk/review")
+async def bulk_review_media(
+    payload: BulkReviewDecision,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_manager_or_admin),
+):
+    """The same decision on many items at once: a reviewer clearing the queue.
+
+    Each item follows exactly the rules of the single-item review. An item
+    that cannot take the decision (already public, used on the site, gone)
+    is reported and skipped; it never stops the others.
+    """
+    done, skipped = [], []
+    for asset_id in dict.fromkeys(payload.ids):          # de-duplicated, order kept
+        asset = db.query(MediaAsset).filter(MediaAsset.id == asset_id).first()
+        if asset is None:
+            skipped.append({"id": asset_id, "reason": "Media not found"})
+            continue
+        try:
+            _apply_review(asset, payload.decision, payload.note, db, current_user)
+        except HTTPException as exc:
+            db.rollback()
+            detail = exc.detail if isinstance(exc.detail, str) else exc.detail.get("message", "Refused")
+            skipped.append({"id": asset_id, "reason": detail})
+            continue
+        done.append(asset_id)
+    logger.info("Bulk review (%s) by %s: %d done, %d skipped",
+                payload.decision, current_user.email, len(done), len(skipped))
+    return {"decision": payload.decision, "done": done, "skipped": skipped}
+
+
 @router.post("/{asset_id}/review")
 async def review_media(
     asset_id: int,
@@ -949,35 +993,45 @@ async def review_media(
 ):
     """Approve (-> public), reject (-> private + note), or unpublish (-> private)."""
     asset = _load_asset(db, asset_id)
+    _apply_review(asset, payload.decision, payload.note, db, current_user)
+    logger.info(
+        "Media %s reviewed (%s) by %s (role=%s)",
+        asset.id, payload.decision, current_user.email, role_of(current_user),
+    )
+    return serialize_asset(asset)
 
+
+def _apply_review(asset: MediaAsset, decision: str, note: Optional[str], db: Session,
+                  current_user: User) -> None:
+    """One review decision on one asset, committed; raises HTTPException if refused."""
     # Not Field(max_length=...) on the model: see the identical note on
     # upload's title check above -- a Pydantic max_length violation 422s in
     # FastAPI's own error shape, not the 400 every other input problem here
     # uses. The reject-needs-a-reason rule above is deliberately the
     # exception (it belongs at the schema, alongside the unknown-decision
     # 422); a length cap is an ordinary input problem, checked by hand.
-    if payload.note is not None and len(payload.note) > MAX_REVIEW_NOTE_LENGTH:
+    if note is not None and len(note) > MAX_REVIEW_NOTE_LENGTH:
         raise HTTPException(
             status_code=400,
             detail=f"Note is longer than {MAX_REVIEW_NOTE_LENGTH} characters.",
         )
 
-    if payload.decision == "approve":
+    if decision == "approve":
         if asset.status not in ("private", "submitted"):
             raise HTTPException(status_code=400, detail="This media is already public.")
         asset.status = "public"
         asset.review_note = None
-    elif payload.decision == "reject":
+    elif decision == "reject":
         if asset.status != "submitted":
             raise HTTPException(status_code=400, detail="Only submitted media can be rejected.")
         asset.status = "private"
-        asset.review_note = payload.note
+        asset.review_note = note
     else:  # unpublish
         if asset.status != "public":
             raise HTTPException(status_code=400, detail="Only public media can be unpublished.")
         _refuse_if_in_use(asset, db, "unpublish")
         asset.status = "private"
-        asset.review_note = payload.note
+        asset.review_note = note
 
     # No row locking: two simultaneous review calls on the same asset both
     # read the pre-decision status, both pass their checks, and the second
@@ -989,11 +1043,6 @@ async def review_media(
     asset.reviewed_at = datetime.utcnow()
     db.commit()
     db.refresh(asset)
-    logger.info(
-        "Media %s reviewed (%s) by %s (role=%s)",
-        asset.id, payload.decision, current_user.email, role_of(current_user),
-    )
-    return serialize_asset(asset)
 
 
 @router.delete("/{asset_id}")
