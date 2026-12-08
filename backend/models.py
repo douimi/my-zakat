@@ -726,6 +726,12 @@ class ProjectProposal(Base):
     drive_reports_folder_id = Column(String(128), nullable=True)
     drive_agreement_folder_id = Column(String(128), nullable=True)
 
+    # The fundraising project this dossier carries out on the ground
+    # (migration 48). Its published media appear on that project's public page
+    # once the project is completed.
+    fundraising_project_id = Column(
+        Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"), nullable=True)
+
 
 class ProposalVersion(Base):
     """One submission of a proposal's content. Written once, never rewritten.

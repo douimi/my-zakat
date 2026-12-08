@@ -42,6 +42,16 @@ interface Project {
   is_active: boolean
   is_featured: boolean
   category: string | null
+  /** The field dossiers carrying the project out; their published media fill its page. */
+  proposal_ids?: number[]
+}
+
+interface DossierOption {
+  id: number
+  project_name: string | null
+  full_name: string
+  status: string
+  fundraising_project_id: number | null
 }
 
 const EMPTY_FORM = {
@@ -61,6 +71,7 @@ const EMPTY_FORM = {
   is_active: true,
   is_featured: false,
   category: '',
+  proposal_ids: [] as number[],
 }
 
 const slugify = (v: string) =>
@@ -76,6 +87,7 @@ const AdminFundraisingProjects = () => {
   const [saving, setSaving] = useState(false)
   const [quickAmount, setQuickAmount] = useState<Record<number, string>>({})
   const [busyId, setBusyId] = useState<number | null>(null)
+  const [dossiers, setDossiers] = useState<DossierOption[]>([])
 
   const token = useAuthStore((s) => s.token)
   const { showSuccess, showError } = useToast()
@@ -95,7 +107,16 @@ const AdminFundraisingProjects = () => {
     finally { setLoading(false) }
   }
 
-  useEffect(() => { fetchItems() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
+  const fetchDossiers = async () => {
+    try {
+      const resp = await fetch(`${API_URL}/api/fundraising-projects/admin/proposal-options`, {
+        headers: { Authorization: `Bearer ${token}` },
+      })
+      if (resp.ok) setDossiers(await resp.json())
+    } catch { /* the picker is optional; the rest of the form still works */ }
+  }
+
+  useEffect(() => { fetchItems(); fetchDossiers() }, [])  // eslint-disable-line react-hooks/exhaustive-deps
 
   const resetForm = () => { setForm({ ...EMPTY_FORM }); setEditing(null); setShowForm(false) }
 
@@ -121,6 +142,7 @@ const AdminFundraisingProjects = () => {
       is_active: p.is_active,
       is_featured: p.is_featured,
       category: p.category || '',
+      proposal_ids: p.proposal_ids || [],
     })
     setShowForm(true)
   }
@@ -151,6 +173,7 @@ const AdminFundraisingProjects = () => {
         is_active: form.is_active,
         is_featured: form.is_featured,
         category: form.category.trim() || null,
+        proposal_ids: form.proposal_ids,
       }
       const url = editing
         ? `${API_URL}/api/fundraising-projects/${editing.id}`
@@ -162,7 +185,7 @@ const AdminFundraisingProjects = () => {
       })
       if (resp.ok) {
         showSuccess('Saved', editing ? 'Project updated' : 'Project created')
-        resetForm(); fetchItems()
+        resetForm(); fetchItems(); fetchDossiers()
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Failed' }))
         showError('Error', err.detail || 'Failed to save project')
@@ -435,6 +458,42 @@ const AdminFundraisingProjects = () => {
                   <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm" placeholder="Emergency Relief · Orphans · Education …" />
                 </div>
               </div>
+
+              {/* Field dossiers: whose published photos and videos appear on the
+                  project's public page once it is marked Completed. */}
+              <fieldset className="border border-gray-200 rounded-lg p-3">
+                <legend className="text-sm font-medium text-gray-700 px-1">Carried out on the ground by</legend>
+                <p className="text-xs text-gray-500 mb-2">
+                  The field dossiers doing this project. Once the project is marked <strong>Completed</strong>,
+                  the photos and videos you publish from these dossiers appear on its public page.
+                </p>
+                {dossiers.length === 0 ? (
+                  <p className="text-sm text-gray-500">No approved field dossier yet.</p>
+                ) : (
+                  <div className="max-h-44 overflow-y-auto space-y-1">
+                    {dossiers.map((d) => {
+                      const elsewhere = d.fundraising_project_id !== null && d.fundraising_project_id !== editing?.id
+                      const checked = form.proposal_ids.includes(d.id)
+                      return (
+                        <label key={d.id} className="flex items-center gap-2 text-sm text-gray-700 cursor-pointer">
+                          <input type="checkbox" className="rounded" checked={checked}
+                            onChange={(e) => setForm({
+                              ...form,
+                              proposal_ids: e.target.checked
+                                ? [...form.proposal_ids, d.id]
+                                : form.proposal_ids.filter((x) => x !== d.id),
+                            })} />
+                          <span>#{d.id} {d.project_name || d.full_name}</span>
+                          <span className="text-xs text-gray-400">· {d.status.replace(/_/g, ' ')}</span>
+                          {elsewhere && !checked && (
+                            <span className="text-xs text-amber-600">· linked to another project</span>
+                          )}
+                        </label>
+                      )
+                    })}
+                  </div>
+                )}
+              </fieldset>
 
               <div className="flex flex-wrap gap-4">
                 <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">

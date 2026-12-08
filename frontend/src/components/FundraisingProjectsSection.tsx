@@ -59,6 +59,7 @@ const M = defineMessages({
   opensOn: { en: 'Opens for donations on {date}', ar: 'يُفتح للتبرع بتاريخ {date}' },
   opensSoon: { en: 'Opens for donations soon', ar: 'يُفتح للتبرع قريبًا' },
   giveNow: { en: 'Give where the need is greatest', ar: 'تبرّع حيث تشتد الحاجة' },
+  seeResults: { en: 'See it on the ground', ar: 'شاهده من الميدان' },
 })
 
 /** Arabic needs all six CLDR plural forms for a day count; 0 is "Ends today" above. */
@@ -160,7 +161,7 @@ const ProgressBar = ({ percent, animate, label, dir = 'ltr' }: { percent: number
 }
 
 // ── Single project card ─────────────────────────────────────────────
-export const ProjectCard = ({ project }: { project: Project }) => {
+export const ProjectCard = ({ project, onItsPage = false }: { project: Project; onItsPage?: boolean }) => {
   const [animate, setAnimate] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const t = useT()
@@ -212,7 +213,8 @@ export const ProjectCard = ({ project }: { project: Project }) => {
   return (
     <div ref={ref} className="card-media group">
       {/* Image */}
-      <div className="relative h-44 sm:h-48 overflow-hidden bg-gray-100">
+      <Link to={`/projects/${project.slug}`} tabIndex={-1} aria-hidden="true"
+        className="block relative h-44 sm:h-48 overflow-hidden bg-gray-100">
         {project.image_url ? (
           <img
             src={project.image_url}
@@ -234,11 +236,13 @@ export const ProjectCard = ({ project }: { project: Project }) => {
             {status && <span className={`${status.className} shadow-sm`}>{status.label}</span>}
           </div>
         )}
-      </div>
+      </Link>
 
       {/* Body */}
       <div className="card-body">
-        <h3 className="card-title mb-1.5 line-clamp-2">{project.title}</h3>
+        <h3 className="card-title mb-1.5 line-clamp-2">
+          <Link to={`/projects/${project.slug}`} className="hover:text-primary-700">{project.title}</Link>
+        </h3>
         <p className="text-sm text-gray-600 mb-4 line-clamp-2">{project.short_description}</p>
 
         {isUpcoming ? (
@@ -289,14 +293,28 @@ export const ProjectCard = ({ project }: { project: Project }) => {
 
         <div className="mt-auto">
           {isArchived ? (
-            <p className="text-sm text-gray-600">{t(M.closed)}</p>
+            <>
+              <p className="text-sm text-gray-600">{t(M.closed)}</p>
+              {project.status === 'completed' && !onItsPage && (
+                <Link to={`/projects/${project.slug}`} className="btn-secondary w-full mt-3">
+                  {t(M.seeResults)}
+                </Link>
+              )}
+            </>
           ) : isUpcoming ? (
             // Nothing to give to here yet, so the one action is the general fund.
             <Link to="/donate" className="btn-secondary w-full">{t(M.giveNow)}</Link>
           ) : isCompleted ? (
-            <p className="text-sm font-medium text-green-800 inline-flex items-center gap-1.5">
-              <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t(M.fundedThanks)}
-            </p>
+            <>
+              <p className="text-sm font-medium text-green-800 inline-flex items-center gap-1.5">
+                <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t(M.fundedThanks)}
+              </p>
+              {project.status === 'completed' && !onItsPage && (
+                <Link to={`/projects/${project.slug}`} className="btn-secondary w-full mt-3">
+                  {t(M.seeResults)}
+                </Link>
+              )}
+            </>
           ) : (
             <Link to={donateHref} className="btn-primary w-full">
               {t(M.donate)}
