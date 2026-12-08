@@ -234,7 +234,7 @@ def test_the_move_script_copies_site_media_and_keeps_private_files(drive, minio,
 
     monkeypatch.setattr("sys.argv", ["move"])
     assert move.main() == 0
-    assert _folder_path(drive, _drive_file(drive, "images/unused.jpg", db_session)["id"]) == "Website/Unused"
+    assert _folder_path(drive, _drive_file(drive, "images/unused.jpg", db_session)["id"]) ==         "Website/Not linked - check before deleting"
     assert _drive_file(drive, "workspaces/1/2026/12/a.jpg", db_session)["data"] == b"w"
     assert "images/unused.jpg" in minio.objects          # kept until confirmed
 
@@ -242,3 +242,25 @@ def test_the_move_script_copies_site_media_and_keeps_private_files(drive, minio,
     assert move.main() == 0
     assert set(minio.objects) == {"sponsorship/2/doc.pdf"}
     assert s3_service.download_file("images/unused.jpg") == b"u"   # now from Drive
+
+
+def test_the_move_script_finds_files_used_outside_the_usual_sections(
+        drive, minio, monkeypatch, db_session):
+    """An image shown only by a fundraising project, or inside a rich-text body,
+    is in use: it must not be filed as "not linked"."""
+    import database
+    from models import FundraisingProject, Story
+    from scripts import move_site_media_to_drive as move
+    monkeypatch.setattr(database, "SessionLocal", TestingSessionLocal)
+    db_session.add(FundraisingProject(
+        title="Well", slug="well-x", short_description="s", goal_cents=100,
+        image_url="https://myzakat.org/api/uploads/media/images/well%20photo.jpg"))
+    db_session.add(Story(title="T", summary="s", content='<img src="/api/uploads/media/images/inline.jpg">'))
+    db_session.commit()
+    minio.objects["images/well photo.jpg"] = (b"w", "image/jpeg")
+    minio.objects["images/inline.jpg"] = (b"i", "image/jpeg")
+
+    monkeypatch.setattr("sys.argv", ["move"])
+    assert move.main() == 0
+    assert _folder_path(drive, _drive_file(drive, "images/well photo.jpg", db_session)["id"]) ==         "Website/Fundraising projects"
+    assert _folder_path(drive, _drive_file(drive, "images/inline.jpg", db_session)["id"]) == "Website/Stories"

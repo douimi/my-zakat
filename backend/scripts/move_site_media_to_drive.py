@@ -8,9 +8,12 @@ Copies every website media object still in MinIO into Drive, under
 Website/<section>, and records it in drive_objects; from then on the site reads
 it from Drive. URLs do not change, so nothing on the site moves.
 
-The section of a legacy `images/…` or `videos/…` file is found by asking which
-content uses it (stories, events, gallery, …); a file nothing uses goes to
-"Website/Unused", where staff can review it.
+The section of a legacy `images/…` or `videos/…` file is found by looking for
+its name in every text column of the database (stories, events, gallery,
+fundraising projects, urgent needs, campaigns, email templates, rich-text
+bodies, …). A file found nowhere goes to "Website/Not linked - check before
+deleting": not linked by any content the database holds, but possibly by an
+older email or an outside page, so staff should look before removing it.
 
 Safe to re-run: a key already in Drive is skipped. The MinIO copy is KEPT
 unless --delete-from-server is given; run that only once the site has been
@@ -31,16 +34,66 @@ import drive_client  # noqa: E402
 import site_media_store  # noqa: E402
 import s3_service  # noqa: E402
 
-SECTION_BY_USAGE = {
+# Table holding a reference -> the section folder the file goes in. The first
+# table found in this order wins, so a file used by a slide and a story lands
+# with the slideshow.
+SECTION_BY_TABLE = {
+    "slideshow_slides": "Slideshow",
     "gallery_items": "Gallery",
     "stories": "Stories",
-    "testimonials": "Testimonials",
     "events": "Events",
     "programs": "Programs",
     "program_categories": "Program categories",
-    "slideshow_slides": "Slideshow",
+    "testimonials": "Testimonials",
+    "fundraising_projects": "Fundraising projects",
+    "urgent_needs": "Urgent needs",
+    "campaigns": "Campaigns",
+    "press_releases": "Press releases",
     "settings": "Site settings",
+    "email_templates": "Emails",
+    "email_template_versions": "Emails",
+    "marketing_campaigns": "Emails",
 }
+NOT_LINKED = "Not linked - check before deleting"
+
+# Tables that mention files without showing them on the site: the media
+# library's own index (every legacy file was backfilled into it), Drive
+# bookkeeping, and the record of mail already sent or received.
+IGNORED_TABLES = {
+    "media_assets", "drive_objects", "drive_uploads", "drive_paths", "drive_sync_state",
+    "email_outbox", "email_events", "mail_messages", "mail_threads",
+    "proposal_report_attachments",
+}
+
+
+def text_values_by_table(db):
+    """Every non-empty text value in the database, grouped by table."""
+    from sqlalchemy import String, Text, JSON, select
+    from database import Base
+    import models  # noqa: F401  registers every table on Base.metadata
+
+    out = {}
+    for table in Base.metadata.sorted_tables:
+        if table.name in IGNORED_TABLES:
+            continue
+        columns = [c for c in table.columns
+                   if isinstance(c.type, (String, Text, JSON)) or "JSON" in type(c.type).__name__]
+        if not columns:
+            continue
+        values = []
+        for row in db.execute(select(*columns)):
+            values.extend(str(v) for v in row if v)
+        if values:
+            out[table.name] = values
+    return out
+
+
+def tables_using(name: str, corpus: dict) -> list:
+    """The tables whose text mentions this file name (raw or URL-encoded)."""
+    from urllib.parse import quote
+    needles = {name, quote(name), quote(name, safe="")}
+    return [table for table, values in corpus.items()
+            if any(n in v for v in values for n in needles)]
 
 
 def minio_keys():
@@ -59,14 +112,15 @@ def minio_keys():
         token = page.get("NextContinuationToken")
 
 
-def section_of(db, key: str) -> str:
+def section_of(key: str, corpus: dict) -> str:
     if key.startswith(("images/", "videos/")):
-        from routers.s3_media import get_media_usage
-        usage = get_media_usage(s3_service.get_file_url(key), db)
-        for name, rows in usage.items():
-            if rows:
-                return SECTION_BY_USAGE.get(name, "Other")
-        return "Thumbnails" if key.endswith("_thumb.jpg") else "Unused"
+        used_by = tables_using(key.rsplit("/", 1)[-1], corpus)
+        for table, section in SECTION_BY_TABLE.items():
+            if table in used_by:
+                return section
+        if used_by:
+            return "Other"
+        return "Thumbnails" if key.endswith("_thumb.jpg") else NOT_LINKED
     return site_media_store.section_for(key)
 
 
@@ -89,13 +143,14 @@ def main() -> int:
     try:
         project_files = {k for (k,) in db.query(ProposalReportAttachment.object_key)
                          .filter(ProposalReportAttachment.object_key.isnot(None)).all()}
+        corpus = text_values_by_table(db)
         for key, size in minio_keys():
             if not site_media_store.is_site_key(key) or key in project_files:
                 kept_private += 1
                 continue
             row = site_media_store.lookup(key)
             if row is None:
-                section = section_of(db, key)
+                section = section_of(key, corpus)
                 if args.dry_run:
                     print("would move %-60s -> Website/%s (%d bytes)" % (key, section, size))
                     moved += 1
