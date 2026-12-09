@@ -20,6 +20,7 @@ from routers import auth, admin, donations, events, stories, contact, testimonia
 from routers import sponsorship_public, sponsorship_portal, sponsorship_admin
 from routers import mail as mail_router
 from routers import drive_uploads as drive_uploads_router
+from routers import field_projects
 
 # Check if running in test mode
 TESTING_MODE = os.getenv("TESTING", "false").lower() == "true"
@@ -246,6 +247,7 @@ app.include_router(proposal_portal.router, prefix="/api/project-proposals/portal
 app.include_router(drive_uploads_router.router, prefix="/api/drive-uploads", tags=["drive-uploads"])
 app.include_router(project_proposals.router, prefix="/api/project-proposals", tags=["project-proposals"])
 app.include_router(fundraising_projects.router, prefix="/api/fundraising-projects", tags=["fundraising-projects"])
+app.include_router(field_projects.router, prefix="/api/field-projects", tags=["field-projects"])
 app.include_router(tracking.router, prefix="/api/tracking", tags=["tracking"])
 app.include_router(nisab.router, prefix="/api/nisab", tags=["nisab"])
 # Sponsorship. The public router's prefix is the parent of the other two, so

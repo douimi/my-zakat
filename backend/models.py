@@ -726,9 +726,9 @@ class ProjectProposal(Base):
     drive_reports_folder_id = Column(String(128), nullable=True)
     drive_agreement_folder_id = Column(String(128), nullable=True)
 
-    # The fundraising project this dossier carries out on the ground
-    # (migration 48). Its published media appear on that project's public page
-    # once the project is completed.
+    # Migration 48. Unused since 2026-12-09: completed dossiers are shown on
+    # the site by themselves (routers/field_projects.py), not through a
+    # fundraising project. Kept because the column exists in production.
     fundraising_project_id = Column(
         Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"), nullable=True)
 

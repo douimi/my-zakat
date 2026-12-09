@@ -1,10 +1,8 @@
 """Fundraising projects — public read + admin CRUD.
 
 Public (no auth):
-  GET  /api/fundraising-projects                     → list active projects (homepage)
-  GET  /api/fundraising-projects/by-slug/{slug}       → single project by slug
-  GET  /api/fundraising-projects/by-slug/{slug}/media → its published field media,
-                                                        once the project is completed
+  GET  /api/fundraising-projects              → list active projects (homepage)
+  GET  /api/fundraising-projects/{slug}       → single project by slug
 
 Admin (requires admin):
   GET  /api/fundraising-projects/admin/list   → all projects incl. inactive
@@ -23,7 +21,7 @@ from sqlalchemy.orm import Session
 from auth_utils import get_current_admin
 from database import get_db
 from logging_config import get_logger
-from models import Donation, FundraisingProject, MediaAsset, ProjectProposal, User
+from models import Donation, FundraisingProject, User
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -90,66 +88,6 @@ def _serialize(p: FundraisingProject, donated: tuple[int, int] = (0, 0)) -> dict
     }
 
 
-def linked_proposal_ids(db: Session, project_id: int) -> list[int]:
-    """The field dossiers that carry out this project."""
-    return [pid for (pid,) in db.query(ProjectProposal.id)
-            .filter(ProjectProposal.fundraising_project_id == project_id)
-            .order_by(ProjectProposal.id).all()]
-
-
-def _admin(db: Session, p: FundraisingProject) -> dict:
-    """The public fields plus what only staff see: the linked dossiers."""
-    out = _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
-    out["proposal_ids"] = linked_proposal_ids(db, p.id)
-    return out
-
-
-def _set_linked_proposals(db: Session, p: FundraisingProject, ids: list[int]) -> None:
-    """Make exactly these dossiers the ones carrying out `p`."""
-    import drive_folders
-    wanted = set(ids)
-    if wanted:
-        found = {row.id: row for row in db.query(ProjectProposal)
-                 .filter(ProjectProposal.id.in_(wanted)).all()}
-        missing = wanted - set(found)
-        if missing:
-            raise HTTPException(status_code=400, detail="Unknown dossier(s): %s" % sorted(missing))
-        not_approved = [i for i, row in found.items() if row.status not in drive_folders.FOLDER_STATUSES]
-        if not_approved:
-            raise HTTPException(status_code=400,
-                                detail="Only approved dossiers can carry out a project: %s" % sorted(not_approved))
-        for row in found.values():
-            row.fundraising_project_id = p.id
-    for row in db.query(ProjectProposal).filter(ProjectProposal.fundraising_project_id == p.id).all():
-        if row.id not in wanted:
-            row.fundraising_project_id = None
-
-
-def public_media(db: Session, p: FundraisingProject) -> list[dict]:
-    """Published photos and videos from the dossiers that carried the project out.
-
-    Only what a reviewer published, and only what the public may see: no
-    owner, no original, no file name.
-    """
-    ids = linked_proposal_ids(db, p.id)
-    if not ids:
-        return []
-    assets = (db.query(MediaAsset)
-              .filter(MediaAsset.project_id.in_(ids), MediaAsset.status == "public")
-              .order_by(MediaAsset.created_at.asc(), MediaAsset.id.asc()).all())
-    return [{
-        "id": a.id,
-        "media_type": a.media_type,
-        "url": "/api/media-library/%d/file" % a.id,
-        "thumbnail_url": ("/api/media-library/%d/thumb" % a.id
-                          if a.thumbnail_key or a.media_type == "image" else None),
-        "title": a.title,
-        "description": a.description,
-        "width": a.width,
-        "height": a.height,
-    } for a in assets]
-
-
 def _to_cents(value: float | None) -> int | None:
     if value is None:
         return None
@@ -175,8 +113,6 @@ class ProjectCreate(BaseModel):
     is_active: bool = True
     is_featured: bool = False
     category: Optional[str] = Field(default=None, max_length=100)
-    # The field dossiers carrying the project out (their media fill its page).
-    proposal_ids: Optional[list[int]] = None
 
 
 class ProjectUpdate(BaseModel):
@@ -196,7 +132,6 @@ class ProjectUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_featured: Optional[bool] = None
     category: Optional[str] = None
-    proposal_ids: Optional[list[int]] = None
 
 
 class SpentAdjust(BaseModel):
@@ -249,53 +184,13 @@ def open_project(db: Session, project_id: Optional[int]) -> Optional[Fundraising
 
 @router.get("/by-slug/{slug}")
 async def get_by_slug(slug: str, db: Session = Depends(get_db)):
-    """One project. Past (inactive) projects included: /projects lists them as
-    the foundation's track record, so their pages must open too."""
     p = db.query(FundraisingProject).filter(FundraisingProject.slug == slug).first()
-    if not p:
+    if not p or not p.is_active:
         raise HTTPException(status_code=404, detail="Project not found")
-    out = _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
-    out["has_field_media"] = p.status == "completed" and bool(public_media(db, p))
-    return out
-
-
-@router.get("/by-slug/{slug}/media")
-async def get_media_by_slug(slug: str, db: Session = Depends(get_db)):
-    """What was done with the money, in pictures: the field teams' published
-    photos and videos. Shown once the project is completed, never before."""
-    p = db.query(FundraisingProject).filter(FundraisingProject.slug == slug).first()
-    if not p:
-        raise HTTPException(status_code=404, detail="Project not found")
-    if p.status != "completed":
-        return {"completed": False, "items": []}
-    return {"completed": True, "items": public_media(db, p)}
+    return _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
 
 
 # ── Admin endpoints ─────────────────────────────────────────────────
-
-@router.get("/admin/proposal-options")
-async def proposal_options(
-    db: Session = Depends(get_db),
-    current_admin: User = Depends(get_current_admin),
-):
-    """Approved-or-later field dossiers, to link to a project."""
-    import drive_folders
-    import proposal_service
-    rows = (db.query(ProjectProposal)
-            .filter(ProjectProposal.status.in_(drive_folders.FOLDER_STATUSES))
-            .order_by(ProjectProposal.id.desc()).all())
-    out = []
-    for row in rows:
-        version = proposal_service.current_version(db, row)
-        out.append({
-            "id": row.id,
-            "project_name": version.project_name if version else None,
-            "full_name": row.full_name,
-            "status": row.status,
-            "fundraising_project_id": row.fundraising_project_id,
-        })
-    return out
-
 
 @router.get("/admin/list")
 async def list_admin(
@@ -308,12 +203,7 @@ async def list_admin(
         .all()
     )
     donated = donated_map(db, [p.id for p in rows])
-    links: dict[int, list[int]] = {}
-    for pid, fid in (db.query(ProjectProposal.id, ProjectProposal.fundraising_project_id)
-                     .filter(ProjectProposal.fundraising_project_id.isnot(None)).all()):
-        links.setdefault(fid, []).append(pid)
-    return [{**_serialize(p, donated.get(p.id, (0, 0))), "proposal_ids": sorted(links.get(p.id, []))}
-            for p in rows]
+    return [_serialize(p, donated.get(p.id, (0, 0))) for p in rows]
 
 
 @router.get("/{project_id}")
@@ -325,7 +215,7 @@ async def get_admin(
     p = db.query(FundraisingProject).filter(FundraisingProject.id == project_id).first()
     if not p:
         raise HTTPException(status_code=404, detail="Project not found")
-    return _admin(db, p)
+    return _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
 
 
 @router.post("/", status_code=status.HTTP_201_CREATED)
@@ -356,13 +246,10 @@ async def create_project(
         created_by=current_admin.id,
     )
     db.add(p)
-    db.flush()
-    if payload.proposal_ids is not None:
-        _set_linked_proposals(db, p, payload.proposal_ids)
     db.commit()
     db.refresh(p)
     logger.info("Admin %s created project %s (%s)", current_admin.email, p.id, p.slug)
-    return _admin(db, p)
+    return _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
 
 
 @router.put("/{project_id}")
@@ -376,9 +263,6 @@ async def update_project(
     if not p:
         raise HTTPException(status_code=404, detail="Project not found")
     data = payload.model_dump(exclude_unset=True)
-    proposal_ids = data.pop("proposal_ids", None)
-    if proposal_ids is not None:
-        _set_linked_proposals(db, p, proposal_ids)
 
     if "slug" in data and data["slug"] != p.slug:
         clash = db.query(FundraisingProject).filter(
@@ -402,7 +286,7 @@ async def update_project(
     p.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(p)
-    return _admin(db, p)
+    return _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
 
 
 @router.post("/{project_id}/adjust-spent")

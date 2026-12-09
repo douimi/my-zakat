@@ -10,17 +10,16 @@
  *   - Optional deadline countdown
  *   - Donate CTA that pre-fills the Donate form with amount + purpose (open projects only)
  *
- * Open projects are listed first. When nothing is open, the section says so,
- * shows recently funded projects instead of pretending they still need money,
- * and then what is coming next: projects announced as 'upcoming', with their
- * expected opening date, so a donor who arrives between campaigns is pointed
- * somewhere rather than at a dead end.
+ * The homepage shows only the projects open for donations now, with a
+ * "View all" button to /projects for everything else (funded, past,
+ * upcoming). When nothing is open it says so and points to the general fund.
+ * Cards are not links: a fundraising project has no page of its own; what was
+ * done on the ground is shown by the completed field projects above it.
  */
 import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { ArrowRight, CalendarClock, Clock, HeartHandshake, CheckCircle2 } from 'lucide-react'
 import { defineMessages, useDir, useFormat, useLocale, useT, type Dir } from '../i18n'
-import { C } from '../i18n/common'
 
 const M = defineMessages({
   pastProject: { en: 'Past project', ar: 'مشروع سابق' },
@@ -59,7 +58,7 @@ const M = defineMessages({
   opensOn: { en: 'Opens for donations on {date}', ar: 'يُفتح للتبرع بتاريخ {date}' },
   opensSoon: { en: 'Opens for donations soon', ar: 'يُفتح للتبرع قريبًا' },
   giveNow: { en: 'Give where the need is greatest', ar: 'تبرّع حيث تشتد الحاجة' },
-  seeResults: { en: 'See it on the ground', ar: 'شاهده من الميدان' },
+  viewAll: { en: 'View all projects', ar: 'عرض كل المشاريع' },
 })
 
 /** Arabic needs all six CLDR plural forms for a day count; 0 is "Ends today" above. */
@@ -161,7 +160,7 @@ const ProgressBar = ({ percent, animate, label, dir = 'ltr' }: { percent: number
 }
 
 // ── Single project card ─────────────────────────────────────────────
-export const ProjectCard = ({ project, onItsPage = false }: { project: Project; onItsPage?: boolean }) => {
+export const ProjectCard = ({ project }: { project: Project }) => {
   const [animate, setAnimate] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const t = useT()
@@ -213,8 +212,7 @@ export const ProjectCard = ({ project, onItsPage = false }: { project: Project; 
   return (
     <div ref={ref} className="card-media group">
       {/* Image */}
-      <Link to={`/projects/${project.slug}`} tabIndex={-1} aria-hidden="true"
-        className="block relative h-44 sm:h-48 overflow-hidden bg-gray-100">
+      <div className="relative h-44 sm:h-48 overflow-hidden bg-gray-100">
         {project.image_url ? (
           <img
             src={project.image_url}
@@ -236,13 +234,11 @@ export const ProjectCard = ({ project, onItsPage = false }: { project: Project; 
             {status && <span className={`${status.className} shadow-sm`}>{status.label}</span>}
           </div>
         )}
-      </Link>
+      </div>
 
       {/* Body */}
       <div className="card-body">
-        <h3 className="card-title mb-1.5 line-clamp-2">
-          <Link to={`/projects/${project.slug}`} className="hover:text-primary-700">{project.title}</Link>
-        </h3>
+        <h3 className="card-title mb-1.5 line-clamp-2">{project.title}</h3>
         <p className="text-sm text-gray-600 mb-4 line-clamp-2">{project.short_description}</p>
 
         {isUpcoming ? (
@@ -293,28 +289,14 @@ export const ProjectCard = ({ project, onItsPage = false }: { project: Project; 
 
         <div className="mt-auto">
           {isArchived ? (
-            <>
-              <p className="text-sm text-gray-600">{t(M.closed)}</p>
-              {project.status === 'completed' && !onItsPage && (
-                <Link to={`/projects/${project.slug}`} className="btn-secondary w-full mt-3">
-                  {t(M.seeResults)}
-                </Link>
-              )}
-            </>
+            <p className="text-sm text-gray-600">{t(M.closed)}</p>
           ) : isUpcoming ? (
             // Nothing to give to here yet, so the one action is the general fund.
             <Link to="/donate" className="btn-secondary w-full">{t(M.giveNow)}</Link>
           ) : isCompleted ? (
-            <>
-              <p className="text-sm font-medium text-green-800 inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t(M.fundedThanks)}
-              </p>
-              {project.status === 'completed' && !onItsPage && (
-                <Link to={`/projects/${project.slug}`} className="btn-secondary w-full mt-3">
-                  {t(M.seeResults)}
-                </Link>
-              )}
-            </>
+            <p className="text-sm font-medium text-green-800 inline-flex items-center gap-1.5">
+              <CheckCircle2 className="w-4 h-4" aria-hidden="true" /> {t(M.fundedThanks)}
+            </p>
           ) : (
             <Link to={donateHref} className="btn-primary w-full">
               {t(M.donate)}
@@ -346,27 +328,16 @@ const FundraisingProjectsSection = () => {
     return () => { cancelled = true }
   }, [])
 
-  // Open projects come first (featured ones at the top), then the featured projects
-  // that are already funded. If nothing is open, show the featured funded projects
-  // (or, if none are featured, the first funded ones) under an honest heading.
+  // Only what donors can give to right now; featured first. Everything else
+  // (funded, past, upcoming) is one click away on /projects.
   const open = projects
     .filter(isProjectOpen)
     .sort((a, b) => Number(b.is_featured) - Number(a.is_featured))
-  const upcoming = projects.filter(isProjectUpcoming).sort(byOpeningDate)
-  const funded = projects.filter((p) => !isProjectOpen(p) && !isProjectUpcoming(p))
-  const fundedFeatured = funded.filter((p) => p.is_featured)
   const hasOpen = open.length > 0
-  const homepageProjects = (hasOpen
-    ? [...open, ...fundedFeatured]
-    : (fundedFeatured.length > 0 ? fundedFeatured : funded)
-  ).slice(0, 6)
-  // Upcoming projects only appear when nothing can be given to right now:
-  // while a campaign is open, it is the one thing to point donors at.
-  const showUpcoming = !loading && !hasOpen && upcoming.length > 0
-  const onlyUpcoming = showUpcoming && homepageProjects.length === 0
+  const homepageProjects = open.slice(0, 6)
   const giveLink = <Link to="/donate" className="link">{t(M.giveWhereNeeded)}</Link>
 
-  // Nothing to render if no active projects — the admin hasn't set any up yet.
+  // Nothing to render if no projects at all — the admin hasn't set any up yet.
   if (!loading && projects.length === 0) return null
 
   return (
@@ -374,18 +345,11 @@ const FundraisingProjectsSection = () => {
       <div className="section-container">
         <div className="section-head">
           <div>
-            <h2 id="fund-projects-title" className="section-title">
-              {loading || hasOpen ? t(M.sectionTitle) : onlyUpcoming ? t(M.upcomingTitle) : t(M.recentlyFunded)}
-            </h2>
+            <h2 id="fund-projects-title" className="section-title">{t(M.sectionTitle)}</h2>
             <p className="section-lead">
-              {loading || hasOpen
-                ? t(M.sectionLead)
-                : fill(t(onlyUpcoming ? M.upcomingLead : M.noneOpen), { link: giveLink })}
+              {loading || hasOpen ? t(M.sectionLead) : fill(t(M.noneOpen), { link: giveLink })}
             </p>
           </div>
-          <Link to="/projects" className="link inline-flex items-center gap-1 shrink-0">
-            {t(C.allProjects)} <ArrowRight className="w-4 h-4" aria-hidden="true" />
-          </Link>
         </div>
 
         {loading ? (
@@ -402,19 +366,11 @@ const FundraisingProjectsSection = () => {
                 {homepageProjects.map((p) => <ProjectCard key={p.id} project={p} />)}
               </div>
             )}
-            {showUpcoming && (
-              <div className={onlyUpcoming ? '' : 'mt-12'}>
-                {!onlyUpcoming && (
-                  <>
-                    <h3 className="text-xl sm:text-2xl font-heading font-bold text-gray-900">{t(M.upcomingTitle)}</h3>
-                    <p className="mt-2 mb-6 text-gray-600">{fill(t(M.upcomingLead), { link: giveLink })}</p>
-                  </>
-                )}
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                  {upcoming.slice(0, 3).map((p) => <ProjectCard key={p.id} project={p} />)}
-                </div>
-              </div>
-            )}
+            <div className="mt-8 text-center">
+              <Link to="/projects" className="btn-secondary inline-flex items-center gap-2">
+                {t(M.viewAll)} <ArrowRight className="w-4 h-4" aria-hidden="true" />
+              </Link>
+            </div>
           </>
         )}
       </div>

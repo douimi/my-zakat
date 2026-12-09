@@ -146,7 +146,8 @@ const SubmitProposal = lazy(() => import('./pages/SubmitProposal'))
 const MyProposals = lazy(() => import('./pages/MyProposals'))
 
 const AllProjects = lazy(() => import('./pages/AllProjects'))
-const ProjectDetail = lazy(() => import('./pages/ProjectDetail'))
+const CompletedProjects = lazy(() => import('./pages/CompletedProjects'))
+const CompletedProjectDetail = lazy(() => import('./pages/CompletedProjectDetail'))
 
 const AdminProjectProposals = lazy(() => import('./pages/admin/AdminProjectProposals'))
 
@@ -390,7 +391,9 @@ function App() {
 
                 <Route path="projects" element={<AllProjects />} />
 
-                <Route path="projects/:slug" element={<ProjectDetail />} />
+                <Route path="completed-projects" element={<CompletedProjects />} />
+
+                <Route path="completed-projects/:id" element={<CompletedProjectDetail />} />
 
                 <Route path="sponsor" element={<SponsorLanding />} />
 

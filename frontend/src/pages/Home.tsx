@@ -21,6 +21,7 @@ import LazyVideo from '../components/LazyVideo'
 import VideoThumbnail, { PlayableVideo } from '../components/VideoThumbnail'
 import CampaignPopup from '../components/CampaignPopup'
 import FundraisingProjectsSection from '../components/FundraisingProjectsSection'
+import CompletedProjectsSection from '../components/CompletedProjectsSection'
 import { defineMessages, useDir, useFormat, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
@@ -268,6 +269,9 @@ const Home = () => {
       />
 
       {/* Projects you can fund */}
+      {/* What donations built, shown before what still needs funding. */}
+      <CompletedProjectsSection />
+
       <FundraisingProjectsSection />
 
       {/* Impact numbers (admin toggle: home_impact_enabled) */}
