@@ -40,6 +40,10 @@ import {
 import SEOHead from '../components/SEOHead'
 import ReportForm, { type ReportResult } from '../components/proposals/ReportForm'
 import AddReportFiles from '../components/proposals/AddReportFiles'
+import FieldMediaUploader from '../components/proposals/FieldMediaUploader'
+
+/** Dossiers whose team may send photos and videos (mirrors the backend). */
+const FIELD_MEDIA_STATUSES = new Set(['approved', 'funded', 'report_submitted', 'report_changes_requested', 'completed'])
 import FilePreview, { previewOf, type PreviewFile } from '../components/FilePreview'
 import ProposalForm, {
   EMPTY_PROPOSAL_FORM,
@@ -1077,6 +1081,9 @@ const MyProposals = () => {
               {t(M.projectClosed)}
             </p>
           )}
+
+          {/* Photos and videos from the field, at any point from approval on. */}
+          {FIELD_MEDIA_STATUSES.has(p.status) && <FieldMediaUploader proposalId={p.id} />}
 
           {/* ── Filing (or re-filing) a report ── */}
           {p.may_submit_report && reportFor !== p.id && (

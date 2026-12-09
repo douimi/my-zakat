@@ -240,6 +240,40 @@ trashes the previous file.
 project's `Photos & videos` folder. A Drive shortcut instead of a copy is the
 obvious refinement.
 
+## Field media to the project's public page (added 2026-12-08)
+
+The user's flow: people in the field send photos and videos; an admin accepts
+some, in bulk; a finished project's page shows them.
+
+- **Who sends.** Both portal teams (`POST /api/project-proposals/portal/{id}/media/uploads`,
+  any time from approval on) and staff accounts (`POST /api/media-library/uploads`).
+  Same resumable protocol as report attachments; photos and videos only, no size
+  limit. A report's own photos and videos join the same queue.
+- **Where the bytes go.** Straight into the project's `Photos & videos` folder in
+  Drive (staff uploads without a project: `Website/Media library`). Each finished
+  upload is a `media_imports` row (migration 49).
+- **Import (worker, every minute, `media_imports.py`).** Streams the original from
+  Drive to a temp file, makes the web copy (photos: the usual pipeline, metadata
+  stripped; videos: ffmpeg file-to-file, H.264 ≤1080p, faststart, thumbnail),
+  stores it, and creates the `MediaAsset` as `submitted`, filed under the project,
+  pointing at the Drive original (`drive_file_id`; the original download streams
+  from Drive). Rows are claimed atomically; failures retry twice, then show their
+  reason. A report attachment's Drive file is never moved or trashed through the
+  asset made from it.
+- **What the team sees.** `GET /portal/{id}/media`: being prepared, waiting for
+  review, on the project page, not published (with the reviewer's note), failed.
+- **Field UX (portal and admin uploader).** One big button, sending starts on
+  selection; photos shrunk on the phone to ≤2560 px JPEG first (switchable);
+  adaptive chunks, automatic retry, offline wait, resume after reload by choosing
+  the same files; screen kept on (Wake Lock) while sending; per-file progress
+  saying plainly "no connection, will continue by itself".
+- **Review in bulk.** `POST /api/media-library/bulk/review` and Publish / Reject
+  buttons on the selection bar; the queue can select everything waiting.
+- **Public page.** `/projects/<slug>` for every fundraising project; once its
+  status is `completed`, an "On the ground" gallery of the published media from
+  the dossiers linked to it (`project_proposals.fundraising_project_id`,
+  migration 48, set in the admin project form).
+
 ## Phase 2 — Drive → site
 
 The worker polls the Changes API every 2 minutes for the Shared Drive

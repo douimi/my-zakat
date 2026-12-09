@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react'
-import { UploadCloud, CheckCircle2, AlertCircle } from 'lucide-react'
+import { UploadCloud, CheckCircle2, AlertCircle, WifiOff } from 'lucide-react'
 import { clsx } from 'clsx'
 import { mediaLibraryApi, type ProjectFolder } from '../../utils/mediaLibraryApi'
+import {
+  fetchUploadMode, keepScreenOn, shrinkPhoto, staffMediaTransport, uploadFiles, type UploadMode,
+} from '../../utils/resumableUpload'
 
 interface UploadItem {
   name: string
   percent: number
   state: 'uploading' | 'done' | 'error'
   message?: string
+  /** Resumable uploads only: waiting for the connection, or retrying. */
+  trouble?: 'offline' | 'retrying'
 }
 
 interface MediaUploaderProps {
@@ -48,6 +53,12 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
   const [dragging, setDragging] = useState(false)
   const [items, setItems] = useState<UploadItem[]>([])
   const [target, setTarget] = useState<number | null>(projectId)
+  // Drive mode: resumable uploads with no size limit, straight into review.
+  const [mode, setMode] = useState<UploadMode | null>(null)
+  const [shrink, setShrink] = useState(true)
+  const [notice, setNotice] = useState('')
+  useEffect(() => { void fetchUploadMode().then(setMode) }, [])
+  const resumable = mode?.mode === 'drive'
 
   // Opening another folder retargets the uploader, so dropping files into the
   // folder on screen files them there.
@@ -59,9 +70,44 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
   // which is also what the select displays — rather than a guaranteed 400.
   const chosen = target !== null && fileable.some((p) => p.project_id === target) ? target : null
 
+  /** Field staff on a weak connection: chunks that resume, photos made smaller. */
+  const sendResumably = async (picked: File[], driveMode: UploadMode) => {
+    setNotice('')
+    setItems(picked.map((f) => ({ name: f.name, percent: 0, state: 'uploading' as const })))
+    const release = await keepScreenOn()
+    const update = (index: number, patch: Partial<UploadItem>) =>
+      setItems((current) => current.map((item, i) => (i === index ? { ...item, ...patch } : item)))
+    try {
+      const files: File[] = []
+      for (const file of picked) files.push(shrink ? await shrinkPhoto(file) : file)
+      const { stored, refused } = await uploadFiles(0, files, driveMode, (index, s) => {
+        if ('done' in s) update(index, { percent: 100, state: 'done', trouble: undefined })
+        else if ('refused' in s) update(index, { state: 'error', message: s.refused })
+        else update(index, {
+          percent: files[index].size ? Math.round((s.sent / files[index].size) * 100) : 0,
+          trouble: s.phase === 'sending' ? undefined : s.phase,
+        })
+      }, { transport: staffMediaTransport(chosen) })
+      void stored
+      if (files.length > refused) {
+        setNotice('Sent. Each file appears in your workspace within a few minutes (videos take longer), waiting for review.')
+        onUploaded()
+      }
+    } catch (error) {
+      setNotice(errorMessage(error))
+    } finally {
+      release()
+      if (inputRef.current) inputRef.current.value = ''
+    }
+  }
+
   const handleFiles = async (fileList: FileList | null) => {
     const files = Array.from(fileList || [])
     if (files.length === 0) return
+    if (resumable && mode) {
+      await sendResumably(files, mode)
+      return
+    }
 
     setItems(files.map((f) => ({ name: f.name, percent: 0, state: 'uploading' as const })))
 
@@ -136,7 +182,9 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
           Drop photos or videos here, or click to choose
         </p>
         <p className="text-xs text-gray-500 mt-1">
-          Uploads land in your workspace as private until an admin publishes them.
+          {resumable
+            ? 'Any size. Sending resumes by itself if the connection drops; files go to review automatically.'
+            : 'Uploads land in your workspace as private until an admin publishes them.'}
         </p>
         <input
           ref={inputRef}
@@ -149,6 +197,15 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
         />
       </div>
 
+      {resumable && (
+        <label className="mt-2 flex items-center gap-2 text-sm text-gray-700">
+          <input type="checkbox" className="rounded" checked={shrink} onChange={(e) => setShrink(e.target.checked)} />
+          Make photos smaller for faster sending (recommended on a weak connection)
+        </label>
+      )}
+
+      {notice && <p className="mt-2 text-sm text-gray-700">{notice}</p>}
+
       {items.length > 0 && (
         <ul className="mt-3 space-y-2">
           {items.map((item, index) => (
@@ -160,6 +217,12 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
                 <div className="flex-1 h-1.5 bg-gray-200 rounded overflow-hidden">
                   <div className="h-full bg-primary-500 transition-all" style={{ width: `${item.percent}%` }} />
                 </div>
+              )}
+              {item.trouble && (
+                <span className="text-amber-700 inline-flex items-center gap-1 shrink-0">
+                  {item.trouble === 'offline' && <WifiOff className="w-3.5 h-3.5" />}
+                  {item.trouble === 'offline' ? 'No connection, will resume' : 'Retrying…'}
+                </span>
               )}
               {item.message && <span className="text-red-600">{item.message}</span>}
             </li>

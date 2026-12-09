@@ -7,6 +7,15 @@ vi.mock('../../../utils/mediaLibraryApi', () => ({
   mediaLibraryApi: { upload: vi.fn() },
 }))
 
+// Multipart unless a test says files go to Drive.
+vi.mock('../../../utils/resumableUpload', async (importActual) => ({
+  ...(await importActual<typeof import('../../../utils/resumableUpload')>()),
+  fetchUploadMode: vi.fn().mockResolvedValue({ mode: 'legacy' }),
+  uploadFiles: vi.fn(),
+  shrinkPhoto: vi.fn(async (f: File) => f),
+  keepScreenOn: vi.fn(async () => () => {}),
+}))
+
 const file = (name: string) => new File(['bytes'], name, { type: 'image/jpeg' })
 
 describe('MediaUploader', () => {
@@ -82,5 +91,22 @@ describe('MediaUploader', () => {
     expect(bigRow).toHaveTextContent(/larger than the 100 MB limit/i)
     expect(okRow).not.toHaveTextContent(/larger than the 100 MB limit/i)
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
+  })
+
+  it('sends resumably into review when files are stored in Drive', async () => {
+    const resumable = await import('../../../utils/resumableUpload')
+    vi.mocked(resumable.fetchUploadMode).mockResolvedValue({ mode: 'drive', chunk_bytes: 1 << 20, granule_bytes: 1 << 18 })
+    vi.mocked(resumable.uploadFiles).mockImplementation(async (_id, _files, _mode, onFile) => {
+      onFile(0, { sent: 1, total: 5, phase: 'offline' })
+      onFile(0, { done: { id: 1, filename: 'a.jpg', content_type: 'image/jpeg', kind: 'image', size_bytes: 5 } })
+      return { stored: [], refused: 0 }
+    })
+    const onUploaded = vi.fn()
+    render(<MediaUploader onUploaded={onUploaded} />)
+    await screen.findByText(/any size/i)
+    fireEvent.change(screen.getByTestId('media-file-input'), { target: { files: [file('a.jpg')] } })
+    await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
+    expect(mediaLibraryApi.upload).not.toHaveBeenCalled()
+    expect(screen.getByText(/waiting for review/i)).toBeInTheDocument()
   })
 })

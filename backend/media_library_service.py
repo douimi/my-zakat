@@ -589,6 +589,18 @@ def asset_file_url(asset_id: int) -> str:
     return f"/api/media-library/{asset_id}/file"
 
 
+def drive_original_id(asset: "MediaAsset") -> Optional[str]:
+    """The Drive file holding this asset's original, when only Drive has it.
+
+    Photos and videos sent from the field (media_imports.py) are uploaded
+    straight into Drive: the original is that Drive file, and the server keeps
+    only the web copy. Recognised by an original size with no original key.
+    """
+    if asset.original_key or not asset.drive_file_id or not asset.original_size_bytes:
+        return None
+    return asset.drive_file_id
+
+
 def serialize_asset(asset: "MediaAsset") -> dict:
     """MediaAsset row -> the plain dict every media-library endpoint returns.
 
@@ -596,6 +608,7 @@ def serialize_asset(asset: "MediaAsset") -> dict:
     an already-loaded ORM instance, issues no query and touches no Session.
     """
     has_thumbnail = bool(asset.thumbnail_key) or asset.media_type == "image"
+    has_original = bool(asset.original_key) or drive_original_id(asset) is not None
     return {
         "id": asset.id,
         "owner_id": asset.owner_id,
@@ -621,9 +634,9 @@ def serialize_asset(asset: "MediaAsset") -> dict:
         "url": asset_file_url(asset.id),
         # Only the fact that an original exists and how big it is -- never
         # its key: nothing outside the download route should address it.
-        "has_original": bool(asset.original_key),
+        "has_original": has_original,
         "original_size_bytes": asset.original_size_bytes,
         "original_content_type": asset.original_content_type,
-        "original_url": f"/api/media-library/{asset.id}/original" if asset.original_key else None,
+        "original_url": f"/api/media-library/{asset.id}/original" if has_original else None,
         "thumbnail_url": f"/api/media-library/{asset.id}/thumb" if has_thumbnail else None,
     }

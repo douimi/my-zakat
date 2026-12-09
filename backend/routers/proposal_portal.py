@@ -368,6 +368,73 @@ async def open_report_upload(
             **drive_uploads.mode()}
 
 
+# Dossiers whose team may send photos and videos: from approval onwards.
+_MEDIA_STATUSES = frozenset({"approved", "funded", "report_submitted",
+                             "report_changes_requested", "completed"})
+
+
+@router.post("/{proposal_id}/media/uploads", status_code=status.HTTP_201_CREATED)
+async def open_media_upload(
+    proposal_id: int,
+    payload: ReportUploadRequest,
+    email: str = Depends(get_portal_email),
+    acting_staff: Optional[str] = Depends(get_portal_actor),
+    db: Session = Depends(get_db),
+):
+    """Declare one photo or video from the field; its chunks follow.
+
+    At any time during the project, not only with the report: the team sends
+    pictures as the work happens. They go into the project's Drive folder and
+    then to the reviewers, who choose what appears on the project's page.
+    """
+    if not drive_uploads.is_available():
+        raise HTTPException(status_code=503, detail="Sending photos is not available right now.")
+    dossier = _own_dossier(db, proposal_id, email)
+    if dossier.status not in _MEDIA_STATUSES:
+        raise HTTPException(status_code=409,
+                            detail="Photos and videos can be sent once the project is approved.")
+    try:
+        upload, secret = drive_uploads.create_media_upload(
+            db, purpose=drive_uploads.PURPOSE_PROJECT_MEDIA, dossier=dossier,
+            filename=payload.filename, size_bytes=payload.size_bytes,
+            declared_content_type=payload.content_type, email=acting_staff or email)
+    except drive_uploads.UploadProblem as exc:
+        return drive_upload_routes.problem_response(exc)
+    return {**drive_uploads.serialize(upload), "upload_secret": secret, **drive_uploads.mode()}
+
+
+@router.get("/{proposal_id}/media")
+async def list_sent_media(
+    proposal_id: int,
+    email: str = Depends(get_portal_email),
+    db: Session = Depends(get_db),
+):
+    """What the team has sent, and where each file stands: being prepared, in
+    review, published on the site, not published, or failed (with why)."""
+    import media_imports
+    from models import MediaAsset, MediaImport
+    dossier = _own_dossier(db, proposal_id, email)
+    rows = (db.query(MediaImport).filter(MediaImport.proposal_id == dossier.id)
+            .order_by(MediaImport.id.desc()).limit(300).all())
+    assets = {a.id: a for a in db.query(MediaAsset).filter(
+        MediaAsset.id.in_([r.asset_id for r in rows if r.asset_id])).all()}
+    items = []
+    for row in rows:
+        asset = assets.get(row.asset_id)
+        state = media_imports.status_for_portal(row, asset)
+        items.append({
+            "id": row.id, "filename": row.filename, "kind": row.kind,
+            "size_bytes": row.size_bytes, "sent_at": row.created_at, "status": state,
+            "error": row.error if state == "failed" else None,
+            # A reviewer's reason for not publishing is meant for the team.
+            "note": asset.review_note if asset is not None and state == "not_published" else None,
+        })
+    counts = {}
+    for item in items:
+        counts[item["status"]] = counts.get(item["status"], 0) + 1
+    return {"items": items, "counts": counts}
+
+
 @router.post("/{proposal_id}/report/attachments", status_code=status.HTTP_201_CREATED)
 async def add_report_attachments(
     proposal_id: int,

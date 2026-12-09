@@ -283,6 +283,61 @@ def _resolve_project_id(db: Session, raw, *, for_filing: bool = True) -> Optiona
     return project_id
 
 
+class ResumableUploadRequest(BaseModel):
+    filename: str
+    size_bytes: int
+    content_type: Optional[str] = None
+    project_id: Optional[int] = None
+
+
+@router.post("/uploads", status_code=status.HTTP_201_CREATED)
+async def open_resumable_upload(
+    payload: ResumableUploadRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_staff),
+):
+    """Declare one photo or video for a resumable upload into Drive.
+
+    The path for field staff on weak connections: no size limit, chunks that
+    resume after a cut (see drive_uploads.py). The file lands in the project's
+    Drive folder, and the worker turns it into an asset in this workspace,
+    waiting for review.
+    """
+    import drive_uploads
+    from routers.drive_uploads import problem_response
+    if not drive_uploads.is_available():
+        raise HTTPException(status_code=503, detail="Resumable uploads are not available.")
+    project_id = _resolve_project_id(db, payload.project_id)
+    dossier = (db.query(ProjectProposal).filter(ProjectProposal.id == project_id).first()
+               if project_id else None)
+    try:
+        upload, secret = drive_uploads.create_media_upload(
+            db, purpose=drive_uploads.PURPOSE_STAFF_MEDIA, dossier=dossier,
+            filename=payload.filename, size_bytes=payload.size_bytes,
+            declared_content_type=payload.content_type, email=current_user.email,
+            owner_user_id=current_user.id)
+    except drive_uploads.UploadProblem as exc:
+        return problem_response(exc)
+    return {**drive_uploads.serialize(upload), "upload_secret": secret, **drive_uploads.mode()}
+
+
+@router.get("/imports")
+async def list_imports(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_staff),
+):
+    """Files sent from the field still being prepared, or that failed:
+    the caller's own, or everyone's for admins and managers."""
+    from models import MediaImport
+    query = db.query(MediaImport).filter(MediaImport.status.in_(("pending", "processing", "failed")))
+    if not _is_reviewer(current_user):
+        query = query.filter(MediaImport.owner_id == current_user.id)
+    rows = query.order_by(MediaImport.id.desc()).limit(200).all()
+    return {"items": [{"id": r.id, "filename": r.filename, "kind": r.kind, "status": r.status,
+                       "error": r.error, "proposal_id": r.proposal_id, "source": r.source,
+                       "created_at": r.created_at} for r in rows]}
+
+
 @router.post("", status_code=status.HTTP_201_CREATED)
 async def upload_media(
     file: UploadFile = File(...),
@@ -1095,7 +1150,7 @@ async def delete_media(
     # Its copy in the project's Drive folder goes to the Drive trash, where it
     # stays recoverable for 30 days. Best effort, like the S3 cleanup above.
     if drive_file_id:
-        drive_mirror.trash_quietly(drive_file_id, asset_id=asset_id)
+        drive_mirror.trash_quietly(drive_file_id, db=db, asset_id=asset_id)
 
     logger.info(
         "Media %s deleted by %s (role=%s)",

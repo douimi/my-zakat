@@ -194,6 +194,27 @@ async def sync_site_to_drive(ctx: dict[str, Any]) -> None:
         logger.info("sync_site_to_drive: %s", counts)
 
 
+async def import_field_media(ctx: dict[str, Any]) -> None:
+    """Every minute, turn photos and videos sent from the field into media
+    library assets waiting for review (media_imports.py). Videos are
+    transcoded here, so this job may run for a while; rows are claimed one by
+    one, so two runs never process the same file."""
+    import asyncio
+
+    import media_imports
+
+    def _run() -> int:
+        db = SessionLocal()
+        try:
+            return media_imports.process_pending(db)
+        finally:
+            db.close()
+
+    done = await asyncio.to_thread(_run)
+    if done:
+        logger.info("import_field_media: %s ready for review", done)
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Worker settings (consumed by `arq backend.marketing.queue.WorkerSettings`)
 # ─────────────────────────────────────────────────────────────────────
@@ -220,6 +241,7 @@ class WorkerSettings:
         cron(send_donation_followups, minute=set(range(0, 60, 5)), second=20),
         cron(sync_mailboxes, minute=set(range(0, 60, 2)), second=40, timeout=600),
         cron(sync_site_to_drive, minute=set(range(1, 60, 2)), second=10, timeout=600),
+        cron(import_field_media, second=50, timeout=3600, unique=True),
     ]
     redis_settings = _redis_settings()
     max_jobs = 10

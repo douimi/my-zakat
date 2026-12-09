@@ -36,9 +36,19 @@ ASSETS_PER_PASS = 10
 AGREEMENTS_PER_PASS = 5
 
 
-def trash_quietly(file_id: str, **context) -> bool:
+def is_report_file(db: Session, file_id: str) -> bool:
+    """A report attachment's Drive file: evidence, never moved or trashed
+    because a media asset made from it was refiled or deleted."""
+    from models import ProposalReportAttachment
+    return db.query(ProposalReportAttachment.id).filter(
+        ProposalReportAttachment.drive_file_id == file_id).first() is not None
+
+
+def trash_quietly(file_id: str, db: Optional[Session] = None, **context) -> bool:
     """Put a file in the Drive trash; log instead of raising."""
     if not file_id or not drive_client.is_enabled():
+        return False
+    if db is not None and is_report_file(db, file_id):
         return False
     try:
         drive_client.get_client().trash(file_id)
@@ -59,6 +69,8 @@ def follow_refile(db: Session, asset: MediaAsset) -> None:
     """
     if not asset.drive_file_id or not drive_client.is_enabled():
         return
+    if is_report_file(db, asset.drive_file_id):
+        return          # stays in its report's folder
     try:
         target = drive_folders.media_folder_for(db, asset)
         if target:

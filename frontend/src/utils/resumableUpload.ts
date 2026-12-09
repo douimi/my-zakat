@@ -23,6 +23,7 @@
  */
 import axios from 'axios'
 import { portalApi } from './proposalPortalApi'
+import api from './api'
 
 const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const uploadsApi = axios.create({ baseURL: API_BASE_URL, timeout: 180_000 })
@@ -65,6 +66,8 @@ export class UploadRefused extends Error {}
 
 /** The network calls, injectable for tests. */
 export interface Transport {
+  /** Keeps uploads of the same file for different purposes apart on this device. */
+  scope?: string
   open(proposalId: number, file: File): Promise<UploadState & { upload_secret: string }>
   status(uploadId: string, secret: string): Promise<UploadState>
   put(uploadId: string, secret: string, chunk: Blob, start: number, total: number): Promise<UploadState>
@@ -101,6 +104,24 @@ export const httpTransport: Transport = {
     })),
 }
 
+/** Photos and videos from a portal team, for the project's page. */
+export const portalMediaTransport: Transport = {
+  ...httpTransport,
+  scope: 'media',
+  open: (proposalId, file) => wrap(portalApi.post(
+    `/api/project-proposals/portal/${proposalId}/media/uploads`,
+    { filename: file.name, size_bytes: file.size, content_type: file.type || null })),
+}
+
+/** Photos and videos from a staff account (field staff), optionally under a project. */
+export const staffMediaTransport = (projectId: number | null): Transport => ({
+  ...httpTransport,
+  scope: `staff-${projectId ?? 'none'}`,
+  open: (_ignored, file) => wrap(api.post('/api/media-library/uploads', {
+    filename: file.name, size_bytes: file.size, content_type: file.type || null, project_id: projectId,
+  })),
+})
+
 let modePromise: Promise<UploadMode> | null = null
 
 /** Which uploader to use; asked once per page. Falls back to the old one. */
@@ -119,20 +140,20 @@ export const resetUploadModeForTests = () => { modePromise = null }
 
 interface Remembered { uploadId: string; secret: string }
 
-const keyFor = (proposalId: number, file: File) =>
-  `myzakat:upload:${proposalId}:${file.name}:${file.size}:${file.lastModified}`
+const keyFor = (proposalId: number, file: File, scope = '') =>
+  `myzakat:upload:${scope ? scope + ':' : ''}${proposalId}:${file.name}:${file.size}:${file.lastModified}`
 
-const remember = (proposalId: number, file: File, value: Remembered) => {
-  try { localStorage.setItem(keyFor(proposalId, file), JSON.stringify(value)) } catch { /* storage full or private mode */ }
+const remember = (proposalId: number, file: File, value: Remembered, scope?: string) => {
+  try { localStorage.setItem(keyFor(proposalId, file, scope), JSON.stringify(value)) } catch { /* storage full or private mode */ }
 }
-const recall = (proposalId: number, file: File): Remembered | null => {
+const recall = (proposalId: number, file: File, scope?: string): Remembered | null => {
   try {
-    const raw = localStorage.getItem(keyFor(proposalId, file))
+    const raw = localStorage.getItem(keyFor(proposalId, file, scope))
     return raw ? JSON.parse(raw) : null
   } catch { return null }
 }
-const forget = (proposalId: number, file: File) => {
-  try { localStorage.removeItem(keyFor(proposalId, file)) } catch { /* nothing to do */ }
+const forget = (proposalId: number, file: File, scope?: string) => {
+  try { localStorage.removeItem(keyFor(proposalId, file, scope)) } catch { /* nothing to do */ }
 }
 
 // ── Waiting ───────────────────────────────────────────────────────────
@@ -162,7 +183,8 @@ export interface OpenedUpload { file: File; uploadId: string; secret: string }
 export const openUpload = async (
   proposalId: number, file: File, transport: Transport = httpTransport,
 ): Promise<OpenedUpload> => {
-  const known = recall(proposalId, file)
+  const scope = transport.scope
+  const known = recall(proposalId, file, scope)
   if (known) {
     try {
       const state = await transport.status(known.uploadId, known.secret)
@@ -174,10 +196,10 @@ export const openUpload = async (
       // afresh rather than block the team on a status check.
       void err
     }
-    forget(proposalId, file)
+    forget(proposalId, file, scope)
   }
   const created = await transport.open(proposalId, file)
-  remember(proposalId, file, { uploadId: created.upload_id, secret: created.upload_secret })
+  remember(proposalId, file, { uploadId: created.upload_id, secret: created.upload_secret }, scope)
   return { file, uploadId: created.upload_id, secret: created.upload_secret }
 }
 
@@ -196,6 +218,7 @@ export const sendFile = async (
   options: { transport?: Transport; signal?: AbortSignal; maxBackoffMs?: number } = {},
 ): Promise<UploadAttachment> => {
   const transport = options.transport ?? httpTransport
+  const scope = transport.scope
   const { file, uploadId, secret } = opened
   const granule = mode.granule_bytes || 256 * 1024
   const minChunk = mode.min_chunk_bytes || granule
@@ -207,15 +230,15 @@ export const sendFile = async (
   let needStatus = true
 
   const finish = (state: UploadState): UploadAttachment => {
-    forget(proposalId, file)
+    forget(proposalId, file, scope)
     onProgress({ sent: file.size, total: file.size, phase: 'sending' })
     return state.attachment as UploadAttachment
   }
 
   const settle = (state: UploadState): UploadAttachment | null => {
     if (state.status === 'complete') return finish(state)
-    if (state.status === 'rejected') { forget(proposalId, file); throw new UploadRefused(state.error || 'This file was refused.') }
-    if (state.status === 'failed') { forget(proposalId, file); throw new UploadHttpError(410, state) }
+    if (state.status === 'rejected') { forget(proposalId, file, scope); throw new UploadRefused(state.error || 'This file was refused.') }
+    if (state.status === 'failed') { forget(proposalId, file, scope); throw new UploadHttpError(410, state) }
     offset = state.bytes_received
     onProgress({ sent: offset, total: file.size, phase: 'sending' })
     return null
@@ -242,7 +265,7 @@ export const sendFile = async (
       if ((err as DOMException)?.name === 'AbortError') throw err
       const http = err as UploadHttpError
       if (http.status === 400 && http.body?.status === 'rejected') {
-        forget(proposalId, file)
+        forget(proposalId, file, scope)
         throw new UploadRefused(http.message)
       }
       if (http.status === 409 && http.body?.status === 'open') {
@@ -251,7 +274,7 @@ export const sendFile = async (
       }
       if (http.status === 409 && http.body?.status === 'complete') return finish(http.body)
       if (http.status === 404 || http.status === 410) {
-        forget(proposalId, file)
+        forget(proposalId, file, scope)
         throw http                              // the caller opens a new upload
       }
       if (http.status === 400) throw http       // a request the server will never accept
@@ -307,4 +330,47 @@ export const uploadFiles = async (
     }
   }
   return { stored, refused }
+}
+
+// ── Helpers for field uploads ─────────────────────────────────────────
+
+/**
+ * A smaller copy of a photo, for a slow connection: at most `maxSide` pixels
+ * on its longest side, JPEG. A 6 MB phone photo usually becomes well under
+ * 1 MB, which is the difference between minutes and seconds in Gaza. Returns
+ * the file unchanged when it is not a photo, is already small, or the browser
+ * cannot do it. The copy keeps the file's name and date, so choosing the same
+ * photo again after a reload resumes the same upload.
+ */
+export const shrinkPhoto = async (file: File, maxSide = 2560, quality = 0.85): Promise<File> => {
+  if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 1_500_000) return file
+  try {
+    const bitmap = await createImageBitmap(file)
+    const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height))
+    const canvas = document.createElement('canvas')
+    canvas.width = Math.round(bitmap.width * scale)
+    canvas.height = Math.round(bitmap.height * scale)
+    canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+    bitmap.close?.()
+    const blob: Blob | null = await new Promise((resolve) => canvas.toBlob(resolve, 'image/jpeg', quality))
+    if (!blob || blob.size >= file.size) return file
+    const name = file.name.replace(/\.(png|webp|jpe?g)$/i, '') + '.jpg'
+    return new File([blob], name, { type: 'image/jpeg', lastModified: file.lastModified })
+  } catch {
+    return file
+  }
+}
+
+/**
+ * Keep the phone's screen on while files are sent: a locked screen pauses the
+ * upload. Returns a release function; a no-op where the browser lacks it.
+ */
+export const keepScreenOn = async (): Promise<() => void> => {
+  try {
+    const nav = navigator as Navigator & { wakeLock?: { request: (t: 'screen') => Promise<{ release: () => Promise<void> }> } }
+    const lock = await nav.wakeLock?.request('screen')
+    return () => { void lock?.release().catch(() => {}) }
+  } catch {
+    return () => {}
+  }
 }

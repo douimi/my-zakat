@@ -1077,9 +1077,11 @@ class DriveUpload(Base):
 
     id = Column(String(32), primary_key=True)
     secret_hash = Column(String(64), nullable=False)
-    purpose = Column(String(30), nullable=False)   # report_attachment
+    purpose = Column(String(30), nullable=False)   # report_attachment | project_media | staff_media
     proposal_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="CASCADE"),
-                         nullable=False)
+                         nullable=True)
+    # The staff member uploading, for staff_media (migration 49).
+    owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     report_id = Column(Integer, ForeignKey("proposal_reports.id", ondelete="CASCADE"),
                        nullable=True, index=True)
     filename = Column(String(255), nullable=False)
@@ -1125,6 +1127,31 @@ class DrivePath(Base):
     path = Column(String(300), primary_key=True)
     folder_id = Column(String(128), nullable=False)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+class MediaImport(Base):
+    """A photo or video from the field, in Drive, waiting to become a media
+    library asset (migration 49). The worker (media_imports.py) makes the web
+    copy and thumbnail and files it for review."""
+    __tablename__ = "media_imports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    source = Column(String(20), nullable=False)        # portal | staff
+    proposal_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="SET NULL"), nullable=True)
+    owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    uploaded_by_email = Column(String(255), nullable=True)
+    drive_file_id = Column(String(128), nullable=False)
+    filename = Column(String(255), nullable=False)
+    size_bytes = Column(BigInteger, nullable=False)
+    content_type = Column(String(100), nullable=True)
+    kind = Column(String(20), nullable=False)          # image | video
+    caption = Column(Text, nullable=True)
+    status = Column(String(20), nullable=False, default="pending")  # pending | processing | done | failed
+    error = Column(Text, nullable=True)
+    attempts = Column(Integer, nullable=False, default=0)
+    asset_id = Column(Integer, ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
 class DriveSyncState(Base):

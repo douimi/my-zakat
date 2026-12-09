@@ -226,3 +226,21 @@ export const fetchReportAttachment = async (proposalId: number, attachmentId: nu
 /** A funded project's report attachment, for the team to re-read. */
 export const reportAttachmentUrl = (proposalId: number, attachmentId: number): string =>
   `${API_BASE_URL}/api/project-proposals/portal/${proposalId}/report/attachments/${attachmentId}`
+
+/** Where one photo or video the team sent stands. */
+export interface SentMedia {
+  id: number
+  filename: string
+  kind: 'image' | 'video'
+  size_bytes: number
+  sent_at: string
+  status: 'processing' | 'in_review' | 'published' | 'not_published' | 'failed' | 'removed'
+  error: string | null
+  /** The reviewer's reason when it was not published. */
+  note: string | null
+}
+
+export const fetchSentMedia = async (proposalId: number): Promise<{ items: SentMedia[]; counts: Record<string, number> }> => {
+  const { data } = await portalApi.get(`${PORTAL_BASE}/${proposalId}/media`)
+  return data
+}

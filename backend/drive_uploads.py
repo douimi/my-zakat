@@ -41,12 +41,17 @@ import drive_folders
 import log_events as ev
 import report_attachments
 from logging_config import get_logger, mask_email
-from models import DriveUpload, ProjectProposal, ProposalReport, ProposalReportAttachment
+from models import DriveUpload, MediaImport, ProjectProposal, ProposalReport, ProposalReportAttachment
 from report_attachments import AttachmentRejected
 
 logger = get_logger(__name__)
 
 PURPOSE_REPORT_ATTACHMENT = "report_attachment"
+# Photos and videos from the field, for review and the project's public page:
+# from a portal team (project_media) or a staff account (staff_media).
+PURPOSE_PROJECT_MEDIA = "project_media"
+PURPOSE_STAFF_MEDIA = "staff_media"
+MEDIA_PURPOSES = (PURPOSE_PROJECT_MEDIA, PURPOSE_STAFF_MEDIA)
 
 # Drive keeps a resumable session for a week; ours expires a day earlier so we
 # never hand out an offset for a session Google has already dropped.
@@ -109,7 +114,8 @@ def mode() -> dict:
             "granule_bytes": GRANULE}
 
 
-def serialize(upload: DriveUpload, attachment: Optional[ProposalReportAttachment] = None) -> dict:
+def serialize(upload: DriveUpload, attachment: Optional[ProposalReportAttachment] = None,
+              media_import: Optional[MediaImport] = None) -> dict:
     """What the client may know. Never the session URI, never the secret hash."""
     out = {
         "upload_id": upload.id,
@@ -124,6 +130,9 @@ def serialize(upload: DriveUpload, attachment: Optional[ProposalReportAttachment
     if attachment is not None:
         import proposal_service
         out["attachment"] = proposal_service.serialize_attachment(attachment)
+    if media_import is not None:
+        out["media"] = {"id": media_import.id, "status": media_import.status,
+                        "kind": media_import.kind, "filename": media_import.filename}
     return out
 
 
@@ -138,23 +147,59 @@ def create_report_upload(
 
     The caller has already checked that the report is open for additions.
     """
+    return _open(db, purpose=PURPOSE_REPORT_ATTACHMENT, dossier=dossier, report=report,
+                 folder=lambda: drive_folders.ensure_report_folder(db, dossier, report),
+                 filename=filename, size_bytes=size_bytes,
+                 declared_content_type=declared_content_type, email=email,
+                 tags={"report_no": report.report_no})
+
+
+def create_media_upload(
+    db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
+    filename: Optional[str], size_bytes: int, declared_content_type: Optional[str],
+    email: Optional[str], owner_user_id: Optional[int] = None,
+) -> tuple[DriveUpload, str]:
+    """Open a Drive session for one photo or video from the field.
+
+    Into the project's "Photos & videos" folder when there is a project;
+    a staff upload with none goes to Website/Media library.
+    """
+    def folder():
+        if dossier is not None:
+            drive_folders.ensure_project_folders(db, dossier)
+            return dossier.drive_media_folder_id
+        import site_media_store
+        return site_media_store.folder_for(db, "Media library")
+
+    return _open(db, purpose=purpose, dossier=dossier, report=None, folder=folder,
+                 filename=filename, size_bytes=size_bytes,
+                 declared_content_type=declared_content_type, email=email,
+                 owner_user_id=owner_user_id)
+
+
+def _open(db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
+          report: Optional[ProposalReport], folder, filename: Optional[str], size_bytes: int,
+          declared_content_type: Optional[str], email: Optional[str],
+          owner_user_id: Optional[int] = None, tags: Optional[dict] = None) -> tuple[DriveUpload, str]:
     if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0:
         raise UploadProblem("That file is empty.")
 
     name = report_attachments.safe_filename(filename)
+    proposal_id = dossier.id if dossier is not None else None
     try:
-        folder_id = drive_folders.ensure_report_folder(db, dossier, report)
+        folder_id = folder()
         session_uri = drive_client.get_client().start_resumable_upload(
             name=name, parent_id=folder_id,
             content_type=(declared_content_type or "application/octet-stream")[:100],
             size=size_bytes,
-            app_properties={"myzakat": "1", "kind": PURPOSE_REPORT_ATTACHMENT,
-                            "proposal_id": dossier.id, "report_no": report.report_no})
+            app_properties={"myzakat": "1", "kind": purpose,
+                            **({"proposal_id": proposal_id} if proposal_id else {}),
+                            **(tags or {})})
     except drive_client.DriveError as exc:
         db.rollback()
         logger.event(ev.DRIVE_UPLOAD_FAILED, "could not open a Drive upload",
                      level=logging.ERROR, exc=exc, outcome=ev.OUTCOME_FAILURE,
-                     reason=ev.REASON_DRIVE_ERROR, proposal_id=dossier.id)
+                     reason=ev.REASON_DRIVE_ERROR, proposal_id=proposal_id)
         raise DriveUnavailable("The file store is unreachable right now. Please try again in a minute.")
 
     secret = secrets.token_urlsafe(32)
@@ -162,9 +207,10 @@ def create_report_upload(
     upload = DriveUpload(
         id=uuid.uuid4().hex,
         secret_hash=_hash(secret),
-        purpose=PURPOSE_REPORT_ATTACHMENT,
-        proposal_id=dossier.id,
-        report_id=report.id,
+        purpose=purpose,
+        proposal_id=proposal_id,
+        report_id=report.id if report is not None else None,
+        owner_user_id=owner_user_id,
         filename=name,
         size_bytes=size_bytes,
         session_uri=session_uri,
@@ -179,7 +225,8 @@ def create_report_upload(
     db.commit()
     db.refresh(upload)
     logger.event(ev.DRIVE_UPLOAD_STARTED, "a file upload into Drive was opened",
-                 proposal_id=dossier.id, report_no=report.report_no,
+                 proposal_id=proposal_id, purpose=purpose,
+                 report_no=report.report_no if report is not None else None,
                  size_bytes=size_bytes, upload_id=upload.id, email=mask_email(email))
     return upload, secret
 
@@ -217,10 +264,21 @@ def _attachment(db: Session, upload: DriveUpload) -> Optional[ProposalReportAtta
             .filter(ProposalReportAttachment.id == upload.attachment_id).first())
 
 
+def _media_import(db: Session, upload: DriveUpload) -> Optional[MediaImport]:
+    if upload.purpose not in MEDIA_PURPOSES or not upload.drive_file_id:
+        return None
+    return (db.query(MediaImport)
+            .filter(MediaImport.drive_file_id == upload.drive_file_id).first())
+
+
+def _done(db: Session, upload: DriveUpload) -> dict:
+    return serialize(upload, _attachment(db, upload), _media_import(db, upload))
+
+
 def status(db: Session, upload: DriveUpload) -> dict:
     """Where to resume. Asks Drive, which is the authority on what it holds."""
     if upload.status != "open":
-        return serialize(upload, _attachment(db, upload))
+        return _done(db, upload)
     if upload.expires_at <= datetime.utcnow():
         _fail(db, upload, "This upload expired. Please send the file again.")
         return serialize(upload)
@@ -232,8 +290,8 @@ def status(db: Session, upload: DriveUpload) -> dict:
     except drive_client.DriveError as exc:
         raise DriveUnavailable("The file store is unreachable right now. Retrying…") from exc
     if result.complete:
-        attachment = _finalize(db, upload, result.file)
-        return serialize(upload, attachment)
+        _finalize(db, upload, result.file)
+        return _done(db, upload)
     upload.bytes_received = result.received
     db.commit()
     return serialize(upload)
@@ -260,7 +318,7 @@ def receive_chunk(db: Session, upload: DriveUpload, *, start: int, end: int, tot
     """Validate one chunk, relay it to Drive, record the new offset."""
     if upload.status == "complete":
         # A retried last chunk whose answer was lost: answer it again.
-        return serialize(upload, _attachment(db, upload))
+        return _done(db, upload)
     if upload.status != "open":
         raise UploadConflict(upload.error or "This upload is closed.", **serialize(upload))
     if upload.expires_at <= datetime.utcnow():
@@ -302,8 +360,8 @@ def receive_chunk(db: Session, upload: DriveUpload, *, start: int, end: int, tot
         raise DriveUnavailable("The file store did not take that piece. Retrying…") from exc
 
     if result.complete:
-        attachment = _finalize(db, upload, result.file)
-        return serialize(upload, attachment)
+        _finalize(db, upload, result.file)
+        return _done(db, upload)
     upload.bytes_received = result.received
     db.commit()
     return serialize(upload)
@@ -324,13 +382,56 @@ def _check_first_chunk(db: Session, upload: DriveUpload, data: bytes) -> None:
         logger.event(ev.DRIVE_UPLOAD_REJECTED, "a portal upload was not a photo, video or PDF",
                      level=logging.WARNING, proposal_id=upload.proposal_id, upload_id=upload.id)
         raise UploadRejected(str(exc), **serialize(upload))
+    if upload.purpose in MEDIA_PURPOSES and checked.kind not in ("image", "video"):
+        upload.status = "rejected"
+        upload.error = "Only photos and videos can be sent here."
+        upload.session_uri = None
+        db.commit()
+        logger.event(ev.DRIVE_UPLOAD_REJECTED, "a field media upload was not a photo or video",
+                     level=logging.WARNING, proposal_id=upload.proposal_id, upload_id=upload.id)
+        raise UploadRejected(upload.error, **serialize(upload))
     upload.content_type = checked.content_type
     upload.kind = checked.kind
 
 
-def _finalize(db: Session, upload: DriveUpload, file: Optional[dict]) -> ProposalReportAttachment:
+def _finalize(db: Session, upload: DriveUpload, file: Optional[dict]) -> None:
+    """Drive holds the whole file: record it for what it is."""
+    if upload.purpose in MEDIA_PURPOSES:
+        _finalize_media(db, upload, file or {})
+    else:
+        _finalize_attachment(db, upload, file or {})
+
+
+def queue_import(db: Session, *, source: str, upload: DriveUpload, drive_file_id: str,
+                 size_bytes: int, owner_id: Optional[int] = None) -> MediaImport:
+    """Hand a photo or video in Drive to the worker, for the review queue."""
+    row = MediaImport(
+        source=source, proposal_id=upload.proposal_id, owner_id=owner_id,
+        uploaded_by_email=upload.created_by_email, drive_file_id=drive_file_id,
+        filename=upload.filename, size_bytes=size_bytes, content_type=upload.content_type,
+        kind=upload.kind or "image", status="pending")
+    db.add(row)
+    return row
+
+
+def _finalize_media(db: Session, upload: DriveUpload, file: dict) -> None:
+    drive_size = int(file.get("size") or upload.size_bytes)
+    upload.status = "complete"
+    upload.bytes_received = drive_size
+    upload.drive_file_id = file.get("id")
+    upload.session_uri = None
+    queue_import(db, source="staff" if upload.purpose == PURPOSE_STAFF_MEDIA else "portal",
+                 upload=upload, drive_file_id=file.get("id"), size_bytes=drive_size,
+                 owner_id=upload.owner_user_id)
+    db.commit()
+    logger.event(ev.DRIVE_UPLOAD_COMPLETED, "a field photo or video landed in Drive",
+                 outcome=ev.OUTCOME_SUCCESS, proposal_id=upload.proposal_id,
+                 size_bytes=drive_size, kind=upload.kind, upload_id=upload.id,
+                 purpose=upload.purpose)
+
+
+def _finalize_attachment(db: Session, upload: DriveUpload, file: dict) -> ProposalReportAttachment:
     """Drive holds the whole file: record it as a report attachment."""
-    file = file or {}
     drive_size = int(file.get("size") or upload.size_bytes)
     attachment = ProposalReportAttachment(
         report_id=upload.report_id,
@@ -349,6 +450,11 @@ def _finalize(db: Session, upload: DriveUpload, file: Optional[dict]) -> Proposa
     upload.drive_file_id = file.get("id")
     upload.attachment_id = attachment.id
     upload.session_uri = None
+    # A report's photos and videos also go to the review queue, so they can
+    # be published on the project's page without being sent twice.
+    if attachment.kind in ("image", "video") and file.get("id"):
+        queue_import(db, source="portal", upload=upload, drive_file_id=file["id"],
+                     size_bytes=drive_size)
 
     # New evidence: the report is unread again for the admins.
     dossier = db.query(ProjectProposal).filter(ProjectProposal.id == upload.proposal_id).first()

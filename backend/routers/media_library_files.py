@@ -33,6 +33,7 @@ from logging_config import get_logger
 from models import MediaAsset, User
 from routers.static_files import stream_s3_object
 from s3_service import download_file, file_exists, get_file_info, iter_file_chunks
+from media_library_service import drive_original_id
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -177,6 +178,19 @@ async def download_original(
     asset = db.query(MediaAsset).filter(MediaAsset.id == asset_id).first()
     if asset is None or not _may_download_original(asset, user):
         raise HTTPException(status_code=404, detail="Media not found")
+    drive_id = drive_original_id(asset)
+    if drive_id:
+        # Sent from the field straight into Drive: Drive holds the original.
+        import drive_client
+        filename = _safe_download_name(asset.filename, f"media-{asset.id}")
+        logger.info("Original of media %s downloaded from Drive by user %s", asset.id, user.id)
+        return StreamingResponse(
+            drive_client.get_client().iter_content(drive_id),
+            media_type=asset.original_content_type or "application/octet-stream",
+            headers={"Content-Disposition": _attachment_header(filename),
+                     "Content-Length": str(asset.original_size_bytes),
+                     "Cache-Control": PRIVATE_CACHE},
+        )
     if not asset.original_key:
         raise HTTPException(
             status_code=404,
@@ -235,7 +249,10 @@ def _zip_entries(assets: list) -> list:
     for asset in assets:
         name = _safe_download_name(asset.filename, f"media-{asset.id}")
         key = asset.original_key
-        if not key:
+        drive_id = drive_original_id(asset)
+        if drive_id:
+            key = ("drive", drive_id)
+        elif not key:
             stem = name.rsplit(".", 1)[0] if "." in name else name
             name = f"{stem}_web{_WEB_COPY_EXTENSIONS.get(asset.content_type, '')}"
             key = asset.object_key
@@ -257,14 +274,19 @@ def _iter_zip(entries: list) -> Iterator[bytes]:
     missing = []
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as archive:
         for name, key, created_at in entries:
-            if not file_exists(key):
+            if isinstance(key, tuple):
+                import drive_client
+                chunks = drive_client.get_client().iter_content(key[1])
+            elif not file_exists(key):
                 logger.warning("ZIP of originals: object %s is missing, skipped", key)
                 missing.append(name)
                 continue
             info = zipfile.ZipInfo(name, date_time=max(created_at, datetime(1980, 1, 1)).timetuple()[:6])
             info.compress_type = zipfile.ZIP_STORED
+            if not isinstance(key, tuple):
+                chunks = iter_file_chunks(key)
             with archive.open(info, "w", force_zip64=True) as entry:
-                for chunk in iter_file_chunks(key):
+                for chunk in chunks:
                     entry.write(chunk)
                     yield from sink.drain()
             yield from sink.drain()
