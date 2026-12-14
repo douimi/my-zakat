@@ -621,6 +621,10 @@ class FundraisingProject(Base):
     created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Its folder in the Shared Drive and the "Photos & videos" inside it
+    # (migration 50), created when field staff first file media under it.
+    drive_folder_id = Column(String(128), nullable=True)
+    drive_media_folder_id = Column(String(128), nullable=True)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1019,6 +1023,12 @@ class MediaAsset(Base):
         Integer, ForeignKey("project_proposals.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # Or the fundraising project it documents (migration 50). At most one of
+    # the two is set: a file has one folder. routers/media_library.py keeps it so.
+    fundraising_project_id = Column(
+        Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"),
+        nullable=True,
+    )
 
     object_key = Column(String(500), nullable=False, unique=True)
     filename = Column(String(255), nullable=False)
@@ -1082,6 +1092,9 @@ class DriveUpload(Base):
                          nullable=True)
     # The staff member uploading, for staff_media (migration 49).
     owner_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    # A staff upload filed under a fundraising project instead (migration 50).
+    fundraising_project_id = Column(Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"),
+                                    nullable=True)
     report_id = Column(Integer, ForeignKey("proposal_reports.id", ondelete="CASCADE"),
                        nullable=True, index=True)
     filename = Column(String(255), nullable=False)
@@ -1138,6 +1151,8 @@ class MediaImport(Base):
     id = Column(Integer, primary_key=True, index=True)
     source = Column(String(20), nullable=False)        # portal | staff
     proposal_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="SET NULL"), nullable=True)
+    fundraising_project_id = Column(Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"),
+                                    nullable=True)   # migration 50
     owner_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     uploaded_by_email = Column(String(255), nullable=True)
     drive_file_id = Column(String(128), nullable=False)

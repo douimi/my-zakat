@@ -166,7 +166,7 @@ describe('AdminMediaLibrary', () => {
 
     await waitFor(() =>
       expect(mediaLibraryApi.list).toHaveBeenLastCalledWith(
-        expect.objectContaining({ projectId: 5, ownerId: null })
+        expect.objectContaining({ projectId: '5', ownerId: null })
       )
     )
   })
@@ -176,7 +176,7 @@ describe('AdminMediaLibrary', () => {
     render(<AdminMediaLibrary />)
     fireEvent.click(await screen.findByRole('button', { name: /rice distribution/i }))
     await waitFor(() =>
-      expect(mediaLibraryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 5 }))
+      expect(mediaLibraryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: '5' }))
     )
 
     fireEvent.click(screen.getByRole('button', { name: 'People' }))

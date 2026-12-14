@@ -327,6 +327,17 @@ async def download_originals_zip(
             raise HTTPException(status_code=400, detail="ids must be a comma-separated list of integers")
         query = query.filter(MediaAsset.id.in_(id_list))
 
+    # A fundraising project's folder ("f3"); a proposal's is a plain id, below.
+    if project_id and project_id[:1] in ("f", "F"):
+        digits = project_id[1:]
+        if not digits.isdigit() or not (0 < int(digits) <= 2**31 - 1):
+            raise HTTPException(status_code=400, detail="project_id must be an integer or 'unassigned'")
+        query = query.filter(MediaAsset.fundraising_project_id == int(digits))
+        project_id = None
+    elif project_id == "unassigned":
+        query = query.filter(MediaAsset.project_id.is_(None), MediaAsset.fundraising_project_id.is_(None))
+        project_id = None
+
     for column, raw, label in (
         (MediaAsset.project_id, project_id, "project_id"),
         (MediaAsset.owner_id, owner_id, "owner_id"),

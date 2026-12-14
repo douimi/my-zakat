@@ -41,7 +41,8 @@ import drive_folders
 import log_events as ev
 import report_attachments
 from logging_config import get_logger, mask_email
-from models import DriveUpload, MediaImport, ProjectProposal, ProposalReport, ProposalReportAttachment
+from models import (DriveUpload, FundraisingProject, MediaImport, ProjectProposal, ProposalReport,
+                    ProposalReportAttachment)
 from report_attachments import AttachmentRejected
 
 logger = get_logger(__name__)
@@ -158,29 +159,36 @@ def create_media_upload(
     db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
     filename: Optional[str], size_bytes: int, declared_content_type: Optional[str],
     email: Optional[str], owner_user_id: Optional[int] = None,
+    fundraising: Optional[FundraisingProject] = None,
 ) -> tuple[DriveUpload, str]:
     """Open a Drive session for one photo or video from the field.
 
-    Into the project's "Photos & videos" folder when there is a project;
-    a staff upload with none goes to Website/Media library.
+    Into the project's "Photos & videos" folder when there is a project (a
+    proposal, or a fundraising project for staff); a staff upload with none
+    goes to Website/Media library.
     """
     def folder():
         if dossier is not None:
             drive_folders.ensure_project_folders(db, dossier)
             return dossier.drive_media_folder_id
+        if fundraising is not None:
+            drive_folders.ensure_fundraising_folders(db, fundraising)
+            return fundraising.drive_media_folder_id
         import site_media_store
         return site_media_store.folder_for(db, "Media library")
 
     return _open(db, purpose=purpose, dossier=dossier, report=None, folder=folder,
                  filename=filename, size_bytes=size_bytes,
                  declared_content_type=declared_content_type, email=email,
-                 owner_user_id=owner_user_id)
+                 owner_user_id=owner_user_id,
+                 fundraising_project_id=fundraising.id if fundraising is not None else None)
 
 
 def _open(db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
           report: Optional[ProposalReport], folder, filename: Optional[str], size_bytes: int,
           declared_content_type: Optional[str], email: Optional[str],
-          owner_user_id: Optional[int] = None, tags: Optional[dict] = None) -> tuple[DriveUpload, str]:
+          owner_user_id: Optional[int] = None, tags: Optional[dict] = None,
+          fundraising_project_id: Optional[int] = None) -> tuple[DriveUpload, str]:
     if not isinstance(size_bytes, int) or isinstance(size_bytes, bool) or size_bytes <= 0:
         raise UploadProblem("That file is empty.")
 
@@ -194,6 +202,8 @@ def _open(db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
             size=size_bytes,
             app_properties={"myzakat": "1", "kind": purpose,
                             **({"proposal_id": proposal_id} if proposal_id else {}),
+                            **({"fundraising_project_id": str(fundraising_project_id)}
+                               if fundraising_project_id else {}),
                             **(tags or {})})
     except drive_client.DriveError as exc:
         db.rollback()
@@ -209,6 +219,7 @@ def _open(db: Session, *, purpose: str, dossier: Optional[ProjectProposal],
         secret_hash=_hash(secret),
         purpose=purpose,
         proposal_id=proposal_id,
+        fundraising_project_id=fundraising_project_id,
         report_id=report.id if report is not None else None,
         owner_user_id=owner_user_id,
         filename=name,
@@ -406,7 +417,8 @@ def queue_import(db: Session, *, source: str, upload: DriveUpload, drive_file_id
                  size_bytes: int, owner_id: Optional[int] = None) -> MediaImport:
     """Hand a photo or video in Drive to the worker, for the review queue."""
     row = MediaImport(
-        source=source, proposal_id=upload.proposal_id, owner_id=owner_id,
+        source=source, proposal_id=upload.proposal_id,
+        fundraising_project_id=upload.fundraising_project_id, owner_id=owner_id,
         uploaded_by_email=upload.created_by_email, drive_file_id=drive_file_id,
         filename=upload.filename, size_bytes=size_bytes, content_type=upload.content_type,
         kind=upload.kind or "image", status="pending")

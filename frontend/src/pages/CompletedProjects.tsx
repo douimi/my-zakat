@@ -1,27 +1,27 @@
-/** Every completed field project with published photos or videos, newest first. */
+/** Every project, proposals and fundraising, in the homepage's order (/completed-projects). */
 import { useEffect, useState } from 'react'
 import { Loader2 } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
-import CompletedProjectCard from '../components/CompletedProjectCard'
-import { fetchCompletedProjects, type CompletedProject } from '../utils/fieldProjectsApi'
+import { ProjectItemGrid } from '../components/OurProjectsSection'
+import { fetchProjects, type ProjectItem } from '../utils/fieldProjectsApi'
 import { defineMessages, useT } from '../i18n'
 
 const M = defineMessages({
-  title: { en: 'Completed projects', ar: 'مشاريع مكتملة' },
+  title: { en: 'Our projects', ar: 'مشاريعنا' },
   lead: {
-    en: 'Every project our field teams have completed, with their photos and videos.',
-    ar: 'كل المشاريع التي أكملتها فرقنا الميدانية، مع صورها ومقاطع الفيديو الخاصة بها.',
+    en: 'Every project, completed or under way, with photos and videos from our field teams where we have them.',
+    ar: 'كل المشاريع، المكتملة منها والجارية، مع صور ومقاطع فيديو من فرقنا الميدانية حيثما توفّرت.',
   },
-  empty: { en: 'Completed projects will appear here soon.', ar: 'ستظهر المشاريع المكتملة هنا قريبًا.' },
+  empty: { en: 'Projects will appear here soon.', ar: 'ستظهر المشاريع هنا قريبًا.' },
   loading: { en: 'Loading', ar: 'جارٍ التحميل' },
 })
 
 const CompletedProjects = () => {
   const t = useT()
-  const [items, setItems] = useState<CompletedProject[] | null>(null)
+  const [items, setItems] = useState<ProjectItem[] | null>(null)
 
   useEffect(() => {
-    fetchCompletedProjects(200).then((d) => setItems(d.items)).catch(() => setItems([]))
+    fetchProjects().then((d) => setItems(d.items)).catch(() => setItems([]))
   }, [])
 
   return (
@@ -38,9 +38,7 @@ const CompletedProjects = () => {
         ) : items.length === 0 ? (
           <p className="text-gray-600">{t(M.empty)}</p>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {items.map((p) => <CompletedProjectCard key={p.id} project={p} />)}
-          </div>
+          <ProjectItemGrid items={items} />
         )}
       </div>
     </div>

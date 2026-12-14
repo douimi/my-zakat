@@ -1,8 +1,8 @@
-"""Completed field projects on the public site (GET /api/field-projects)."""
+"""Every project on the public site, proposals and fundraising (GET /api/field-projects)."""
 import itertools
 from datetime import datetime, timedelta
 
-from models import MediaAsset, ProjectProposal, ProposalAgreement, ProposalVersion
+from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalAgreement, ProposalVersion
 
 _n = itertools.count(1)
 
@@ -35,39 +35,95 @@ def _dossier(db, status="completed", days_ago=1, agreement=True):
     return d
 
 
-def _media(db, dossier, status="public", kind="image"):
+def _appeal(db, status="active", is_active=True, featured=False):
+    n = next(_n)
+    p = FundraisingProject(title="Appeal %d" % n, slug="appeal-%d" % n, short_description="s",
+                           goal_cents=100000, status=status, is_active=is_active, is_featured=featured)
+    db.add(p)
+    db.commit()
+    db.refresh(p)
+    return p
+
+
+def _media(db, project, status="public", kind="image"):
     a = MediaAsset(object_key="workspaces/1/fp-%d.jpg" % next(_n), filename="x.jpg", media_type=kind,
-                   content_type="image/jpeg", size_bytes=1, search_text="", status=status,
-                   project_id=dossier.id)
+                   content_type="image/jpeg", size_bytes=1, search_text="", status=status)
+    if isinstance(project, FundraisingProject):
+        a.fundraising_project_id = project.id
+    else:
+        a.project_id = project.id
     db.add(a)
     db.commit()
     return a
 
 
-def test_only_completed_projects_with_published_media_are_listed(client, db_session):
-    shown = _dossier(db_session)
-    _media(db_session, shown)
-    _media(db_session, shown, kind="video")
-    no_media = _dossier(db_session)
-    _media(db_session, no_media, status="submitted")
-    running = _dossier(db_session, status="funded")
-    _media(db_session, running)
+def _items(client):
+    return {i["key"]: i for i in client.get("/api/field-projects").json()["items"]}
 
-    body = client.get("/api/field-projects").json()
-    ids = [i["id"] for i in body["items"]]
-    assert shown.id in ids and no_media.id not in ids and running.id not in ids
-    item = next(i for i in body["items"] if i["id"] == shown.id)
+
+def test_proposals_from_approval_onwards_are_listed_completed_or_not(client, db_session):
+    done = _dossier(db_session)
+    _media(db_session, done)
+    _media(db_session, done, kind="video")
+    running = _dossier(db_session, status="funded")
+    approved = _dossier(db_session, status="approved")
+    applied = _dossier(db_session, status="submitted")
+    rejected = _dossier(db_session, status="rejected")
+
+    items = _items(client)
+    assert "p%d" % applied.id not in items and "p%d" % rejected.id not in items
+    item = items["p%d" % done.id]
+    assert item["kind"] == "proposal" and item["completed"] is True
     assert (item["title"], item["location"], item["beneficiaries"]) == ("Food parcels, Khan Younis", "Khan Younis", 48)
     assert (item["photos"], item["videos"]) == (1, 1)
     assert item["cover_url"].endswith("/thumb")
+    assert item["page"] == "/completed-projects/%d" % done.id
+    for d in (running, approved):
+        assert items["p%d" % d.id]["completed"] is False
+        assert items["p%d" % d.id]["photos"] == 0 and items["p%d" % d.id]["cover_url"] is None
 
 
-def test_the_newest_come_first_and_the_limit_holds(client, db_session):
-    old, new = _dossier(db_session, days_ago=30), _dossier(db_session, days_ago=0)
-    for d in (old, new):
-        _media(db_session, d)
-    items = client.get("/api/field-projects?limit=1").json()["items"]
-    assert [i["id"] for i in items] == [new.id]
+def test_a_project_still_running_shows_its_published_photos(client, db_session):
+    running = _dossier(db_session, status="funded")
+    _media(db_session, running)
+    _media(db_session, running, status="submitted")
+    item = _items(client)["p%d" % running.id]
+    assert (item["completed"], item["photos"]) == (False, 1)
+
+
+def test_fundraising_projects_are_listed_with_their_donation_data(client, db_session):
+    open_appeal = _appeal(db_session)
+    finished = _appeal(db_session, status="completed")
+    _media(db_session, finished)
+    archived = _appeal(db_session, is_active=False)
+    archived_with_photos = _appeal(db_session, is_active=False)
+    _media(db_session, archived_with_photos)
+
+    items = _items(client)
+    assert "f%d" % archived.id not in items
+    assert items["f%d" % archived_with_photos.id]["photos"] == 1
+    item = items["f%d" % open_appeal.id]
+    assert item["kind"] == "fundraising" and item["completed"] is False
+    assert item["fundraising"]["slug"] == open_appeal.slug and item["fundraising"]["goal_amount"] == 1000.0
+    done = items["f%d" % finished.id]
+    assert done["completed"] is True and done["photos"] == 1
+    assert done["page"] == "/projects/%s" % finished.slug
+
+
+def test_projects_with_photos_come_first_then_open_appeals(client, db_session):
+    plain = _dossier(db_session, status="funded")
+    appeal = _appeal(db_session)
+    shown = _dossier(db_session, status="funded")
+    _media(db_session, shown)
+    keys = list(_items(client))
+    assert keys.index("p%d" % shown.id) < keys.index("f%d" % appeal.id) < keys.index("p%d" % plain.id)
+
+
+def test_the_limit_holds_and_the_total_counts_everything(client, db_session):
+    for _ in range(3):
+        _appeal(db_session)
+    body = client.get("/api/field-projects?limit=1").json()
+    assert len(body["items"]) == 1 and body["total"] >= 3
 
 
 def test_nothing_personal_ever_leaves(client, db_session):
@@ -89,6 +145,21 @@ def test_the_page_lists_every_published_photo_and_video(client, db_session):
     assert [m["id"] for m in media] == [a.id, b.id]
 
 
-def test_an_unpublished_project_page_is_not_found(client, db_session):
-    d = _dossier(db_session)
-    assert client.get("/api/field-projects/%d" % d.id).status_code == 404
+def test_a_proposal_page_exists_from_approval_onwards_only(client, db_session):
+    running = _dossier(db_session, status="funded")
+    body = client.get("/api/field-projects/%d" % running.id).json()
+    assert body["completed"] is False and body["media"] == []
+    applied = _dossier(db_session, status="submitted")
+    assert client.get("/api/field-projects/%d" % applied.id).status_code == 404
+
+
+def test_a_fundraising_page_shows_its_published_media(client, db_session):
+    appeal = _appeal(db_session)
+    a = _media(db_session, appeal)
+    _media(db_session, appeal, status="submitted")
+    body = client.get("/api/field-projects/fundraising/%s" % appeal.slug).json()
+    assert [m["id"] for m in body["media"]] == [a.id]
+    assert body["fundraising"]["title"] == appeal.title
+    archived = _appeal(db_session, is_active=False)
+    assert client.get("/api/field-projects/fundraising/%s" % archived.slug).status_code == 404
+    assert client.get("/api/field-projects/fundraising/nope").status_code == 404

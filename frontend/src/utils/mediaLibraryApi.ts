@@ -6,8 +6,12 @@ export type MediaType = 'image' | 'video'
 export interface MediaAsset {
   id: number
   owner_id: number | null
-  /** The project folder this lives in; null is Unassigned. */
+  /** The proposal folder this lives in; null when Unassigned or under a fundraising project. */
   project_id: number | null
+  /** The fundraising project folder this lives in, if any. */
+  fundraising_project_id?: number | null
+  /** Its folder, as ProjectFolder.folder_id names it ("7", "f3"); null is Unassigned. */
+  folder_id?: string | null
   object_key: string
   filename: string
   media_type: MediaType
@@ -54,9 +58,16 @@ export interface Workspace {
   submitted_count: number
 }
 
-/** One folder in the library: a project, or Unassigned (`project_id: null`). */
+/** A folder's id, as sent back to the server: "7" for proposal 7, "f3" for
+ *  fundraising project 3. Opaque to the client. */
+export type FolderId = string
+
+/** One folder in the library: a proposal, a fundraising project, or Unassigned (`folder_id: null`). */
 export interface ProjectFolder {
+  folder_id?: FolderId | null
+  kind?: 'proposal' | 'fundraising' | null
   project_id: number | null
+  fundraising_project_id?: number | null
   name: string
   status: string | null
   /** Whether new media may be filed here. False for a project that holds media
@@ -74,7 +85,7 @@ export interface ListQuery {
   status?: MediaStatus | 'all'
   tag?: string
   ownerId?: number | 'unassigned' | null
-  projectId?: number | 'unassigned' | null
+  projectId?: FolderId | number | 'unassigned' | null
   sort?: 'created_at' | 'filename' | 'title' | 'size' | 'type'
   order?: 'asc' | 'desc'
   page?: number
@@ -110,7 +121,7 @@ export const mediaLibraryApi = {
 
   async upload(
     file: File,
-    meta: { title?: string; description?: string; tags?: string[]; projectId?: number | null } = {},
+    meta: { title?: string; description?: string; tags?: string[]; projectId?: FolderId | number | null } = {},
     onProgress?: (percent: number) => void
   ): Promise<MediaAsset> {
     const form = new FormData()
@@ -177,8 +188,8 @@ export const mediaLibraryApi = {
     return data
   },
 
-  /** File under a project, or pass null to move it back to Unassigned. */
-  async refile(id: number, projectId: number | null): Promise<MediaAsset> {
+  /** File under a folder (a FolderId), or pass null to move it back to Unassigned. */
+  async refile(id: number, projectId: FolderId | number | null): Promise<MediaAsset> {
     const { data } = await api.post(`/api/media-library/${id}/project`, { project_id: projectId })
     return data
   },
@@ -206,7 +217,7 @@ export const mediaLibraryApi = {
 
   /** A ZIP of originals: a selection, a project folder or a workspace. Media
    *  with no original contributes its web copy, named "…_web". */
-  originalsZipUrl(scope: { ids?: number[]; projectId?: number | 'unassigned'; ownerId?: number | 'unassigned' }): string {
+  originalsZipUrl(scope: { ids?: number[]; projectId?: FolderId | number | 'unassigned'; ownerId?: number | 'unassigned' }): string {
     const params = new URLSearchParams()
     if (scope.ids?.length) params.set('ids', scope.ids.join(','))
     if (scope.projectId !== undefined) params.set('project_id', String(scope.projectId))
@@ -219,3 +230,4 @@ export const mediaLibraryApi = {
     return getStaticFileUrl(`/api/media-library/${id}/thumb${suffix}`)
   },
 }
+

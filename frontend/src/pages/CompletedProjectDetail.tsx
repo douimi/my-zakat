@@ -1,7 +1,7 @@
-/** One completed field project: what, where, for whom, and its photos and videos. */
+/** One project proposal, completed or under way: what, where, for whom, and its photos and videos. */
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, HeartHandshake, Loader2, MapPin, Users } from 'lucide-react'
+import { ArrowLeft, CheckCircle2, HeartHandshake, Hourglass, Loader2, MapPin, Users } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
 import FieldGallery from '../components/FieldGallery'
 import { COMPLETED_MESSAGES as CM } from '../components/CompletedProjectCard'
@@ -9,7 +9,8 @@ import { fetchCompletedProject, type CompletedProjectDetail as Detail } from '..
 import { defineMessages, useFormat, useT } from '../i18n'
 
 const M = defineMessages({
-  back: { en: 'All completed projects', ar: 'كل المشاريع المكتملة' },
+  back: { en: 'All projects', ar: 'كل المشاريع' },
+  noMedia: { en: 'Photos and videos from the field will appear here.', ar: 'ستظهر هنا الصور ومقاطع الفيديو من الميدان.' },
   notFound: { en: 'Project not found', ar: 'المشروع غير موجود' },
   funded: { en: '{amount} funded by our donors', ar: 'موّل المتبرعون {amount}' },
   loading: { en: 'Loading the project', ar: 'جارٍ تحميل المشروع' },
@@ -52,10 +53,16 @@ const CompletedProjectDetail = () => {
           <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" /> {t(M.back)}
         </Link>
         <header className="mb-8">
-          <span className="badge-success inline-flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
-            {project.completed_at ? t(CM.completedOn, { date: date(project.completed_at, 'long') }) : t(CM.completed)}
-          </span>
+          {project.completed ? (
+            <span className="badge-success inline-flex items-center gap-1">
+              <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" />
+              {project.completed_at ? t(CM.completedOn, { date: date(project.completed_at, 'long') }) : t(CM.completed)}
+            </span>
+          ) : (
+            <span className="badge-primary inline-flex items-center gap-1">
+              <Hourglass className="w-3.5 h-3.5" aria-hidden="true" /> {t(CM.inProgress)}
+            </span>
+          )}
           <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mt-3">{project.title}</h1>
           <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-gray-700">
             {project.location && <li className="inline-flex items-center gap-1.5"><MapPin className="w-4 h-4 text-gray-400" aria-hidden="true" />{project.location}</li>}
@@ -71,7 +78,9 @@ const CompletedProjectDetail = () => {
         </header>
         <section aria-labelledby="on-the-ground">
           <h2 id="on-the-ground" className="text-2xl font-bold text-gray-900 mb-4">{t(M.onTheGround)}</h2>
-          <FieldGallery items={project.media} />
+          {project.media.length > 0
+            ? <FieldGallery items={project.media} />
+            : <p className="text-gray-600">{t(M.noMedia)}</p>}
         </section>
       </div>
     </div>

@@ -6,6 +6,8 @@
         Reports/
           Report 1/
         Agreement/
+      Fundraising 3 — Winter blankets/
+        Photos & videos/
 
 Everything here is idempotent: each function creates only what is missing and
 records the new ids on the row, so it is safe to call from the approval
@@ -26,7 +28,7 @@ from sqlalchemy.orm import Session
 import drive_client
 import log_events as ev
 from logging_config import get_logger
-from models import MediaAsset, ProjectProposal, ProposalReport
+from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalReport
 
 logger = get_logger(__name__)
 
@@ -151,8 +153,45 @@ def provision_after_approval(proposal_id: int) -> None:
         db.close()
 
 
+def fundraising_folder_name(project: FundraisingProject) -> str:
+    name = " ".join((project.title or "").split())
+    label = f"Fundraising {project.id}" + (f" — {name}" if name else "")
+    return label[:MAX_NAME_LENGTH]
+
+
+def ensure_fundraising_folders(db: Session, project: FundraisingProject) -> FundraisingProject:
+    """Create a fundraising project's folder and its "Photos & videos", whichever are missing."""
+    client = drive_client.get_client()
+    tag = {"myzakat": "1", "fundraising_project_id": str(project.id)}
+    changed = False
+    if not project.drive_folder_id:
+        folder = client.create_folder(fundraising_folder_name(project), drive_client.root_folder_id(),
+                                      app_properties={**tag, "role": "fundraising"})
+        project.drive_folder_id = folder["id"]
+        changed = True
+        logger.event(ev.DRIVE_FOLDER_CREATED, "a fundraising project folder was created in Drive",
+                     fundraising_project_id=project.id, folder="fundraising")
+    if not project.drive_media_folder_id:
+        folder = client.create_folder(MEDIA_FOLDER_NAME, project.drive_folder_id,
+                                      app_properties={**tag, "role": "media"})
+        project.drive_media_folder_id = folder["id"]
+        changed = True
+    if changed:
+        db.commit()
+        db.refresh(project)
+    return project
+
+
 def media_folder_for(db: Session, asset: MediaAsset) -> Optional[str]:
     """The Drive folder an asset belongs in, or None if it has no project."""
+    if asset.fundraising_project_id is not None:
+        project = (db.query(FundraisingProject)
+                   .filter(FundraisingProject.id == asset.fundraising_project_id).first())
+        if project is None:
+            return None
+        if not project.drive_media_folder_id:
+            ensure_fundraising_folders(db, project)
+        return project.drive_media_folder_id
     if asset.project_id is None:
         return None
     dossier = db.query(ProjectProposal).filter(ProjectProposal.id == asset.project_id).first()

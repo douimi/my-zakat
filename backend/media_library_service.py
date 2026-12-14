@@ -601,6 +601,15 @@ def drive_original_id(asset: "MediaAsset") -> Optional[str]:
     return asset.drive_file_id
 
 
+def folder_id_of(asset: "MediaAsset") -> Optional[str]:
+    """The asset's folder id: "7" for proposal 7, "f3" for fundraising project 3."""
+    if asset.project_id is not None:
+        return str(asset.project_id)
+    if getattr(asset, "fundraising_project_id", None) is not None:
+        return f"f{asset.fundraising_project_id}"
+    return None
+
+
 def serialize_asset(asset: "MediaAsset") -> dict:
     """MediaAsset row -> the plain dict every media-library endpoint returns.
 
@@ -615,6 +624,9 @@ def serialize_asset(asset: "MediaAsset") -> dict:
         # The folder this file lives in. None is the "Unassigned" folder, which
         # is where everything uploaded before projects existed still sits.
         "project_id": asset.project_id,
+        "fundraising_project_id": asset.fundraising_project_id,
+        # The same folder as the folder list names it: "7", "f3", or None.
+        "folder_id": folder_id_of(asset),
         "object_key": asset.object_key,
         "filename": asset.filename,
         "media_type": asset.media_type,

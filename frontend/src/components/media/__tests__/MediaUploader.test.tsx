@@ -36,6 +36,25 @@ describe('MediaUploader', () => {
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
   })
 
+  it('offers fundraising projects next to proposals, and files under the one chosen', async () => {
+    vi.mocked(mediaLibraryApi.upload).mockResolvedValue({ id: 1 } as never)
+    const folder = (folder_id: string, kind: 'proposal' | 'fundraising', name: string) => ({
+      folder_id, kind, name, project_id: kind === 'proposal' ? Number(folder_id) : null,
+      status: 'active', fileable: true, asset_count: 0, image_count: 0, video_count: 0, submitted_count: 0,
+    })
+    render(<MediaUploader onUploaded={vi.fn()} projects={[
+      folder('f3', 'fundraising', 'Winter blankets'), folder('7', 'proposal', 'Water well'),
+    ]} />)
+
+    const select = screen.getByLabelText('File under') as HTMLSelectElement
+    expect(screen.getByRole('group', { name: 'Fundraising projects' })).toHaveTextContent('Winter blankets')
+    expect(screen.getByRole('group', { name: 'Project proposals' })).toHaveTextContent('Water well')
+    fireEvent.change(select, { target: { value: 'f3' } })
+    fireEvent.change(screen.getByTestId('media-file-input'), { target: { files: [file('a.jpg')] } })
+    await waitFor(() => expect(mediaLibraryApi.upload)
+      .toHaveBeenCalledWith(expect.any(File), { projectId: 'f3' }, expect.any(Function)))
+  })
+
   it('shows a duplicate as an explanation, not a crash', async () => {
     vi.mocked(mediaLibraryApi.upload).mockRejectedValue({
       response: { status: 409, data: { detail: { message: 'This file is already in your workspace.' } } },

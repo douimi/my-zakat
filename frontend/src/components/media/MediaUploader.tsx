@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { UploadCloud, CheckCircle2, AlertCircle, WifiOff } from 'lucide-react'
 import { clsx } from 'clsx'
 import { mediaLibraryApi, type ProjectFolder } from '../../utils/mediaLibraryApi'
+import { folderIdOf } from '../../utils/mediaFolders'
 import {
   fetchUploadMode, keepScreenOn, shrinkPhoto, staffMediaTransport, uploadFiles, type UploadMode,
 } from '../../utils/resumableUpload'
@@ -20,8 +21,8 @@ interface MediaUploaderProps {
   /** Project folders. When given, the uploader asks which project the files
    *  document — at upload, because asking later means it never gets asked. */
   projects?: ProjectFolder[]
-  /** The folder the page has open; new uploads go there unless changed. */
-  projectId?: number | null
+  /** The folder the page has open (a folder id); new uploads go there unless changed. */
+  projectId?: string | null
 }
 
 /**
@@ -52,7 +53,7 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
   const inputRef = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
   const [items, setItems] = useState<UploadItem[]>([])
-  const [target, setTarget] = useState<number | null>(projectId)
+  const [target, setTarget] = useState<string | null>(projectId)
   // Drive mode: resumable uploads with no size limit, straight into review.
   const [mode, setMode] = useState<UploadMode | null>(null)
   const [shrink, setShrink] = useState(true)
@@ -64,11 +65,13 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
   // folder on screen files them there.
   useEffect(() => { setTarget(projectId) }, [projectId])
 
-  const fileable = (projects || []).filter((p) => p.project_id !== null && p.fileable)
+  const fileable = (projects || []).filter((p) => folderIdOf(p) !== null && p.fileable)
+  const fundraising = fileable.filter((p) => p.kind === 'fundraising')
+  const proposals = fileable.filter((p) => p.kind !== 'fundraising')
   // The open folder may not accept new media (its project changed status), and
   // the list may not have loaded yet. Either way the honest target is none —
   // which is also what the select displays — rather than a guaranteed 400.
-  const chosen = target !== null && fileable.some((p) => p.project_id === target) ? target : null
+  const chosen = target !== null && fileable.some((p) => folderIdOf(p) === target) ? target : null
 
   /** Field staff on a weak connection: chunks that resume, photos made smaller. */
   const sendResumably = async (picked: File[], driveMode: UploadMode) => {
@@ -153,13 +156,24 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
           <select
             id="media-upload-project"
             value={chosen ?? ''}
-            onChange={(e) => setTarget(e.target.value === '' ? null : Number(e.target.value))}
+            onChange={(e) => setTarget(e.target.value === '' ? null : e.target.value)}
             className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
           >
             <option value="">No project (Unassigned)</option>
-            {fileable.map((p) => (
-              <option key={p.project_id} value={p.project_id as number}>{p.name}</option>
-            ))}
+            {fundraising.length > 0 && (
+              <optgroup label="Fundraising projects">
+                {fundraising.map((p) => (
+                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{p.name}</option>
+                ))}
+              </optgroup>
+            )}
+            {proposals.length > 0 && (
+              <optgroup label="Project proposals">
+                {proposals.map((p) => (
+                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{p.name}</option>
+                ))}
+              </optgroup>
+            )}
           </select>
         </div>
       )}

@@ -20,8 +20,7 @@ import Slideshow from '../components/Slideshow'
 import LazyVideo from '../components/LazyVideo'
 import VideoThumbnail, { PlayableVideo } from '../components/VideoThumbnail'
 import CampaignPopup from '../components/CampaignPopup'
-import FundraisingProjectsSection from '../components/FundraisingProjectsSection'
-import CompletedProjectsSection from '../components/CompletedProjectsSection'
+import OurProjectsSection from '../components/OurProjectsSection'
 import { defineMessages, useDir, useFormat, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
@@ -268,11 +267,8 @@ const Home = () => {
         }
       />
 
-      {/* Projects you can fund */}
-      {/* What donations built, shown before what still needs funding. */}
-      <CompletedProjectsSection />
-
-      <FundraisingProjectsSection />
+      {/* Every project, proposals and fundraising, with its photos where there are some. */}
+      <OurProjectsSection />
 
       {/* Impact numbers (admin toggle: home_impact_enabled) */}
       {homeImpactEnabled && (

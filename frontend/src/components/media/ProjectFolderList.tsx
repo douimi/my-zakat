@@ -1,8 +1,10 @@
 import { clsx } from 'clsx'
 import { Folder, FolderOpen, Inbox } from 'lucide-react'
 import type { ProjectFolder } from '../../utils/mediaLibraryApi'
+import { folderIdOf } from '../../utils/mediaFolders'
 
-export type FolderSelection = number | 'unassigned' | null
+/** A folder id ("7", "f3"), 'unassigned', or null for everything. */
+export type FolderSelection = string | 'unassigned' | null
 
 interface ProjectFolderListProps {
   folders: ProjectFolder[]
@@ -13,8 +15,8 @@ interface ProjectFolderListProps {
 }
 
 function summary(folder: ProjectFolder): string {
-  if (folder.asset_count === 0) return 'Empty'
-  const parts: string[] = []
+  const parts: string[] = folder.kind === 'fundraising' ? ['Fundraising'] : []
+  if (folder.asset_count === 0) return [...parts, 'Empty'].join(' · ')
   if (folder.image_count) parts.push(`${folder.image_count} photo${folder.image_count === 1 ? '' : 's'}`)
   if (folder.video_count) parts.push(`${folder.video_count} video${folder.video_count === 1 ? '' : 's'}`)
   if (folder.submitted_count) parts.push(`${folder.submitted_count} in review`)
@@ -37,9 +39,10 @@ const ProjectFolderList = ({
       <p className="shrink-0 px-3 py-2 text-xs text-gray-500">No approved projects yet.</p>
     )}
     {folders.map((folder) => {
-      const value: FolderSelection = folder.project_id ?? 'unassigned'
+      const id = folderIdOf(folder)
+      const value: FolderSelection = id ?? 'unassigned'
       const active = selected === value
-      const Icon = folder.project_id === null ? Inbox : active ? FolderOpen : Folder
+      const Icon = id === null ? Inbox : active ? FolderOpen : Folder
       return (
         <button key={String(value)} type="button" onClick={() => onSelect(value)}
           className={clsx('shrink-0 max-w-[14rem] md:max-w-none md:w-full text-left px-3 py-2 rounded-lg text-sm flex gap-2 border md:border-0',

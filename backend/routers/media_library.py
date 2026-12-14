@@ -7,6 +7,10 @@ Staff (admin | manager | field_staff):
   PATCH  /api/media-library/{id}           edit title / description / tags
   GET    /api/media-library/projects       project folders with counts
   POST   /api/media-library/{id}/project   file under a project, or unfile
+
+A folder is named by a folder id: a proposal's id ("7", or 7), or "f" and a
+fundraising project's id ("f3"). Every `project_id` this module accepts takes
+either; "unassigned" (where accepted) is media filed under neither.
   POST   /api/media-library/{id}/submit    owner: private -> submitted
   POST   /api/media-library/{id}/withdraw  owner: submitted -> private
   DELETE /api/media-library/{id}           owner (private only) or admin/manager
@@ -61,7 +65,7 @@ from media_library_upload import (
     store_original,
     store_processed_upload,
 )
-from models import MediaAsset, ProjectProposal, ProposalVersion, User
+from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalVersion, User
 from proposal_service import COMPLETED, FUNDED, REPORT_CHANGES_REQUESTED, REPORT_SUBMITTED
 from routers.s3_media import get_media_usage
 from s3_service import get_file_url
@@ -239,8 +243,37 @@ FILEABLE_STATUSES = frozenset(
 )
 
 
+def _resolve_folder(db: Session, raw, *, for_filing: bool = True) -> tuple[Optional[int], Optional[int]]:
+    """A folder id from a request -> (proposal id, fundraising project id).
+
+    At most one of the two is set; both None is Unassigned. "f3" is fundraising
+    project 3, which always accepts media: it is the donors' project, and
+    photos of it are wanted before, during and after the appeal.
+    """
+    if isinstance(raw, str) and raw.strip()[:1] in ("f", "F"):
+        digits = raw.strip()[1:]
+        if not digits.isdigit() or not (0 < int(digits) <= _INT32[1]):
+            raise HTTPException(status_code=400, detail="project_id must be an integer.")
+        fid = int(digits)
+        if db.query(FundraisingProject.id).filter(FundraisingProject.id == fid).first() is None:
+            raise HTTPException(status_code=404, detail="That project does not exist.")
+        return None, fid
+    return _resolve_project_id(db, raw, for_filing=for_filing), None
+
+
+def folder_filter(column_pair: tuple[Optional[int], Optional[int]]):
+    """SQL condition for the assets in one folder (not Unassigned)."""
+    project_id, fundraising_project_id = column_pair
+    if fundraising_project_id is not None:
+        return MediaAsset.fundraising_project_id == fundraising_project_id
+    return MediaAsset.project_id == project_id
+
+
+UNASSIGNED_FILTER = (MediaAsset.project_id.is_(None)) & (MediaAsset.fundraising_project_id.is_(None))
+
+
 def _resolve_project_id(db: Session, raw, *, for_filing: bool = True) -> Optional[int]:
-    """Validate a project reference from a request, or raise 400/404.
+    """Validate a proposal reference from a request, or raise 400/404.
 
     None and "" both mean "no project" — the Unassigned folder — which is a
     real choice at upload time and the only possible state for everything
@@ -287,7 +320,8 @@ class ResumableUploadRequest(BaseModel):
     filename: str
     size_bytes: int
     content_type: Optional[str] = None
-    project_id: Optional[int] = None
+    # A folder id: a proposal's id, or "f<id>" for a fundraising project.
+    project_id: Any = None
 
 
 @router.post("/uploads", status_code=status.HTTP_201_CREATED)
@@ -307,15 +341,18 @@ async def open_resumable_upload(
     from routers.drive_uploads import problem_response
     if not drive_uploads.is_available():
         raise HTTPException(status_code=503, detail="Resumable uploads are not available.")
-    project_id = _resolve_project_id(db, payload.project_id)
+    project_id, fundraising_project_id = _resolve_folder(db, payload.project_id)
     dossier = (db.query(ProjectProposal).filter(ProjectProposal.id == project_id).first()
                if project_id else None)
+    fundraising = (db.query(FundraisingProject)
+                   .filter(FundraisingProject.id == fundraising_project_id).first()
+                   if fundraising_project_id else None)
     try:
         upload, secret = drive_uploads.create_media_upload(
             db, purpose=drive_uploads.PURPOSE_STAFF_MEDIA, dossier=dossier,
             filename=payload.filename, size_bytes=payload.size_bytes,
             declared_content_type=payload.content_type, email=current_user.email,
-            owner_user_id=current_user.id)
+            owner_user_id=current_user.id, fundraising=fundraising)
     except drive_uploads.UploadProblem as exc:
         return problem_response(exc)
     return {**drive_uploads.serialize(upload), "upload_secret": secret, **drive_uploads.mode()}
@@ -334,7 +371,8 @@ async def list_imports(
         query = query.filter(MediaImport.owner_id == current_user.id)
     rows = query.order_by(MediaImport.id.desc()).limit(200).all()
     return {"items": [{"id": r.id, "filename": r.filename, "kind": r.kind, "status": r.status,
-                       "error": r.error, "proposal_id": r.proposal_id, "source": r.source,
+                       "error": r.error, "proposal_id": r.proposal_id,
+                       "fundraising_project_id": r.fundraising_project_id, "source": r.source,
                        "created_at": r.created_at} for r in rows]}
 
 
@@ -357,7 +395,7 @@ async def upload_media(
     """
     # Validated before a byte is read, so a wrong project id does not cost a
     # staff member their 100 MB video upload.
-    resolved_project_id = _resolve_project_id(db, project_id)
+    resolved_project_id, resolved_fundraising_id = _resolve_folder(db, project_id)
     # Not Form(..., max_length=200): FastAPI turns a Pydantic max_length
     # violation into a 422 with a Pydantic-shaped error body, not the plain
     # 400 this endpoint uses for every other input problem (verified against
@@ -438,6 +476,7 @@ async def upload_media(
 
     asset = MediaAsset(
         project_id=resolved_project_id,
+        fundraising_project_id=resolved_fundraising_id,
         owner_id=current_user.id,
         object_key=object_key,
         # Truncated, not rejected: the caller didn't choose this value (it's
@@ -550,12 +589,11 @@ async def list_media(
     # and the one view from which they can be filed.
     if project_id:
         if project_id == "unassigned":
-            query = query.filter(MediaAsset.project_id.is_(None))
+            query = query.filter(UNASSIGNED_FILTER)
         else:
             # Reuses the shared validator, so a bad id gives the same 400 and
             # a non-existent project the same 404 as it does at upload.
-            query = query.filter(MediaAsset.project_id == _resolve_project_id(
-                db, project_id, for_filing=False))
+            query = query.filter(folder_filter(_resolve_folder(db, project_id, for_filing=False)))
 
     # Both helpers escape LIKE metacharacters and hand back the escape character
     # with the pattern — without it, q="%" or tag="%" matches every row, and a
@@ -684,6 +722,7 @@ async def list_project_folders(
     """
     counts = db.query(
         MediaAsset.project_id,
+        MediaAsset.fundraising_project_id,
         func.count(MediaAsset.id).label("asset_count"),
         func.coalesce(func.sum(
             case((MediaAsset.media_type == "video", 1), else_=0)), 0).label("video_count"),
@@ -692,9 +731,16 @@ async def list_project_folders(
     )
     if role_of(current_user) not in MANAGER_ROLES:
         counts = counts.filter(MediaAsset.owner_id == current_user.id)
-    totals = {row.project_id: row for row in counts.group_by(MediaAsset.project_id).all()}
+    grouped = counts.group_by(MediaAsset.project_id, MediaAsset.fundraising_project_id).all()
+    # A file has one folder; should a row ever carry both, the proposal wins,
+    # as it does in folder_id_of().
+    totals = {row.project_id: row for row in grouped if row.project_id is not None}
+    fundraising_totals = {row.fundraising_project_id: row for row in grouped
+                          if row.project_id is None and row.fundraising_project_id is not None}
+    unassigned = next((row for row in grouped
+                       if row.project_id is None and row.fundraising_project_id is None), None)
 
-    holding = [pid for pid in totals if pid is not None]
+    holding = list(totals)
     # The name is the current version's: what the project is called now, not
     # what the first draft called it.
     projects = (
@@ -708,28 +754,51 @@ async def list_project_folders(
         .all()
     )
 
-    def _row(project_id, name, project_status):
-        total = totals.get(project_id)
+    def _row(total, *, project_id, name, project_status, kind, fileable,
+             fundraising_project_id=None):
         asset_count = int(total.asset_count) if total else 0
         video_count = int(total.video_count) if total else 0
         return {
+            # What the client sends back as `project_id` to open, upload into
+            # or refile to this folder; None for Unassigned.
+            "folder_id": (f"f{fundraising_project_id}" if fundraising_project_id is not None
+                          else str(project_id) if project_id is not None else None),
+            "kind": kind,                                  # proposal | fundraising | None
             "project_id": project_id,
+            "fundraising_project_id": fundraising_project_id,
             "name": name,
             "status": project_status,
             # Whether new media may be filed here. A folder can be listed and
             # not fileable: it holds media from before its project changed.
-            "fileable": project_id is None or project_status in FILEABLE_STATUSES,
+            "fileable": fileable,
             "asset_count": asset_count,
             "image_count": asset_count - video_count,
             "video_count": video_count,
             "submitted_count": int(total.submitted_count) if total else 0,
         }
 
+    # Fundraising projects: every one, newest first, the ones still on the
+    # site before the archived ones. Field staff file their photos here too.
+    fundraising = (db.query(FundraisingProject.id, FundraisingProject.title,
+                            FundraisingProject.status, FundraisingProject.is_active)
+                   .order_by(FundraisingProject.is_active.desc(), FundraisingProject.id.desc())
+                   .all())
+
     folders = [
-        _row(p.id, p.project_name or f"Project #{p.id}", p.status) for p in projects
+        _row(fundraising_totals.get(f.id), project_id=None, fundraising_project_id=f.id,
+             name=f.title or f"Fundraising project #{f.id}",
+             project_status=f.status if f.is_active else "archived",
+             kind="fundraising", fileable=True)
+        for f in fundraising
+    ] + [
+        _row(totals.get(p.id), project_id=p.id, name=p.project_name or f"Project #{p.id}",
+             project_status=p.status, kind="proposal",
+             fileable=p.status in FILEABLE_STATUSES)
+        for p in projects
     ]
-    if None in totals:
-        folders.append(_row(None, "Unassigned", None))
+    if unassigned is not None:
+        folders.append(_row(unassigned, project_id=None, name="Unassigned", project_status=None,
+                            kind=None, fileable=True))
     return {"projects": folders}
 
 
@@ -829,17 +898,19 @@ async def refile_media(
     asset = _load_asset(db, asset_id)
     _require_can_edit(asset, current_user)
 
-    previous_project_id = asset.project_id
-    asset.project_id = _resolve_project_id(db, payload.project_id)
+    previous = (asset.project_id, asset.fundraising_project_id)
+    asset.project_id, asset.fundraising_project_id = _resolve_folder(db, payload.project_id)
     db.commit()
     db.refresh(asset)
-    if asset.project_id != previous_project_id:
+    if (asset.project_id, asset.fundraising_project_id) != previous:
         # Its Drive copy follows it into the new project's folder.
         drive_mirror.follow_refile(db, asset)
     # The previous folder too, so a mistaken move can be traced and undone.
     logger.info(
-        "Media %s refiled from project_id=%s to project_id=%s by %s",
-        asset.id, previous_project_id, asset.project_id, current_user.email,
+        "Media %s refiled from project_id=%s fundraising_project_id=%s to "
+        "project_id=%s fundraising_project_id=%s by %s",
+        asset.id, previous[0], previous[1], asset.project_id, asset.fundraising_project_id,
+        current_user.email,
     )
     return serialize_asset(asset)
 

@@ -28,6 +28,8 @@ import drive_uploads
 import log_events as ev
 import s3_service
 from logging_config import get_logger
+from sqlalchemy import or_
+
 from models import MediaAsset, ProjectProposal, ProposalAgreement
 
 logger = get_logger(__name__)
@@ -101,12 +103,16 @@ def mirror_assets(db: Session, limit: int = ASSETS_PER_PASS, start_after: int = 
     `start_after` lets a caller walk the whole backlog in id order, so files
     that keep failing cannot hold back the ones after them.
     """
+    # Filed under a proposal that has folders, or under a fundraising project
+    # (whose folder is created on first use).
+    with_folder = (db.query(ProjectProposal.id)
+                   .filter(ProjectProposal.status.in_(drive_folders.FOLDER_STATUSES)))
     assets = (
         db.query(MediaAsset)
-        .join(ProjectProposal, ProjectProposal.id == MediaAsset.project_id)
         .filter(MediaAsset.drive_file_id.is_(None))
         .filter(MediaAsset.id > start_after)
-        .filter(ProjectProposal.status.in_(drive_folders.FOLDER_STATUSES))
+        .filter(or_(MediaAsset.project_id.in_(with_folder),
+                    MediaAsset.fundraising_project_id.isnot(None)))
         .order_by(MediaAsset.id.asc())
         .limit(limit)
         .all()
@@ -134,7 +140,8 @@ def mirror_assets(db: Session, limit: int = ASSETS_PER_PASS, start_after: int = 
             copied += 1
             logger.event(ev.DRIVE_MIRRORED, "a media file was copied into its project's Drive folder",
                          outcome=ev.OUTCOME_SUCCESS, asset_id=asset.id,
-                         proposal_id=asset.project_id, size_bytes=len(data))
+                         proposal_id=asset.project_id,
+                         fundraising_project_id=asset.fundraising_project_id, size_bytes=len(data))
         except Exception as exc:
             db.rollback()
             logger.event(ev.DRIVE_SYNC_FAILED, "could not copy a media file into Drive",

@@ -114,7 +114,7 @@ export const portalMediaTransport: Transport = {
 }
 
 /** Photos and videos from a staff account (field staff), optionally under a project. */
-export const staffMediaTransport = (projectId: number | null): Transport => ({
+export const staffMediaTransport = (projectId: string | number | null): Transport => ({
   ...httpTransport,
   scope: `staff-${projectId ?? 'none'}`,
   open: (_ignored, file) => wrap(api.post('/api/media-library/uploads', {

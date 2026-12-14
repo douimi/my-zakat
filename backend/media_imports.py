@@ -189,6 +189,7 @@ def process_one(db: Session, row: MediaImport) -> bool:
     try:
         asset = _build_asset(row, workdir)
         asset.project_id = row.proposal_id
+        asset.fundraising_project_id = None if row.proposal_id else row.fundraising_project_id
         asset.owner_id = row.owner_id
         asset.drive_file_id = row.drive_file_id
         asset.source = "portal" if row.source == "portal" else "site"

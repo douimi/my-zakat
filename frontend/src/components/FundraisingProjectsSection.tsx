@@ -1,24 +1,23 @@
 /**
- * Public "Projects you can fund" section rendered on the homepage.
- *
- * For each fundraising project the admin has defined, shows a card with:
- *   - Image (or a plain placeholder)
- *   - At most two badges: category + one status (urgent / fully funded / past / featured)
+ * A fundraising project's card, shared by the homepage "Our projects" section
+ * (OurProjectsSection) and the /projects catalog:
+ *   - Image (its own, else its first published field photo, else a placeholder)
+ *   - At most two badges: category + one status (completed / urgent / fully funded / past / featured)
  *   - Title + short description
  *   - "{n}% funded" + progress bar with milestone marks (25/50/75%)
  *   - One stats row: Goal · Raised · Still needed
  *   - Optional deadline countdown
  *   - Donate CTA that pre-fills the Donate form with amount + purpose (open projects only)
  *
- * The homepage shows only the projects open for donations now, with a
- * "View all" button to /projects for everything else (funded, past,
- * upcoming). When nothing is open it says so and points to the general fund.
- * Cards are not links: a fundraising project has no page of its own; what was
- * done on the ground is shown by the completed field projects above it.
+ * When the project has published photos or videos, the card also opens the
+ * project's page (/projects/<slug>), where they are; the Donate button stays
+ * a separate link above it.
  */
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { ArrowRight, CalendarClock, Clock, HeartHandshake, CheckCircle2 } from 'lucide-react'
+import { CalendarClock, Clock, HeartHandshake, CheckCircle2 } from 'lucide-react'
+import { getStaticFileUrl } from '../utils/api'
+import { COMPLETED_MESSAGES, MediaCounts } from './CompletedProjectCard'
 import { defineMessages, useDir, useFormat, useLocale, useT, type Dir } from '../i18n'
 
 const M = defineMessages({
@@ -37,28 +36,10 @@ const M = defineMessages({
   closed: { en: 'No longer taking donations.', ar: 'لم يعد يستقبل التبرعات.' },
   fundedThanks: { en: 'Fully funded. Thank you!', ar: 'اكتمل التمويل، جزى الله المتبرعين خيرًا!' },
   donate: { en: 'Donate to this project', ar: 'تبرّع لهذا المشروع' },
-  sectionTitle: { en: 'Projects you can fund', ar: 'مشاريع يمكنك تمويلها' },
-  recentlyFunded: { en: 'Recently funded', ar: 'اكتمل تمويلها مؤخرًا' },
-  sectionLead: {
-    en: "Each card shows the goal, what's been raised, and what's left.",
-    ar: 'تعرض كل بطاقة الهدف، وما جُمع، وما تبقّى.',
-  },
-  noneOpen: {
-    en: 'No project is open for donations right now. You can still {link}.',
-    ar: 'لا يوجد حاليًا مشروع مفتوح للتبرع، ويمكنك مع ذلك {link}.',
-  },
-  giveWhereNeeded: { en: 'give where the need is greatest', ar: 'التبرّع حيث تشتد الحاجة' },
-  loading: { en: 'Loading projects', ar: 'جارٍ تحميل المشاريع' },
   comingSoon: { en: 'Coming soon', ar: 'قريبًا' },
-  upcomingTitle: { en: 'Upcoming projects', ar: 'مشاريع قادمة' },
-  upcomingLead: {
-    en: 'These open for donations soon. Until then, you can {link}.',
-    ar: 'ستُفتح هذه المشاريع للتبرع قريبًا، وحتى ذلك الحين يمكنك {link}.',
-  },
   opensOn: { en: 'Opens for donations on {date}', ar: 'يُفتح للتبرع بتاريخ {date}' },
   opensSoon: { en: 'Opens for donations soon', ar: 'يُفتح للتبرع قريبًا' },
   giveNow: { en: 'Give where the need is greatest', ar: 'تبرّع حيث تشتد الحاجة' },
-  viewAll: { en: 'View all projects', ar: 'عرض كل المشاريع' },
 })
 
 /** Arabic needs all six CLDR plural forms for a day count; 0 is "Ends today" above. */
@@ -70,15 +51,13 @@ const AR_DAYS_LEFT = {
   other: 'بقي {count} يوم',
 }
 
-/** Put React nodes into the `{slot}`s of a translated sentence (word order differs per language). */
-const fill = (text: string, slots: Record<string, ReactNode>) =>
-  text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? <Fragment key={i}>{slots[part]}</Fragment> : part))
-
 export interface Project {
   id: number
   title: string
   slug: string
   short_description: string
+  /** The long text, shown collapsed on the project's page. */
+  description?: string | null
   image_url: string | null
   goal_amount: number
   spent_amount: number
@@ -95,7 +74,17 @@ export interface Project {
   category: string | null
 }
 
-const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
+/** A project's published field photos and videos, and its page. */
+export interface ProjectMedia {
+  photos: number
+  videos: number
+  cover_url: string | null
+  page: string
+}
+
+// Card title link whose ::after covers the whole card, so the card opens the
+// project's page with a single link; the Donate button sits above it (z-10).
+const STRETCHED_LINK = 'after:absolute after:inset-0 after:content-[""] focus-visible:outline-none focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:outline-primary-600 focus-visible:after:rounded-xl'
 
 // ── Helpers ──────────────────────────────────────────────────────────
 const formatMoney = (amount: number, currency = 'USD', tag = 'en-US') => {
@@ -160,7 +149,7 @@ const ProgressBar = ({ percent, animate, label, dir = 'ltr' }: { percent: number
 }
 
 // ── Single project card ─────────────────────────────────────────────
-export const ProjectCard = ({ project }: { project: Project }) => {
+export const ProjectCard = ({ project, media }: { project: Project; media?: ProjectMedia }) => {
   const [animate, setAnimate] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const t = useT()
@@ -184,14 +173,19 @@ export const ProjectCard = ({ project }: { project: Project }) => {
   const days = daysUntil(project.deadline)
   const isArchived = project.is_active === false
   const isUpcoming = !isArchived && project.status === 'upcoming'
-  const isCompleted = !isUpcoming && (project.progress_percent >= 100 || project.status === 'completed')
+  const isDone = project.status === 'completed'
+  const isCompleted = !isUpcoming && (project.progress_percent >= 100 || isDone)
+  const withMedia = !!media && media.photos + media.videos > 0
+  const image = project.image_url || (media?.cover_url ? getStaticFileUrl(`${media.cover_url}?w=800`) : null)
   const isUrgent = !isArchived && !isCompleted && !isUpcoming && (
     (project.progress_percent >= 75 && project.progress_percent < 100)
     || (days !== null && days >= 0 && days <= 14)
   )
 
   // One status badge at most (with the category, two badges in total).
-  const status = isArchived
+  const status = isDone
+    ? { label: t(COMPLETED_MESSAGES.completed), className: 'badge-success' }
+    : isArchived
     ? { label: t(M.pastProject), className: 'badge-neutral' }
     : isUpcoming
       ? { label: t(M.comingSoon), className: 'badge-primary' }
@@ -210,12 +204,12 @@ export const ProjectCard = ({ project }: { project: Project }) => {
   const donateHref = `/donate?amount=${Math.max(1, Math.round(donationAmount))}&project=${encodeURIComponent(project.slug)}`
 
   return (
-    <div ref={ref} className="card-media group">
+    <div ref={ref} className="card-media group relative">
       {/* Image */}
       <div className="relative h-44 sm:h-48 overflow-hidden bg-gray-100">
-        {project.image_url ? (
+        {image ? (
           <img
-            src={project.image_url}
+            src={image}
             alt={project.title}
             className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
             loading="lazy"
@@ -234,11 +228,16 @@ export const ProjectCard = ({ project }: { project: Project }) => {
             {status && <span className={`${status.className} shadow-sm`}>{status.label}</span>}
           </div>
         )}
+        {withMedia && <MediaCounts photos={media.photos} videos={media.videos} />}
       </div>
 
       {/* Body */}
       <div className="card-body">
-        <h3 className="card-title mb-1.5 line-clamp-2">{project.title}</h3>
+        <h3 className="card-title mb-1.5 line-clamp-2">
+          {withMedia ? (
+            <Link to={media.page} className={`hover:text-primary-700 ${STRETCHED_LINK}`}>{project.title}</Link>
+          ) : project.title}
+        </h3>
         <p className="text-sm text-gray-600 mb-4 line-clamp-2">{project.short_description}</p>
 
         {isUpcoming ? (
@@ -287,7 +286,11 @@ export const ProjectCard = ({ project }: { project: Project }) => {
           </p>
         )}
 
-        <div className="mt-auto">
+        {withMedia && (
+          <p className="text-sm font-semibold text-primary-700 mb-3" aria-hidden="true">{t(COMPLETED_MESSAGES.seePhotos)} →</p>
+        )}
+
+        <div className="mt-auto relative z-10">
           {isArchived ? (
             <p className="text-sm text-gray-600">{t(M.closed)}</p>
           ) : isUpcoming ? (
@@ -307,75 +310,3 @@ export const ProjectCard = ({ project }: { project: Project }) => {
     </div>
   )
 }
-
-// ── Section wrapper ─────────────────────────────────────────────────
-const FundraisingProjectsSection = () => {
-  const [projects, setProjects] = useState<Project[]>([])
-  const [loading, setLoading] = useState(true)
-  const t = useT()
-
-  useEffect(() => {
-    let cancelled = false
-    ;(async () => {
-      try {
-        const resp = await fetch(`${API_URL}/api/fundraising-projects/`)
-        if (!resp.ok) return
-        const data = await resp.json()
-        if (!cancelled) setProjects(Array.isArray(data) ? data : [])
-      } catch { /* silent — section is non-critical */ }
-      finally { if (!cancelled) setLoading(false) }
-    })()
-    return () => { cancelled = true }
-  }, [])
-
-  // Only what donors can give to right now; featured first. Everything else
-  // (funded, past, upcoming) is one click away on /projects.
-  const open = projects
-    .filter(isProjectOpen)
-    .sort((a, b) => Number(b.is_featured) - Number(a.is_featured))
-  const hasOpen = open.length > 0
-  const homepageProjects = open.slice(0, 6)
-  const giveLink = <Link to="/donate" className="link">{t(M.giveWhereNeeded)}</Link>
-
-  // Nothing to render if no projects at all — the admin hasn't set any up yet.
-  if (!loading && projects.length === 0) return null
-
-  return (
-    <section id="fund-projects" className="section" aria-labelledby="fund-projects-title">
-      <div className="section-container">
-        <div className="section-head">
-          <div>
-            <h2 id="fund-projects-title" className="section-title">{t(M.sectionTitle)}</h2>
-            <p className="section-lead">
-              {loading || hasOpen ? t(M.sectionLead) : fill(t(M.noneOpen), { link: giveLink })}
-            </p>
-          </div>
-        </div>
-
-        {loading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6" role="status">
-            <span className="sr-only">{t(M.loading)}</span>
-            {[0, 1, 2].map((i) => (
-              <div key={i} className={`h-96 rounded-xl bg-gray-100 ${i > 0 ? 'hidden md:block' : ''} ${i > 1 ? 'md:hidden lg:block' : ''}`} />
-            ))}
-          </div>
-        ) : (
-          <>
-            {homepageProjects.length > 0 && (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-                {homepageProjects.map((p) => <ProjectCard key={p.id} project={p} />)}
-              </div>
-            )}
-            <div className="mt-8 text-center">
-              <Link to="/projects" className="btn-secondary inline-flex items-center gap-2">
-                {t(M.viewAll)} <ArrowRight className="w-4 h-4" aria-hidden="true" />
-              </Link>
-            </div>
-          </>
-        )}
-      </div>
-    </section>
-  )
-}
-
-export default FundraisingProjectsSection

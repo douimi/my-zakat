@@ -93,7 +93,7 @@ const AdminMediaWorkspace = () => {
           <MediaUploader
             onUploaded={refresh}
             projects={folders}
-            projectId={typeof folder === 'number' ? folder : null}
+            projectId={folder !== null && folder !== 'unassigned' ? folder : null}
           />
 
           <MediaFilters query={query} onChange={patchQuery} showStatusFilter />

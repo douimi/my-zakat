@@ -215,7 +215,7 @@ describe('MediaDetailDrawer', () => {
 
     fireEvent.change(await screen.findByLabelText('Project'), { target: { value: '5' } })
 
-    await waitFor(() => expect(mediaLibraryApi.refile).toHaveBeenCalledWith(1, 5))
+    await waitFor(() => expect(mediaLibraryApi.refile).toHaveBeenCalledWith(1, '5'))
     await waitFor(() => expect(onChanged).toHaveBeenCalled())
   })
 

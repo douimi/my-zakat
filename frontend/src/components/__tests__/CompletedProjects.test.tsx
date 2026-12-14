@@ -1,42 +1,116 @@
 /**
- * Completed field projects: the homepage band (three newest, View all) and a
- * project's page with its photos and videos.
+ * "Our projects": proposals and fundraising projects in one homepage section,
+ * each tagged Completed or not, opening its page where it has photos; and the
+ * two project pages.
  */
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { render, screen, cleanup, fireEvent } from '@testing-library/react'
+import { render, screen, cleanup, fireEvent, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { HelmetProvider } from 'react-helmet-async'
-import CompletedProjectsSection from '../CompletedProjectsSection'
+import OurProjectsSection from '../OurProjectsSection'
 import CompletedProjectDetail from '../../pages/CompletedProjectDetail'
+import FundraisingProjectDetail from '../../pages/FundraisingProjectDetail'
+import type { Project } from '../FundraisingProjectsSection'
 
-const item = (id: number, title: string) => ({
-  id, title, location: 'Khan Younis', beneficiaries: 48, beneficiaries_label: 'families',
-  amount_usd: 4500, completed_at: '2026-11-30T00:00:00', photos: 3, videos: 1,
-  cover_url: `/api/media-library/${id}/thumb`,
+const proposal = (id: number, title: string, extra: Record<string, unknown> = {}) => ({
+  kind: 'proposal', key: `p${id}`, id, title, location: 'Khan Younis', beneficiaries: 48,
+  beneficiaries_label: 'families', amount_usd: 4500, completed: true, completed_at: '2026-11-30T00:00:00',
+  photos: 3, videos: 1, cover_url: `/api/media-library/${id}/thumb`, page: `/completed-projects/${id}`,
+  fundraising: null, ...extra,
 })
+
+const fundraisingProject = (overrides: Partial<Project> = {}): Project => ({
+  id: 5, title: 'Winter blankets', slug: 'winter-blankets', short_description: 'Blankets for families',
+  image_url: null, goal_amount: 1000, spent_amount: 400, remaining_amount: 600, progress_percent: 40,
+  currency: 'USD', suggested_donation: null, deadline: null, status: 'active', is_active: true,
+  is_featured: false, category: 'Relief', ...overrides,
+})
+
+const appeal = (extra: Record<string, unknown> = {}, overrides: Partial<Project> = {}) => {
+  const f = fundraisingProject(overrides)
+  return {
+    kind: 'fundraising', key: `f${f.id}`, id: f.id, title: f.title, location: null, beneficiaries: null,
+    beneficiaries_label: null, amount_usd: null, completed: f.status === 'completed', completed_at: null,
+    photos: 0, videos: 0, cover_url: null, page: `/projects/${f.slug}`, fundraising: f, ...extra,
+  }
+}
 
 const stubFetch = (body: unknown, status = 200) =>
   vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: status < 400, status, json: async () => body }))
 
+const cardOf = async (title: string) =>
+  (await screen.findByRole('heading', { name: title })).closest('.card-media') as HTMLElement
+
 afterEach(() => { cleanup(); vi.unstubAllGlobals() })
 
-describe('CompletedProjectsSection', () => {
-  it('shows the newest completed projects, each opening its page, and a View all', async () => {
-    stubFetch({ total: 7, items: [item(1, 'Water well'), item(2, 'Food parcels'), item(3, 'School repair')] })
-    render(<MemoryRouter><CompletedProjectsSection /></MemoryRouter>)
-    expect(await screen.findByRole('heading', { name: 'Completed projects' })).toBeInTheDocument()
-    expect(screen.getByRole('link', { name: /Water well/ })).toHaveAttribute('href', '/completed-projects/1')
-    expect(screen.getByRole('link', { name: /view all completed projects \(7\)/i })).toHaveAttribute('href', '/completed-projects')
-    expect(vi.mocked(fetch).mock.calls[0][0]).toMatch(/limit=3$/)
+describe('OurProjectsSection', () => {
+  const renderSection = () => render(<MemoryRouter><OurProjectsSection /></MemoryRouter>)
+
+  it('shows proposals and fundraising projects together, each tagged', async () => {
+    stubFetch({ total: 3, items: [
+      proposal(1, 'Water well'),
+      appeal(),
+      proposal(2, 'School repair', { completed: false, completed_at: null, photos: 0, videos: 0, cover_url: null }),
+    ] })
+    renderSection()
+    expect(await screen.findByRole('heading', { name: 'Our projects' })).toBeInTheDocument()
+    expect(within(await cardOf('Water well')).getByText('Completed')).toBeInTheDocument()
+    expect(within(await cardOf('School repair')).getByText('In progress')).toBeInTheDocument()
+    const donate = within(await cardOf('Winter blankets')).getByRole('link', { name: 'Donate to this project' })
+    expect(donate).toHaveAttribute('href', expect.stringContaining('project=winter-blankets'))
   })
 
-  it('stays hidden while no completed project has published media', async () => {
+  it('opens a project page only where there are photos or videos, completed or not', async () => {
+    stubFetch({ total: 3, items: [
+      proposal(1, 'Water well'),
+      proposal(2, 'School repair', { completed: false, completed_at: null, photos: 0, videos: 0, cover_url: null }),
+      proposal(3, 'Clinic', { completed: false, completed_at: null, photos: 2, videos: 0 }),
+    ] })
+    renderSection()
+    expect(await screen.findByRole('link', { name: /Water well/ })).toHaveAttribute('href', '/completed-projects/1')
+    expect(screen.getByRole('link', { name: /Clinic/ })).toHaveAttribute('href', '/completed-projects/3')
+    expect(within(await cardOf('School repair')).queryByRole('link')).toBeNull()
+  })
+
+  it('a fundraising project with photos opens its page and keeps its Donate button', async () => {
+    stubFetch({ total: 1, items: [appeal({ photos: 4, videos: 1, cover_url: '/api/media-library/9/thumb' })] })
+    renderSection()
+    const card = await cardOf('Winter blankets')
+    expect(within(card).getByRole('link', { name: 'Winter blankets' })).toHaveAttribute('href', '/projects/winter-blankets')
+    expect(within(card).getByRole('link', { name: 'Donate to this project' })).toBeInTheDocument()
+    expect(within(card).getByText('4')).toBeInTheDocument()
+  })
+
+  it('tags a completed fundraising project Completed', async () => {
+    stubFetch({ total: 1, items: [appeal({}, { status: 'completed', progress_percent: 100, remaining_amount: 0 })] })
+    renderSection()
+    const card = await cardOf('Winter blankets')
+    expect(within(card).getByText('Completed')).toBeInTheDocument()
+    expect(within(card).queryByRole('link', { name: 'Donate to this project' })).toBeNull()
+  })
+
+  it('shows the first six, and the rest on request', async () => {
+    const items = Array.from({ length: 8 }, (_, i) => proposal(i + 1, `Project ${i + 1}`))
+    stubFetch({ total: 8, items })
+    renderSection()
+    expect(await screen.findByRole('heading', { name: 'Project 6' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'Project 7' })).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Show all projects (8)' }))
+    expect(screen.getByRole('heading', { name: 'Project 8' })).toBeInTheDocument()
+  })
+
+  it('stays hidden when there is no project', async () => {
     stubFetch({ total: 0, items: [] })
-    const { container } = render(<MemoryRouter><CompletedProjectsSection /></MemoryRouter>)
+    const { container } = renderSection()
     await vi.waitFor(() => expect(fetch).toHaveBeenCalled())
-    expect(container).toBeEmptyDOMElement()
+    await vi.waitFor(() => expect(container).toBeEmptyDOMElement())
   })
 })
+
+const media = [
+  { id: 11, media_type: 'image', url: '/api/media-library/11/file', thumbnail_url: '/api/media-library/11/thumb', title: 'Water flowing', description: null },
+  { id: 12, media_type: 'video', url: '/api/media-library/12/file', thumbnail_url: null, title: null, description: null },
+]
 
 describe('CompletedProjectDetail', () => {
   const renderPage = () => render(
@@ -48,13 +122,7 @@ describe('CompletedProjectDetail', () => {
   )
 
   it('shows the project with its photos and videos, photos in a lightbox', async () => {
-    stubFetch({
-      ...item(1, 'Water well'),
-      media: [
-        { id: 11, media_type: 'image', url: '/api/media-library/11/file', thumbnail_url: '/api/media-library/11/thumb', title: 'Water flowing', description: null },
-        { id: 12, media_type: 'video', url: '/api/media-library/12/file', thumbnail_url: null, title: null, description: null },
-      ],
-    })
+    stubFetch({ ...proposal(1, 'Water well'), media })
     renderPage()
     expect(await screen.findByRole('heading', { level: 1, name: 'Water well' })).toBeInTheDocument()
     expect(screen.getByText('48 families')).toBeInTheDocument()
@@ -65,9 +133,47 @@ describe('CompletedProjectDetail', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
   })
 
+  it('says a project under way is in progress', async () => {
+    stubFetch({ ...proposal(1, 'Water well', { completed: false, completed_at: null, photos: 0, videos: 0 }), media: [] })
+    renderPage()
+    expect(await screen.findByText('In progress')).toBeInTheDocument()
+    expect(screen.getByText('Photos and videos from the field will appear here.')).toBeInTheDocument()
+  })
+
   it('says when the project is not found', async () => {
     stubFetch({ detail: 'Project not found' }, 404)
     renderPage()
     expect(await screen.findByRole('heading', { name: 'Project not found' })).toBeInTheDocument()
+  })
+})
+
+describe('FundraisingProjectDetail', () => {
+  const renderPage = () => render(
+    <HelmetProvider>
+      <MemoryRouter initialEntries={['/projects/winter-blankets']}>
+        <Routes><Route path="/projects/:slug" element={<FundraisingProjectDetail />} /></Routes>
+      </MemoryRouter>
+    </HelmetProvider>,
+  )
+
+  it('shows the appeal, a Donate button while open, and its photos', async () => {
+    stubFetch({ ...appeal({ photos: 1, videos: 1 }, { description: 'Long story' }), media })
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Winter blankets' })).toBeInTheDocument()
+    expect(vi.mocked(fetch).mock.calls[0][0]).toMatch(/\/api\/field-projects\/fundraising\/winter-blankets$/)
+    expect(screen.getByRole('link', { name: 'Donate to this project' })).toBeInTheDocument()
+    expect(screen.getByText('40% funded')).toBeInTheDocument()
+    // The long description starts collapsed.
+    expect(screen.queryByText('Long story')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Read more' }))
+    expect(screen.getByText('Long story')).toBeInTheDocument()
+    expect(screen.getByAltText('Water flowing')).toBeInTheDocument()
+  })
+
+  it('a completed appeal is tagged and takes no donation', async () => {
+    stubFetch({ ...appeal({}, { status: 'completed', progress_percent: 100, remaining_amount: 0 }), media: [] })
+    renderPage()
+    expect(await screen.findByText('Completed')).toBeInTheDocument()
+    expect(screen.queryByRole('link', { name: 'Donate to this project' })).toBeNull()
   })
 })

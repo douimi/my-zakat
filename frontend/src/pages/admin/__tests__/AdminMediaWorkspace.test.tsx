@@ -148,7 +148,7 @@ describe('AdminMediaWorkspace', () => {
     fireEvent.click(await screen.findByRole('button', { name: /rice distribution/i }))
 
     await waitFor(() =>
-      expect(mediaLibraryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 5 }))
+      expect(mediaLibraryApi.list).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: '5' }))
     )
     expect(screen.getByLabelText(/file under/i)).toHaveValue('5')
   })
@@ -164,7 +164,7 @@ describe('AdminMediaWorkspace', () => {
     fireEvent.change(screen.getByTestId('media-file-input'), { target: { files: [file] } })
 
     await waitFor(() =>
-      expect(mediaLibraryApi.upload).toHaveBeenCalledWith(file, { projectId: 5 }, expect.any(Function))
+      expect(mediaLibraryApi.upload).toHaveBeenCalledWith(file, { projectId: '5' }, expect.any(Function))
     )
   })
 

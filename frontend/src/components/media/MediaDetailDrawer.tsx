@@ -4,6 +4,7 @@ import { useToast } from '../../contexts/ToastContext'
 import {
   mediaLibraryApi, type MediaAssetDetail, type ProjectFolder, type Workspace,
 } from '../../utils/mediaLibraryApi'
+import { assetFolderId, folderIdOf } from '../../utils/mediaFolders'
 import { formatBytes } from './MediaCard'
 
 interface MediaDetailDrawerProps {
@@ -208,10 +209,10 @@ const MediaDetailDrawer = ({
                   </label>
                   <select
                     id="media-project"
-                    value={asset.project_id ?? ''}
+                    value={assetFolderId(asset) ?? ''}
                     disabled={busy || !canEditMetadata}
                     onChange={(e) => {
-                      const value = e.target.value === '' ? null : Number(e.target.value)
+                      const value = e.target.value === '' ? null : e.target.value
                       return run(() => mediaLibraryApi.refile(asset.id, value), 'Moved to project')
                     }}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
@@ -221,10 +222,10 @@ const MediaDetailDrawer = ({
                       // A closed project still shows when it is this asset's
                       // home, so the select tells the truth; it just cannot
                       // be chosen again once moved away from.
-                      .filter((p) => p.project_id !== null && (p.fileable || p.project_id === asset.project_id))
+                      .filter((p) => folderIdOf(p) !== null && (p.fileable || folderIdOf(p) === assetFolderId(asset)))
                       .map((p) => (
-                        <option key={p.project_id} value={p.project_id as number} disabled={!p.fileable}>
-                          {p.name}
+                        <option key={folderIdOf(p)} value={folderIdOf(p) as string} disabled={!p.fileable}>
+                          {p.kind === 'fundraising' ? `Fundraising: ${p.name}` : p.name}
                         </option>
                       ))}
                   </select>
