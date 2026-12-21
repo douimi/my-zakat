@@ -9,7 +9,7 @@ import { ORG } from '../utils/org'
 // The date of the last change to the text below (from git). It used to be
 // `new Date()`, which printed the visitor's today on every visit. Update it
 // whenever the policy text changes.
-const LAST_UPDATED = 'May 12, 2026'
+const LAST_UPDATED = 'December 21, 2026'
 
 const SECTIONS: LegalSection[] = [
   {
@@ -81,17 +81,18 @@ const SECTIONS: LegalSection[] = [
     title: '4. Use of donations',
     body: (
       <>
-        <p>{ORG_NAME} is committed to using donations efficiently and effectively. Donations are used for:</p>
+        <p>
+          {ORG_NAME} keeps nothing from your donation for its running costs. No part of any donation pays for
+          salaries, rent, administration or fundraising: 100% of every donation goes to people in need, through:
+        </p>
         <ul>
           <li>Direct assistance to beneficiaries (food, shelter, healthcare, education)</li>
           <li>Emergency relief and disaster response</li>
           <li>Orphan care and support programs</li>
           <li>Educational scholarships and infrastructure</li>
-          <li>Operational costs necessary to maintain our programs and services</li>
         </ul>
         <p>
           We maintain transparency in our financial operations and provide regular reports on how donations are used.
-          Administrative costs are kept to a minimum, and the majority of funds go directly to program services.
         </p>
       </>
     ),

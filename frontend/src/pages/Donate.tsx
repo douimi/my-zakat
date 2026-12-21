@@ -3,8 +3,9 @@ import { useForm, type FieldErrors } from 'react-hook-form'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useStripe, useElements } from '@stripe/react-stripe-js'
 import {
-  AlertCircle, ArrowRight, BadgeCheck, Calculator, Lock, Mail, Phone, Repeat, RotateCcw, ShieldCheck,
+  AlertCircle, ArrowRight, BadgeCheck, Calculator, Heart, Lock, Mail, Phone, Repeat, RotateCcw, ShieldCheck,
 } from 'lucide-react'
+import { PROMISE } from '../components/home/WhoWeAre'
 import { clsx } from 'clsx'
 import { donationsAPI } from '../utils/api'
 import { useAuthStore } from '../store/authStore'
@@ -368,6 +369,7 @@ const Donate = () => {
   }
 
   const protections = [
+    { Icon: Heart, text: `${t(PROMISE.figure)} ${t(PROMISE.line)} ${t(PROMISE.detail)}` },
     {
       Icon: BadgeCheck,
       text: fill(t(M.nonprofit), { name: ORG.legalName, code: <Ltr>501(c)(3)</Ltr>, ein: <Ltr>{ORG.ein}</Ltr> }),

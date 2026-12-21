@@ -26,6 +26,7 @@ import {
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import GiftJourney from '../components/trust/GiftJourney'
+import { PROMISE } from '../components/home/WhoWeAre'
 import CompletedProjectCard, { isLikelyPhoto } from '../components/CompletedProjectCard'
 import { fetchProjects, hasMedia } from '../utils/fieldProjectsApi'
 import { getStaticFileUrl } from '../utils/api'
@@ -134,6 +135,7 @@ const M = defineMessages({
     ar: 'البيانات المطبوعة على كل إيصال تبرع، لتتمكن من التحقق منها.',
   },
   legalName: { en: 'Legal name', ar: 'الاسم القانوني' },
+  useOfFunds: { en: 'Use of donations', ar: 'استخدام التبرعات' },
   legalNameValue: { en: '{name} (operating as {brand})', ar: '{name} (تعمل باسم {brand})' },
   taxStatus: { en: 'Tax status', ar: 'الوضع الضريبي' },
   taxStatusValue: {
@@ -294,6 +296,7 @@ const HowWeWork = () => {
             <h2 id="hww-legal" className="section-title">{t(M.legalTitle)}</h2>
             <p className="section-lead">{t(M.legalLead)}</p>
             <dl className="mt-8 divide-y divide-gray-200 border-y border-gray-200">
+              <LegalRow label={t(M.useOfFunds)} value={`${t(PROMISE.figure)} ${t(PROMISE.line)} ${t(PROMISE.detail)}`} />
               <LegalRow label={t(M.legalName)} value={t(M.legalNameValue, { name: ORG.legalName, brand: ORG.brand })} />
               <LegalRow label={t(M.taxStatus)} value={t(M.taxStatusValue)} />
               <LegalRow label={t(M.ein)} value={<span className="ltr-nums">{ORG.ein}</span>} />

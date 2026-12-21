@@ -33,6 +33,9 @@ import GiftJourney from '../components/trust/GiftJourney'
 import HomeHero from '../components/home/HomeHero'
 import SponsorInvite from '../components/home/SponsorInvite'
 import ZakatInvite from '../components/home/ZakatInvite'
+import WhoWeAre from '../components/home/WhoWeAre'
+import MonthlyGiving from '../components/home/MonthlyGiving'
+import WaysToHelp from '../components/home/WaysToHelp'
 import HomeFaq, { useHomeFaqs } from '../components/home/HomeFaq'
 import { useSiteSettings } from '../hooks/useSiteSettings'
 import { defineMessages, useDir, useFormat, useLocale, useT } from '../i18n'
@@ -199,13 +202,14 @@ const Home = () => {
   const hasTestimonials = !!testimonials && testimonials.length > 0
   const hasEvents = !!upcomingEvents && upcomingEvents.length > 0
   const hasGallery = !!galleryItems && galleryItems.length > 0
-  const GROUNDS = ['section-alt', 'section'] as const
+  const GROUNDS = ['section', 'section-alt'] as const
   let groundIndex = 0
   const nextGround = () => GROUNDS[groundIndex++ % 2]
   const storiesGround = hasStories ? nextGround() : 'section'
   const testimonialsGround = hasTestimonials ? nextGround() : 'section'
   const eventsGround = hasEvents ? nextGround() : 'section'
   const galleryGround = hasGallery ? nextGround() : 'section'
+  const helpGround = nextGround()
   const faqGround = nextGround()
 
   return (
@@ -222,6 +226,9 @@ const Home = () => {
           <TrustStrip className="justify-center" />
         </div>
       </div>
+
+      {/* Who we are, our mission, and the 100% promise. */}
+      <WhoWeAre className="section-alt" />
 
       {/* Every project, proposals and fundraising, with its photos where there are some. */}
       <OurProjectsSection />
@@ -305,8 +312,11 @@ const Home = () => {
       {/* Monthly sponsorship: orphans and families. */}
       <SponsorInvite categories={categories} className="section-alt" />
 
+      {/* A monthly gift, at the amount the donor chooses. */}
+      <MonthlyGiving className="section" />
+
       {/* What zakat is, and the calculator. */}
-      <ZakatInvite className="section" />
+      <ZakatInvite className="section-alt" />
 
       {/* Stories */}
       {hasStories && (
@@ -466,6 +476,9 @@ const Home = () => {
 
       {/* Gallery (hidden when there is nothing to show) */}
       {hasGallery && <GallerySection items={galleryItems!} className={galleryGround} />}
+
+      {/* Volunteer, hold a fundraiser, apply for funding, spread the word. */}
+      <WaysToHelp className={helpGround} />
 
       {/* The questions behind the FAQ JSON-LD, collapsed. */}
       <HomeFaq className={faqGround} />

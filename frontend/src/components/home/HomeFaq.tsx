@@ -27,6 +27,11 @@ const M = defineMessages({
     en: 'Enter your cash, gold, silver, investments and business assets in our zakat calculator, along with any debts due now. If what remains is at or above the nisab, your zakat is 2.5% of it.',
     ar: 'أدخل في حاسبة الزكاة ما تملكه من نقود وذهب وفضة واستثمارات وأصول تجارية، وما عليك من ديون حالّة. فإن بلغ الباقي النصاب أو زاد عليه، فزكاتك ربع العشر (2.5%) منه.',
   },
+  costQ: { en: 'Does MyZakat keep part of my donation for its running costs?', ar: 'هل تقتطع MyZakat جزءًا من تبرعي لمصاريفها التشغيلية؟' },
+  costA: {
+    en: 'No. 100% of your donation goes to people in need. We keep nothing from your gift for salaries, rent or any other running cost.',
+    ar: 'لا. يذهب 100% من تبرعك إلى المحتاجين، ولا نقتطع منه شيئًا للرواتب أو الإيجار أو أي مصاريف تشغيلية أخرى.',
+  },
   taxQ: { en: 'Is my donation tax-deductible?', ar: 'هل يُخصم تبرعي من الضرائب؟' },
   taxA: {
     en: 'Yes, as allowed by US law. {legalName} is a 501(c)(3) nonprofit (EIN {ein}), and you receive a tax receipt by email for every donation.',
@@ -43,6 +48,7 @@ const M = defineMessages({
 export const useHomeFaqs = () => {
   const t = useT()
   return [
+    { question: t(M.costQ), answer: t(M.costA) },
     { question: t(M.whatIsZakatQ), answer: t(M.whatIsZakatA) },
     { question: t(M.calculateQ), answer: t(M.calculateA) },
     { question: t(M.taxQ), answer: t(M.taxA, { legalName: ORG.legalName, ein: ORG.ein }) },

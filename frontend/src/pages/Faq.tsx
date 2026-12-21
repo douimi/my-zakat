@@ -49,6 +49,11 @@ const M = defineMessages({
     en: 'On the donate page, choose a project or give where the need is greatest, enter an amount, and choose to give once, every month or every year. You then pay by card on Stripe’s secure payment page.',
     ar: 'في صفحة التبرع، اختر مشروعًا أو تبرّع حيث تشتد الحاجة، ثم أدخل المبلغ واختر أن تتبرع مرة واحدة أو كل شهر أو كل سنة، وبعدها تدفع بالبطاقة في صفحة الدفع الآمنة التابعة لـ Stripe.',
   },
+  costQ: { en: 'Does MyZakat keep part of my donation for its running costs?', ar: 'هل تقتطع MyZakat جزءًا من تبرعي لمصاريفها التشغيلية؟' },
+  costA: {
+    en: 'No. 100% of your donation goes to people in need. We keep nothing from your gift for salaries, rent or any other running cost.',
+    ar: 'لا. يذهب 100% من تبرعك إلى المحتاجين، ولا نقتطع منه شيئًا للرواتب أو الإيجار أو أي مصاريف تشغيلية أخرى.',
+  },
   safeQ: { en: 'Is it safe to pay online?', ar: 'هل الدفع عبر الإنترنت آمن؟' },
   safeA: {
     en: 'Yes. Payments are processed by Stripe. You enter your card details on Stripe’s payment page, and MyZakat never stores them.',
@@ -210,6 +215,7 @@ const GROUPS: Group[] = [
     title: M.gGiving,
     items: [
       { q: M.howGiveQ, a: M.howGiveA, link: { to: '/donate', label: M.lDonate } },
+      { q: M.costQ, a: M.costA, link: { to: '/donation-policy', label: M.lPolicy } },
       { q: M.safeQ, a: M.safeA },
       { q: M.taxQ, a: M.taxA },
       { q: M.receiptQ, a: M.receiptA },
