@@ -328,6 +328,32 @@ describe('AdminProjectProposals - the reworked list', () => {
     expect(await screen.findByText(/Changed/)).toBeInTheDocument()
   })
 
+  it('names the page Partner projects, with its explainer folded until asked for', async () => {
+    mockList([COMPLETE])
+    renderPage()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Partner projects' })).toBeInTheDocument()
+    const help = screen.getByRole('button', { name: /how they differ from donation appeals/i })
+    expect(help).toHaveAttribute('aria-expanded', 'false')
+    expect(screen.queryByText(/public pages\s+donors give to/i)).not.toBeInTheDocument()
+  })
+
+  it("shows each row's code and finds a project by it, however it is typed", async () => {
+    const user = userEvent.setup()
+    mockList([COMPLETE, { ...COMPLETE, id: 31, project_name: 'Winter Clothes', email: 'b@example.com', full_name: 'Bilal' }])
+    renderPage()
+    expect(await screen.findByText('P-0002')).toBeInTheDocument()
+    expect(screen.getByText('P-0031')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /search partner projects/i }), 'p31')
+    expect(screen.queryByText('Community Water Well')).not.toBeInTheDocument()
+    expect(screen.getByText('Winter Clothes')).toBeInTheDocument()
+  })
+
+  it('prefers the code the server sends', async () => {
+    mockList([{ ...COMPLETE, code: 'P-0002' }])
+    renderPage()
+    expect(await screen.findByText('P-0002')).toBeInTheDocument()
+  })
+
   it('leaves a row that needs nothing visibly quiet', async () => {
     mockList([lifecycleRow('completed', { has_report: true })])
     renderPage()

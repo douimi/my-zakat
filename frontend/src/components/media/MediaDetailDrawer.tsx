@@ -5,6 +5,7 @@ import {
   mediaLibraryApi, type MediaAssetDetail, type ProjectFolder, type Workspace,
 } from '../../utils/mediaLibraryApi'
 import { assetFolderId, folderIdOf } from '../../utils/mediaFolders'
+import { DONATION_APPEALS, PARTNER_PROJECTS, folderLabel, isAppealFolder } from '../../utils/projectCodes'
 import { formatBytes } from './MediaCard'
 
 interface MediaDetailDrawerProps {
@@ -130,7 +131,7 @@ const MediaDetailDrawer = ({
                 whether a beneficiary photo they uploaded is actually live on
                 the public site. */}
             {asset.status === 'public' ? (
-              <p className="text-sm bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg p-3 flex items-center gap-2">
+              <p className="text-sm bg-accent-50 border border-accent-200 text-accent-900 rounded-lg p-3 flex items-center gap-2">
                 <Globe className="w-4 h-4 shrink-0" />
                 This is live on the public site.
               </p>
@@ -213,21 +214,31 @@ const MediaDetailDrawer = ({
                     disabled={busy || !canEditMetadata}
                     onChange={(e) => {
                       const value = e.target.value === '' ? null : e.target.value
-                      return run(() => mediaLibraryApi.refile(asset.id, value), 'Moved to project')
+                      const dest = value === null ? null : projects.find((p) => folderIdOf(p) === value)
+                      return run(() => mediaLibraryApi.refile(asset.id, value),
+                        value === null ? 'Moved to Unassigned' : `Filed under ${dest ? folderLabel(dest) : 'the project'}`)
                     }}
                     className="w-full border border-gray-300 rounded-lg px-3 py-2 text-sm disabled:bg-gray-100 disabled:text-gray-500"
                   >
                     <option value="">Unassigned</option>
-                    {projects
+                    {(() => {
                       // A closed project still shows when it is this asset's
                       // home, so the select tells the truth; it just cannot
                       // be chosen again once moved away from.
-                      .filter((p) => folderIdOf(p) !== null && (p.fileable || folderIdOf(p) === assetFolderId(asset)))
-                      .map((p) => (
+                      const listed = projects.filter((p) =>
+                        folderIdOf(p) !== null && (p.fileable || folderIdOf(p) === assetFolderId(asset)))
+                      const option = (p: ProjectFolder) => (
                         <option key={folderIdOf(p)} value={folderIdOf(p) as string} disabled={!p.fileable}>
-                          {p.kind === 'fundraising' ? `Fundraising: ${p.name}` : p.name}
+                          {folderLabel(p)}
                         </option>
-                      ))}
+                      )
+                      const partner = listed.filter((p) => !isAppealFolder(p))
+                      const appeals = listed.filter(isAppealFolder)
+                      return (<>
+                        {partner.length > 0 && <optgroup label={PARTNER_PROJECTS}>{partner.map(option)}</optgroup>}
+                        {appeals.length > 0 && <optgroup label={DONATION_APPEALS}>{appeals.map(option)}</optgroup>}
+                      </>)
+                    })()}
                   </select>
                 </div>
               )}

@@ -625,6 +625,10 @@ class FundraisingProject(Base):
     # (migration 50), created when field staff first file media under it.
     drive_folder_id = Column(String(128), nullable=True)
     drive_media_folder_id = Column(String(128), nullable=True)
+    # A hash of the name and parent last given to that folder (migration 51),
+    # so the worker renames or moves it only when the title changed or it is
+    # not yet under "2. Donation appeals". See drive_folders.reorganise.
+    drive_folder_applied = Column(String(64), nullable=True)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -729,6 +733,10 @@ class ProjectProposal(Base):
     drive_media_folder_id = Column(String(128), nullable=True)
     drive_reports_folder_id = Column(String(128), nullable=True)
     drive_agreement_folder_id = Column(String(128), nullable=True)
+    # A hash of the name and parent last given to the project folder
+    # (migration 51): the worker renames or moves it only when the project's
+    # name changed or it is not yet under "1. Partner projects".
+    drive_folder_applied = Column(String(64), nullable=True)
 
     # Migration 48. Unused since 2026-12-09: completed dossiers are shown on
     # the site by themselves (routers/field_projects.py), not through a
@@ -1134,11 +1142,19 @@ class DriveObject(Base):
 
 
 class DrivePath(Base):
-    """A website folder in Drive ("Website/Slideshow"), created once."""
+    """A folder the site created in Drive once and follows by id.
+
+    The website's folders by path ("Website", "Website/Slideshow"), and the
+    top-level category folders by key ("category/partner-projects",
+    "category/donation-appeals"). See site_media_store and drive_folders.
+    """
     __tablename__ = "drive_paths"
 
     path = Column(String(300), primary_key=True)
     folder_id = Column(String(128), nullable=False)
+    # Top-level folders: a hash of the name and parent last given to the
+    # folder (migration 51), so drive_folders.reorganise renames it once.
+    name_applied = Column(String(64), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
 
 

@@ -228,10 +228,37 @@ class DriveClient:
         _check(response, "Updating a Drive file")
         return response.json()
 
-    def move(self, file_id: str, new_parent_id: str) -> dict:
+    def rename(self, file_id: str, name: str) -> dict:
+        return self.update_file(file_id, name=name)
+
+    def move(self, file_id: str, new_parent_id: str, *, name: Optional[str] = None) -> dict:
+        """Into `new_parent_id`, renamed too when `name` is given, in one update.
+
+        A Shared Drive item has exactly one parent, so the current one is read
+        first and removed in the same call (Drive refuses a second parent).
+        """
         current = self.get_file(file_id).get("parents") or []
-        return self.update_file(file_id, add_parent=new_parent_id,
+        if current == [new_parent_id]:
+            return self.update_file(file_id, name=name) if name is not None else self.get_file(file_id)
+        return self.update_file(file_id, name=name, add_parent=new_parent_id,
                                 remove_parents=[p for p in current if p != new_parent_id])
+
+    def find_folder(self, name: str, parent_id: str) -> Optional[dict]:
+        """A folder named `name` directly in `parent_id`, not trashed, or None."""
+        escaped = name.replace("\\", "\\\\").replace("'", "\\'")
+        parent = parent_id.replace("\\", "\\\\").replace("'", "\\'")
+        params = {
+            "q": (f"name = '{escaped}' and '{parent}' in parents "
+                  f"and mimeType = '{FOLDER_MIME}' and trashed = false"),
+            "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
+            "fields": f"files({FILE_FIELDS})", "pageSize": "10",
+        }
+        if shared_drive_id():
+            params.update({"corpora": "drive", "driveId": shared_drive_id()})
+        response = self.session.get(f"{API}/files", params=params, timeout=TIMEOUT)
+        _check(response, "Looking up a Drive folder")
+        files = response.json().get("files") or []
+        return files[0] if files else None
 
     def trash(self, file_id: str) -> dict:
         """Into the Drive trash: recoverable for 30 days, unlike a delete."""

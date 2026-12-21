@@ -28,6 +28,7 @@ from models import (
     ProposalReportAttachment,
     ProposalVersion,
 )
+from project_codes import partner_project_code
 
 # Every field the applicant fills in, in form order. One source of truth for the
 # router's payload dump, the version insert, and the serializers.
@@ -429,6 +430,9 @@ def serialize_for_admin(
         )
     out: dict[str, Any] = {
         "id": proposal.id,
+        # "P-0007": tells a partner project from a donation appeal (A-0003),
+        # whose ids overlap; also the prefix of its Drive folder's name.
+        "code": partner_project_code(proposal.id),
         "email": proposal.email,
         "status": proposal.status,
         "submitted_at": proposal.submitted_at,

@@ -1,9 +1,10 @@
 """The website's media, stored in Google Drive.
 
 Every image and video the public site shows lives in the organisation's Shared
-Drive, under a "Website" folder with one subfolder per section:
+Drive, under a "3. Website" folder (beside "1. Partner projects" and
+"2. Donation appeals", see drive_folders.py) with one subfolder per section:
 
-    Website/
+    3. Website/
       Slideshow/  Stories/  Events/  Gallery/  Programs/  Program categories/
       Testimonials/  Media library/  Media library/Originals/
       Sponsorship photos/  Thumbnails/  Other/
@@ -37,7 +38,12 @@ from logging_config import get_logger
 
 logger = get_logger(__name__)
 
+# The top folder's key in drive_paths: every website path starts with it.
+# Its name in Drive is WEBSITE_FOLDER_NAME; the folder was called "Website"
+# until the worker renamed it in place (drive_folders.reorganise), and paths
+# are keys, not names, so the rows recorded before still lead to it.
 WEBSITE_FOLDER = "Website"
+WEBSITE_FOLDER_NAME = "3. Website"
 
 # Never in Drive: the application's own private files.
 APPLICATION_PREFIXES = ("proposal-reports/", "manual_proofs/")
@@ -110,7 +116,12 @@ def section_for(object_key: str, metadata: Optional[dict] = None) -> str:
 # ── Folders ───────────────────────────────────────────────────────────
 
 def folder_for(db, section: str) -> str:
-    """The id of Website/<section>, creating any missing level once."""
+    """The id of 3. Website/<section>, creating any missing level once.
+
+    Levels are found by path in drive_paths, never by name in Drive, so the
+    top folder can be renamed or moved without losing the tree under it.
+    """
+    from drive_folders import layout_signature
     from models import DrivePath
 
     parent = drive_client.root_folder_id()
@@ -119,9 +130,12 @@ def folder_for(db, section: str) -> str:
         path = f"{path}/{part}" if path else part
         row = db.query(DrivePath).filter(DrivePath.path == path).first()
         if row is None:
+            top = path == WEBSITE_FOLDER
+            name = WEBSITE_FOLDER_NAME if top else part
             folder = drive_client.get_client().create_folder(
-                part, parent, app_properties={"myzakat": "1", "role": "website", "path": path})
-            row = DrivePath(path=path, folder_id=folder["id"])
+                name, parent, app_properties={"myzakat": "1", "role": "website", "path": path})
+            row = DrivePath(path=path, folder_id=folder["id"],
+                            name_applied=layout_signature(parent, name) if top else None)
             db.add(row)
             db.commit()
             logger.event(ev.DRIVE_FOLDER_CREATED, "a website folder was created in Drive",

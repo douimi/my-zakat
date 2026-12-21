@@ -151,7 +151,9 @@ def test_field_staff_send_resumably_into_a_fundraising_project(
     row = db_session.query(MediaImport).one()
     assert row.fundraising_project_id == appeal.id and row.proposal_id is None
     assert drive.files[row.drive_file_id]["parents"] == [appeal.drive_media_folder_id]
-    assert drive.files[appeal.drive_folder_id]["name"] == "Fundraising %d — Winter blankets" % appeal.id
+    assert drive.files[appeal.drive_folder_id]["name"] == "A-%04d — Winter blankets" % appeal.id
+    category = drive.files[appeal.drive_folder_id]["parents"][0]
+    assert drive.files[category]["name"] == "2. Donation appeals"
 
     assert media_imports.process_pending(db_session) == 1
     asset = db_session.query(MediaAsset).one()

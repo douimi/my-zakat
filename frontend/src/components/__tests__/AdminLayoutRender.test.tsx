@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import AdminLayout from '../AdminLayout'
 
@@ -33,21 +33,55 @@ describe('AdminLayout', () => {
   it('leaves the single h1 to the page: the top-bar title is not a heading', () => {
     renderAt('/admin/media')
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1)
-    expect(screen.getByText('Media / My Workspace')).toBeInTheDocument()
+    expect(screen.getByText('Media / My workspace')).toBeInTheDocument()
   })
 
-  it('marks only the most specific link current (All Media, not also My Workspace)', () => {
+  it('marks only the most specific link current (All media, not also My workspace)', () => {
     renderAt('/admin/media/all')
     const nav = screen.getByRole('navigation', { name: 'Admin' })
-    expect(within(nav).getByRole('link', { name: 'All Media' })).toHaveAttribute('aria-current', 'page')
-    expect(within(nav).getByRole('link', { name: 'My Workspace' })).not.toHaveAttribute('aria-current')
+    expect(within(nav).getByRole('link', { name: 'All media' })).toHaveAttribute('aria-current', 'page')
+    expect(within(nav).getByRole('link', { name: 'My workspace' })).not.toHaveAttribute('aria-current')
   })
 
-  it('shows Project Proposals as a top-level link and keeps the People group', () => {
+  it('opens the Projects group on a first visit, so Partner projects (and its badge) is in view; keeps the People group', () => {
     renderAt('/admin')
     const nav = screen.getByRole('navigation', { name: 'Admin' })
-    expect(within(nav).getByRole('link', { name: 'Project Proposals' })).toBeVisible()
+    expect(within(nav).getByRole('button', { name: /^projects$/i })).toHaveAttribute('aria-expanded', 'true')
+    expect(within(nav).getByRole('link', { name: 'Partner projects' })).toBeVisible()
+    expect(within(nav).getByRole('link', { name: 'Donation appeals' })).toHaveAttribute('href', '/admin/fundraising-projects')
     expect(within(nav).getByRole('button', { name: /^people$/i })).toBeInTheDocument()
+  })
+
+  it('explains the easily confused entries in one line, outside the link name', () => {
+    window.localStorage.setItem('myzakat_admin_nav_expanded', JSON.stringify(['projects', 'content']))
+    renderAt('/admin')
+    // Found through the hint text: role queries over the whole sidebar are slow.
+    const link = screen.getByText('Partners asking us to fund their work').closest('a')
+    expect(link).toHaveAccessibleName('Partner projects')
+    expect(link).toHaveAccessibleDescription('Partners asking us to fund their work')
+    const urgent = screen.getByText(/no goal or progress bar/i).closest('a')
+    expect(urgent).toHaveAccessibleName('Urgent needs')
+    expect(urgent).toHaveAttribute('href', '/admin/urgent-needs')
+  })
+
+  it('shows the unread partner projects on the item, and on the Projects group once it is folded', async () => {
+    state.token = 'tok'
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes('project-proposals') ? { count: 3 } : { unread: 0 }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    try {
+      renderAt('/admin')
+      const nav = screen.getByRole('navigation', { name: 'Admin' })
+      expect(await within(nav).findByLabelText('3 awaiting review')).toBeInTheDocument()
+      fireEvent.click(within(nav).getByRole('button', { name: /^projects/i }))
+      expect(within(nav).queryByRole('link', { name: 'Partner projects' })).not.toBeInTheDocument()
+      expect(within(nav).getByLabelText('3 awaiting review')).toBeInTheDocument()
+    } finally {
+      vi.unstubAllGlobals()
+      state.token = null
+    }
   })
 
   it('names the two campaign pages apart', () => {

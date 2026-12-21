@@ -1,5 +1,7 @@
 /**
- * Admin review of incoming project proposals.
+ * Partner projects (P-0007): partner associations asking MyZakat to fund their
+ * work. Called "project proposals" in the code and the API; staff see the name
+ * and code from utils/projectCodes.ts everywhere.
  *
  * List with status filter → detail modal showing every field in the same
  * order as the PDF → walk the dossier's version history, change status,
@@ -16,6 +18,10 @@ import FilePreview, { previewOf, type PreviewFile } from '../../components/FileP
 import Collapsible from '../../components/admin/Collapsible'
 import LongText from '../../components/admin/LongText'
 import LoadingBlock from '../../components/admin/LoadingBlock'
+import PageHeader from '../../components/admin/PageHeader'
+import CodeBadge from '../../components/admin/CodeBadge'
+import ProjectKindsHelp from '../../components/admin/ProjectKindsHelp'
+import { PARTNER_PROJECTS, matchesCode, partnerProjectCode } from '../../utils/projectCodes'
 import { clsx } from 'clsx'
 import { useAuthStore } from '../../store/authStore'
 import { useToast } from '../../contexts/ToastContext'
@@ -44,6 +50,8 @@ interface ProposalVersionSummary {
  */
 interface Proposal {
   id: number
+  /** "P-0007". Newer servers only; read through partnerProjectCode(), which falls back to the id. */
+  code?: string | null
   full_name: string | null
   national_id: string | null
   date_of_birth_year: number | null
@@ -96,8 +104,8 @@ const STATUS_BADGE: Record<string, string> = {
   changes_requested:        'bg-orange-100 text-orange-900',
   approved:                 'bg-green-100 text-green-800',
   rejected:                 'bg-red-100 text-red-800',
-  funded:                   'bg-emerald-100 text-emerald-800',
-  report_submitted:         'bg-indigo-100 text-indigo-800',
+  funded:                   'bg-accent-100 text-accent-800',
+  report_submitted:         'bg-primary-100 text-primary-800',
   report_changes_requested: 'bg-orange-100 text-orange-900',
   completed:                'bg-slate-200 text-slate-800',
 }
@@ -266,7 +274,7 @@ const Lifecycle = ({ status }: { status: string }) => {
  */
 const attentionFor = (r: { is_unread: boolean; is_revision: boolean; awaiting_report_review: boolean; report_unread: boolean }):
   { label: string; tone: string } | null => {
-  if (r.awaiting_report_review) return { label: 'Review report', tone: 'bg-indigo-100 text-indigo-800' }
+  if (r.awaiting_report_review) return { label: 'Review report', tone: 'bg-primary-100 text-primary-800' }
   if (r.is_unread && r.is_revision) return { label: 'Changed — reread', tone: 'bg-amber-100 text-amber-800' }
   if (r.is_unread) return { label: 'New', tone: 'bg-blue-100 text-blue-800' }
   return null
@@ -383,7 +391,13 @@ const AdminProjectProposals = () => {
   const [rows, setRows] = useState<Proposal[]>([])
   const [total, setTotal] = useState(0)
   const [loading, setLoading] = useState(true)
-  const [statusFilter, setStatusFilter] = useState('')
+  // The dashboard links here with ?status=report_submitted and the like. Read
+  // once from the address rather than through the router, so the page still
+  // renders on its own (tests mount it without one).
+  const [statusFilter, setStatusFilter] = useState(() => {
+    const wanted = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('status')
+    return wanted && wanted in STATUS_LABEL ? wanted : ''
+  })
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState<Proposal | null>(null)
   const [deleting, setDeleting] = useState<Proposal | null>(null)
@@ -422,7 +436,7 @@ const AdminProjectProposals = () => {
       const data = await resp.json()
       setRows(data.items || [])
       setTotal(data.total || 0)
-    } catch { showError('Error', 'Failed to load proposals') }
+    } catch { showError('Error', 'Could not load partner projects') }
     finally { setLoading(false) }
   }
   const fetchUnreadCount = async () => {
@@ -719,7 +733,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `agreement-project-${selected.id}.pdf`
+      a.download = `${partnerProjectCode(selected.id, selected.code)}-agreement.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
       loadAgreement(selected)   // pick up issued_at
@@ -803,7 +817,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `proposal-${p.id}-${(p.project_name || 'untitled').replace(/[^a-z0-9]+/gi, '-').slice(0, 40).toLowerCase()}.pdf`
+      a.download = `${partnerProjectCode(p.id, p.code)}-${(p.project_name || 'untitled').replace(/[^a-z0-9]+/gi, '-').slice(0, 40).toLowerCase()}.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch { showError('Error', 'Could not download PDF') }
@@ -817,7 +831,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `proposal-${p.id}-v${versionNo}.pdf`
+      a.download = `${partnerProjectCode(p.id, p.code)}-v${versionNo}.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch { showError('Error', 'Could not download PDF') }
@@ -827,7 +841,7 @@ const AdminProjectProposals = () => {
     if (!deleting) return
     try {
       const resp = await fetch(`${API_URL}/api/project-proposals/${deleting.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-      if (resp.ok) { showSuccess('Deleted', 'Proposal removed'); setDeleting(null); fetchRows() }
+      if (resp.ok) { showSuccess('Deleted', `${partnerProjectCode(deleting.id, deleting.code)} removed`); setDeleting(null); fetchRows() }
       else showError('Error', 'Failed to delete')
     } catch { showError('Error', 'Network error') }
   }
@@ -835,7 +849,8 @@ const AdminProjectProposals = () => {
   const filtered = rows.filter((r) => {
     if (!search.trim()) return true
     const s = search.toLowerCase()
-    return (r.project_name || '').toLowerCase().includes(s)
+    return matchesCode(search, partnerProjectCode(r.id, r.code))
+      || (r.project_name || '').toLowerCase().includes(s)
       || (r.full_name || '').toLowerCase().includes(s)
       || r.email.toLowerCase().includes(s)
   })
@@ -855,49 +870,52 @@ const AdminProjectProposals = () => {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-xl sm:text-2xl font-bold text-gray-900 flex items-center">
-          <FolderKanban className="w-6 h-6 sm:w-8 sm:h-8 mr-2 sm:mr-3 text-primary-600" />
-          Project Proposals
-          <span className="ml-3 text-sm bg-gray-100 text-gray-600 px-2 py-1 rounded-full">{total}</span>
-          {/* Icon + number + the word "to review": never a bare coloured
-              count, which says nothing to anyone who has not seen it before. */}
-          {unreadCount > 0 && (
-            <span
-              className="ml-2 inline-flex items-center gap-1.5 text-sm font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full"
-              title="Proposals nobody has opened since their latest submission"
-            >
-              <Bell className="w-3.5 h-3.5" />
-              {unreadCount} to review
-            </span>
-          )}
-        </h1>
-        <div className="flex items-center gap-2">
-          <Filter className="w-4 h-4 text-gray-500" />
-          <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500">
-            <option value="">All statuses</option>
-            <option value="submitted">Submitted</option>
-            <option value="under_review">Under review</option>
-            <option value="changes_requested">Changes requested</option>
-            <option value="approved">Approved</option>
-            <option value="rejected">Rejected</option>
-            <option value="funded">Funded</option>
-            <option value="report_submitted">Report filed</option>
-            <option value="report_changes_requested">Report sent back</option>
-            <option value="completed">Completed</option>
-          </select>
-          <button onClick={fetchRows} className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg" title="Refresh" aria-label="Refresh">
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        title={PARTNER_PROJECTS}
+        icon={FolderKanban}
+        count={total}
+        // Icon + number + the words "to read": never a bare coloured count,
+        // which says nothing to anyone who has not seen it before.
+        badge={unreadCount > 0 ? (
+          <span
+            className="inline-flex items-center gap-1.5 text-sm font-semibold bg-amber-100 text-amber-800 px-2.5 py-1 rounded-full"
+            title="Applications and reports nobody has opened since they arrived"
+          >
+            <Bell className="w-3.5 h-3.5" aria-hidden="true" />
+            {unreadCount} to read
+          </span>
+        ) : undefined}
+        description="Partner associations asking MyZakat to fund their work, from application to final report."
+        helpTitle="What partner projects are, and how they differ from donation appeals"
+        help={<ProjectKindsHelp page="partner" />}
+        actions={
+          <>
+            <Filter className="w-4 h-4 text-gray-500" aria-hidden="true" />
+            <select aria-label="Filter by status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="px-3 py-1.5 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500">
+              <option value="">All statuses</option>
+              <option value="submitted">Submitted</option>
+              <option value="under_review">Under review</option>
+              <option value="changes_requested">Changes requested</option>
+              <option value="approved">Approved</option>
+              <option value="rejected">Rejected</option>
+              <option value="funded">Funded</option>
+              <option value="report_submitted">Report filed</option>
+              <option value="report_changes_requested">Report sent back</option>
+              <option value="completed">Completed</option>
+            </select>
+            <button onClick={fetchRows} className="p-2 text-gray-600 hover:text-gray-900 hover:bg-gray-100 rounded-lg" title="Refresh" aria-label="Refresh">
+              <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
       <div className="bg-white rounded-lg shadow-sm border border-gray-100 p-4">
         <div className="relative max-w-sm">
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search proposals"
-            placeholder="Search by name, project, or email…"
+            aria-label="Search partner projects"
+            placeholder="Search by name, email or code (P-0007)"
             className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500" />
         </div>
       </div>
@@ -929,10 +947,12 @@ const AdminProjectProposals = () => {
                       )}
                       <div className="min-w-0">
                         <div className="font-medium text-gray-900 max-w-[260px] truncate" title={r.project_name || undefined}>{r.project_name || '—'}</div>
-                        {/* Version number inline, not a pill: it is reference
+                        {/* Code as a tag (it names the Drive folder too); the
+                            version number inline, not a pill: it is reference
                             information, not something to act on. */}
-                        <div className="text-xs text-gray-500">
-                          Ref #{r.id}{r.version_count > 1 && ` · v${r.current_version_no}`}
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
+                          <CodeBadge code={partnerProjectCode(r.id, r.code)} />
+                          {r.version_count > 1 && <span>v{r.current_version_no}</span>}
                         </div>
                       </div>
                     </div>
@@ -959,17 +979,21 @@ const AdminProjectProposals = () => {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-1 justify-end" onClick={(e) => e.stopPropagation()}>
                       <button onClick={() => openDetail(r)} className="text-primary-600 hover:text-primary-800 p-1.5 rounded hover:bg-primary-50" title="Review" aria-label="Review"><Eye className="w-4 h-4" aria-hidden="true" /></button>
-                      <button onClick={() => downloadPdf(r)} className="text-indigo-600 hover:text-indigo-800 p-1.5 rounded hover:bg-indigo-50" title="Download PDF" aria-label="Download PDF"><Download className="w-4 h-4" aria-hidden="true" /></button>
+                      <button onClick={() => downloadPdf(r)} className="text-gray-600 hover:text-gray-900 p-1.5 rounded hover:bg-gray-100" title="Download PDF" aria-label="Download PDF"><Download className="w-4 h-4" aria-hidden="true" /></button>
                       <button onClick={() => setDeleting(r)} className="text-red-600 hover:text-red-800 p-1.5 rounded hover:bg-red-50" title="Delete" aria-label="Delete"><Trash2 className="w-4 h-4" aria-hidden="true" /></button>
                     </div>
                   </td>
                 </tr>
               ))}
               {loading && rows.length === 0 && (
-                <tr><td colSpan={7}><LoadingBlock label="Loading proposals…" /></td></tr>
+                <tr><td colSpan={7}><LoadingBlock label="Loading partner projects…" /></td></tr>
               )}
               {!loading && filtered.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">No proposals match.</td></tr>
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">
+                  {rows.length === 0 && !statusFilter
+                    ? 'No partner projects yet. They arrive here when a partner association applies with the public form.'
+                    : 'No partner projects match. Clear the search or the status filter.'}
+                </td></tr>
               )}
             </tbody>
           </table>
@@ -986,13 +1010,16 @@ const AdminProjectProposals = () => {
                 Agreement and History tabs seemed to come and go. */}
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 border-b border-gray-200">
               <div className="min-w-0 flex-1">
+                <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
+                  <CodeBadge code={partnerProjectCode(selected.id, selected.code)} /> Partner project
+                </p>
                 <h3 className="text-lg font-bold text-gray-900 truncate">{selected.project_name || '—'}</h3>
-                <p className="text-xs text-gray-500 truncate">Ref #{selected.id} · {selected.full_name || '—'} · <a href={`mailto:${selected.email}`} className="text-primary-600 hover:underline">{selected.email}</a></p>
+                <p className="text-xs text-gray-500 truncate">{selected.full_name || '—'} · <a href={`mailto:${selected.email}`} className="text-primary-600 hover:underline">{selected.email}</a></p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <span className={`text-xs font-semibold px-2 py-1 rounded-full ${STATUS_BADGE[selected.status]}`}>{STATUS_LABEL[selected.status]}</span>
                 <button onClick={openPortalAsApplicant} title="See the portal as this applicant sees it, and act for them" className="text-xs inline-flex items-center gap-1 px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded"><ExternalLink className="w-3.5 h-3.5" /> Open portal as applicant</button>
-                <button onClick={() => downloadPdf(selected)} className="text-xs inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded"><Download className="w-3.5 h-3.5" /> PDF</button>
+                <button onClick={() => downloadPdf(selected)} className="text-xs inline-flex items-center gap-1 px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded"><Download className="w-3.5 h-3.5" /> PDF</button>
                 <button onClick={closeDetail} aria-label="Close" className="text-gray-400 hover:text-gray-600"><X className="w-5 h-5" /></button>
               </div>
             </div>
@@ -1037,7 +1064,7 @@ const AdminProjectProposals = () => {
                     {selected.status === 'approved' && (
                       <div className="flex flex-wrap gap-2 mt-3">
                         <button onClick={() => setTab('agreement')} className="text-sm px-3 py-2 bg-white border border-gray-300 hover:bg-gray-50 text-gray-800 font-semibold rounded inline-flex items-center gap-1.5"><FileText className="w-4 h-4" /> Funding agreement <ArrowRight className="w-3.5 h-3.5" /></button>
-                        <button onClick={markFunded} disabled={reportBusy} className="text-sm px-3 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded inline-flex items-center gap-1.5 disabled:opacity-50"><Banknote className="w-4 h-4" /> {reportBusy ? 'Working…' : 'Mark as funded'}</button>
+                        <button onClick={markFunded} disabled={reportBusy} className="text-sm px-3 py-2 bg-accent-600 hover:bg-accent-700 text-white font-semibold rounded inline-flex items-center gap-1.5 disabled:opacity-50"><Banknote className="w-4 h-4" /> {reportBusy ? 'Working…' : 'Mark as funded'}</button>
                       </div>
                     )}
 
@@ -1045,7 +1072,7 @@ const AdminProjectProposals = () => {
                         them find it among the tabs. */}
                     {selected.status === 'report_submitted' && (
                       <div className="flex flex-wrap gap-2 mt-3">
-                        <button onClick={() => setTab('report')} className="text-sm px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded inline-flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" /> Read the report <ArrowRight className="w-3.5 h-3.5" /></button>
+                        <button onClick={() => setTab('report')} className="text-sm px-3 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded inline-flex items-center gap-1.5"><ClipboardCheck className="w-4 h-4" /> Read the report <ArrowRight className="w-3.5 h-3.5" /></button>
                       </div>
                     )}
 
@@ -1108,7 +1135,7 @@ const AdminProjectProposals = () => {
                   >
                     {label}
                     {key === 'report' && selected.awaiting_report_review && (
-                      <span className="ml-1.5 w-2 h-2 rounded-full bg-indigo-500 inline-block align-middle" aria-label="awaiting review" />
+                      <span className="ml-1.5 w-2 h-2 rounded-full bg-amber-500 inline-block align-middle" aria-label="awaiting review" />
                     )}
                   </button>
                 ))}
@@ -1232,7 +1259,7 @@ const AdminProjectProposals = () => {
                       )}
                       <span className="text-xs text-gray-500">{formatDate(v.submitted_at)}</span>
                       {v.submitted_by_staff && (
-                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800">
+                        <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-50 text-primary-800">
                           Filed by {v.submitted_by_staff} for the applicant
                         </span>
                       )}
@@ -1243,7 +1270,7 @@ const AdminProjectProposals = () => {
                         <button onClick={() => loadVersion(v.version_no)} className="text-xs px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded">
                           {openVersion === v.version_no ? 'Hide' : 'View content'}
                         </button>
-                        <button onClick={() => downloadVersionPdf(selected, v.version_no)} className="text-xs inline-flex items-center gap-1 px-3 py-1 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 rounded"><Download className="w-3.5 h-3.5" /> PDF</button>
+                        <button onClick={() => downloadVersionPdf(selected, v.version_no)} className="text-xs inline-flex items-center gap-1 px-3 py-1 bg-gray-100 hover:bg-gray-200 text-gray-800 rounded"><Download className="w-3.5 h-3.5" /> PDF</button>
                       </div>
                     </div>
 
@@ -1305,7 +1332,7 @@ const AdminProjectProposals = () => {
                             <span className="text-gray-900">
                               {e.template === 'proposal_access_code' ? 'Sign-in code' : e.subject}
                             </span>
-                            {e.resent && <span className="text-xs px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700">resent</span>}
+                            {e.resent && <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-700">resent</span>}
                             <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${state.className}`}>{state.label}</span>
                             <span className="text-xs text-gray-500 ml-auto">{formatDate(e.sent_at || e.created_at)}</span>
                           </div>
@@ -1333,7 +1360,7 @@ const AdminProjectProposals = () => {
                   <button
                     onClick={markFunded}
                     disabled={reportBusy}
-                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white disabled:opacity-50"
+                    className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg bg-accent-600 hover:bg-accent-700 text-white disabled:opacity-50"
                   >
                     <Banknote className="w-4 h-4" />
                     {reportBusy ? 'Working…' : 'Mark as funded'}
@@ -1370,11 +1397,11 @@ const AdminProjectProposals = () => {
                         </span>
                         <span className="text-xs text-gray-500">{formatDate(report.submitted_at)}</span>
                         {report.submitted_by_staff && (
-                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800">
+                          <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-primary-50 text-primary-800">
                             Filed by {report.submitted_by_staff} for the team
                           </span>
                         )}
-                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${report.decision ? (STATUS_BADGE[report.decision] || 'bg-gray-100 text-gray-600') : 'bg-indigo-100 text-indigo-800'}`}>
+                        <span className={`text-xs font-semibold px-2 py-0.5 rounded-full ${report.decision ? (STATUS_BADGE[report.decision] || 'bg-gray-100 text-gray-600') : 'bg-primary-100 text-primary-800'}`}>
                           {report.decision === 'approved' ? 'Accepted'
                             : report.decision === 'changes_requested' ? 'Sent back'
                             : 'Awaiting review'}
@@ -1633,7 +1660,7 @@ const AdminProjectProposals = () => {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
             <div className="flex items-start mb-4">
               <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3"><AlertTriangle className="w-5 h-5 text-red-600" /></div>
-              <div><h3 className="text-lg font-bold text-gray-900">Delete proposal?</h3><p className="text-sm text-gray-500 mt-1">"{deleting.project_name || `Ref #${deleting.id}`}" from {deleting.full_name || deleting.email}. This cannot be undone.</p></div>
+              <div><h3 className="text-lg font-bold text-gray-900">Delete partner project {partnerProjectCode(deleting.id, deleting.code)}?</h3><p className="text-sm text-gray-500 mt-1">"{deleting.project_name || 'Untitled'}" from {deleting.full_name || deleting.email}. This cannot be undone.</p></div>
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => setDeleting(null)} className="px-4 py-2 text-gray-600">Cancel</button>

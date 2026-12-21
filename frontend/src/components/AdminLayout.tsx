@@ -10,12 +10,12 @@ import {
 import { useEffect, useMemo, useState } from 'react'
 import { useAuthStore } from '../store/authStore'
 import { clsx } from 'clsx'
-import { NAV, filterNavForRole, type NavEntry, type NavLink, type NavGroup } from './adminNav'
+import { NAV, DEFAULT_EXPANDED, filterNavForRole, type NavEntry, type NavLink, type NavGroup } from './adminNav'
 
 const STORAGE_KEY = 'myzakat_admin_nav_expanded'
 const COLLAPSED_KEY = 'myzakat_admin_nav_collapsed'
 
-/** How often the sidebar re-checks for proposals nobody has opened yet. */
+/** How often the sidebar re-checks for partner projects nobody has opened yet. */
 const UNREAD_POLL_MS = 60_000
 const PROPOSALS_HREF = '/admin/project-proposals'
 const SPONSORSHIP_HREF = '/admin/sponsorship'
@@ -30,7 +30,7 @@ function isLinkActive(pathname: string, href: string): boolean {
 }
 
 /** The single nav href the current path belongs to. The most specific match
- *  wins, so /admin/media/all lights up "All Media", not also "My Workspace". */
+ *  wins, so /admin/media/all lights up "All media", not also "My workspace". */
 function findActiveHref(nav: readonly NavEntry[], pathname: string): string | null {
   let best: string | null = null
   for (const entry of nav) {
@@ -64,10 +64,11 @@ function findActiveGroupId(nav: readonly NavEntry[], activeHref: string | null):
 }
 
 function loadExpanded(): Set<string> {
-  if (typeof window === 'undefined') return new Set()
+  if (typeof window === 'undefined') return new Set(DEFAULT_EXPANDED)
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY)
-    if (!raw) return new Set()
+    // First visit: open the groups that carry the review badges.
+    if (!raw) return new Set(DEFAULT_EXPANDED)
     const ids = JSON.parse(raw)
     return Array.isArray(ids) ? new Set(ids) : new Set()
   } catch {
@@ -119,7 +120,7 @@ const AdminLayout = () => {
   const token = useAuthStore((s) => s.token)
 
   /**
-   * Keep the proposals badge current.
+   * Keep the partner projects badge current.
    *
    * Polled rather than pushed: one small request a minute is cheaper than the
    * websocket plumbing a true push would need, and a reviewer who sees a
@@ -200,27 +201,30 @@ const AdminLayout = () => {
 
   const renderLink = (link: NavLink, indented = false) => {
     const active = link.href === activeHref
-    // Only the proposals entry carries a count today; `badge` stays a local
+    // Only partner projects and sponsorship carry a count; `badge` stays a local
     // lookup rather than a field on NavLink so adminNav.ts remains a pure
     // static structure with no data fetching behind it.
     const badge = badgeFor(link.href)
+    const hintId = link.hint && !sidebarCollapsed ? `nav-hint-${link.href.replace(/\W+/g, '-')}` : undefined
     return (
       <Link
         key={link.href}
         to={link.href}
         onClick={() => setSidebarOpen(false)}
         className={clsx(
-          'flex items-center rounded-lg transition-colors text-sm font-medium',
+          'flex rounded-lg transition-colors text-sm font-medium',
+          link.hint && !sidebarCollapsed ? 'items-start' : 'items-center',
           active
             ? 'bg-primary-50 text-primary-700'
             : 'text-gray-700 hover:bg-gray-50 hover:text-gray-900',
           sidebarCollapsed ? 'lg:justify-center lg:px-2 px-3 py-2' : 'px-3 py-2',
           indented && !sidebarCollapsed && 'lg:ml-3',
         )}
-        title={sidebarCollapsed ? link.name : undefined}
+        title={sidebarCollapsed ? (link.hint ? `${link.name}: ${link.hint}` : link.name) : link.hint}
         aria-current={active ? 'page' : undefined}
+        aria-describedby={hintId}
       >
-        <span className={clsx('relative flex-shrink-0', sidebarCollapsed ? 'lg:mr-0' : 'mr-3')}>
+        <span className={clsx('relative flex-shrink-0', sidebarCollapsed ? 'lg:mr-0' : 'mr-3', link.hint && !sidebarCollapsed && 'mt-0.5')}>
           <link.icon className="w-5 h-5" />
           {/* Collapsed sidebar has no room for the number, so the icon itself
               carries a dot — the title attribute still says how many. */}
@@ -228,7 +232,18 @@ const AdminLayout = () => {
             <span className="absolute -top-0.5 -right-0.5 w-2 h-2 rounded-full bg-amber-500 ring-2 ring-white" aria-hidden />
           )}
         </span>
-        {!sidebarCollapsed && <span className="truncate">{link.name}</span>}
+        {!sidebarCollapsed && (
+          <span className="min-w-0">
+            <span className="block truncate">{link.name}</span>
+            {/* Kept out of the link's accessible name (aria-hidden) and read
+                as its description instead (aria-describedby), so "Partner
+                projects" stays the link's exact name for screen readers and
+                tests alike. */}
+            {link.hint && (
+              <span id={hintId} aria-hidden="true" className="block text-xs font-normal text-gray-500 leading-snug">{link.hint}</span>
+            )}
+          </span>
+        )}
         {badge > 0 && !sidebarCollapsed && (
           <span
             className="ml-auto min-w-[1.25rem] px-1.5 py-0.5 text-xs font-bold leading-none text-center rounded-full bg-amber-500 text-white"
@@ -237,7 +252,7 @@ const AdminLayout = () => {
             {badge > 99 ? '99+' : badge}
           </span>
         )}
-        {active && !sidebarCollapsed && badge === 0 && (
+        {active && !sidebarCollapsed && badge === 0 && !link.hint && (
           <span className="ml-auto w-1.5 h-1.5 rounded-full bg-primary-600" aria-hidden />
         )}
       </Link>
@@ -311,9 +326,9 @@ const AdminLayout = () => {
       : role === 'field_staff' ? 'Field Staff'
       : 'User'
   const roleBadgeClass =
-    role === 'admin' ? 'bg-purple-100 text-purple-800'
+    role === 'admin' ? 'bg-primary-100 text-primary-800'
       : role === 'manager' ? 'bg-amber-100 text-amber-800'
-      : role === 'field_staff' ? 'bg-teal-100 text-teal-800'
+      : role === 'field_staff' ? 'bg-accent-100 text-accent-800'
       : 'bg-gray-100 text-gray-700'
 
   // ── Render ──────────────────────────────────────────────────────
@@ -386,7 +401,7 @@ const AdminLayout = () => {
           {!sidebarCollapsed ? (
             <div className="space-y-1">
               <div className="flex items-center gap-3 px-2 py-2">
-                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-blue-600 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
+                <div className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-white font-semibold text-sm flex-shrink-0">
                   {userInitial}
                 </div>
                 <div className="flex-1 min-w-0">
@@ -410,13 +425,13 @@ const AdminLayout = () => {
                 className="w-full flex items-center px-3 py-2 text-sm font-medium text-red-600 rounded-lg hover:bg-red-50"
               >
                 <LogOut className="w-4 h-4 mr-3" />
-                Logout
+                Log out
               </button>
             </div>
           ) : (
             <div className="flex flex-col items-center space-y-2">
               <div
-                className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-blue-600 flex items-center justify-center text-white font-semibold text-sm"
+                className="w-9 h-9 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center text-white font-semibold text-sm"
                 title={user?.name || user?.email}
               >
                 {userInitial}
@@ -432,8 +447,8 @@ const AdminLayout = () => {
               <button
                 onClick={logout}
                 className="p-2 text-red-600 hover:bg-red-50 rounded-lg"
-                title="Logout"
-                aria-label="Logout"
+                title="Log out"
+                aria-label="Log out"
               >
                 <LogOut className="w-4 h-4" />
               </button>
@@ -469,7 +484,7 @@ const AdminLayout = () => {
                 className="hidden sm:inline-flex items-center gap-1.5 text-sm text-gray-600 hover:text-gray-900 transition-colors"
               >
                 <ExternalLink className="w-4 h-4" />
-                View Site
+                View site
               </Link>
             </div>
           </div>

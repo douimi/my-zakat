@@ -89,16 +89,17 @@ async function login(page: Page, user: { email: string; password: string }) {
   await page.waitForURL(/\/admin/)
 }
 
-/** Click through the admin sidebar to the proposals list. */
+/** Click through the admin sidebar to the proposals list ("Partner projects"). */
 async function gotoProposalsList(page: Page) {
-  const link = page.getByRole('link', { name: 'Project Proposals' })
-  // "Project Proposals" lives under the collapsible "People" group, which may
-  // already be open (AdminLayout remembers the expanded set).
+  const link = page.getByRole('link', { name: 'Partner projects' })
+  // "Partner projects" lives under the collapsible "Projects" group: open on a
+  // first visit, but AdminLayout remembers the expanded set, so it may be shut.
+  // The group's name gains an unread count while folded, hence no `$`.
   if (!(await link.isVisible())) {
-    await page.getByRole('button', { name: /^people$/i }).click()
+    await page.getByRole('button', { name: /^projects/i }).click()
   }
   await link.click()
-  await expect(page.getByPlaceholder(/search by name, project, or email/i)).toBeVisible()
+  await expect(page.getByRole('textbox', { name: /search partner projects/i })).toBeVisible()
 }
 
 /**
@@ -181,7 +182,7 @@ async function portalSignIn(page: Page, email: string) {
  */
 async function openAdminDossier(adminPage: Page, projectName: string) {
   await adminPage.getByTitle('Refresh').click()
-  await adminPage.getByPlaceholder(/search by name, project, or email/i).fill(projectName)
+  await adminPage.getByRole('textbox', { name: /search partner projects/i }).fill(projectName)
   const row = adminPage.getByRole('row').filter({ hasText: projectName })
   await expect(row).toHaveCount(1)
   await row.getByTitle('Review').click()

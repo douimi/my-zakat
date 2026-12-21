@@ -247,6 +247,7 @@ const AdminPrograms = () => {
         title="Programs"
         icon={TrendingUp}
         count={filteredPrograms?.length}
+        description="The ongoing causes on the public Programs page, each under a category."
         actions={
           <>
             <label htmlFor="program-category-filter" className="sr-only">Filter by category</label>
@@ -256,7 +257,7 @@ const AdminPrograms = () => {
               onChange={(e) => setSelectedCategory(e.target.value ? parseInt(e.target.value) : null)}
               className="input-field w-auto min-w-[12rem]"
             >
-              <option value="">All Categories</option>
+              <option value="">All categories</option>
               {categories?.map((cat: ProgramCategory) => (
                 <option key={cat.id} value={cat.id}>{cat.name}</option>
               ))}
@@ -266,7 +267,7 @@ const AdminPrograms = () => {
               className="btn-primary gap-2"
             >
               <Plus className="w-5 h-5" aria-hidden="true" />
-              Add Program
+              Add program
             </button>
           </>
         }
@@ -623,7 +624,7 @@ const AdminPrograms = () => {
       {/* Create Program Modal */}
       <Modal
         open={showCreateModal}
-        title="Create New Program"
+        title="New program"
         size="lg"
         onClose={() => { if (!createMutation.isLoading) setShowCreateModal(false) }}
         footer={
@@ -767,7 +768,7 @@ const AdminPrograms = () => {
         isOpen={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
         onConfirm={confirmDeleteProgram}
-        title="Delete Program"
+        title="Delete program"
         message={deleteConfirm ? `Are you sure you want to delete "${deleteConfirm.programName}"? This action cannot be undone.` : ''}
         confirmText="Delete"
         cancelText="Cancel"

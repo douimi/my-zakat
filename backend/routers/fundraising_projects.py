@@ -22,6 +22,7 @@ from auth_utils import get_current_admin
 from database import get_db
 from logging_config import get_logger
 from models import Donation, FundraisingProject, User
+from project_codes import donation_appeal_code
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -62,6 +63,9 @@ def _serialize(p: FundraisingProject, donated: tuple[int, int] = (0, 0)) -> dict
         progress = min(100.0, round(raised_cents / p.goal_cents * 100, 1))
     return {
         "id": p.id,
+        # "A-0003": tells a donation appeal from a partner project (P-0007),
+        # whose ids overlap; also the prefix of its Drive folder's name.
+        "code": donation_appeal_code(p.id),
         "title": p.title,
         "slug": p.slug,
         "short_description": p.short_description,

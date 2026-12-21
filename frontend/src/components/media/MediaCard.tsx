@@ -5,7 +5,7 @@ import { mediaLibraryApi, type MediaAsset } from '../../utils/mediaLibraryApi'
 const STATUS_META = {
   private: { label: 'Private', icon: Lock, className: 'bg-gray-100 text-gray-700' },
   submitted: { label: 'In review', icon: Clock, className: 'bg-amber-100 text-amber-800' },
-  public: { label: 'Public', icon: Globe, className: 'bg-emerald-100 text-emerald-800' },
+  public: { label: 'Public', icon: Globe, className: 'bg-accent-100 text-accent-800' },
 } as const
 
 /** Shared by the card, the drawer and the workspace sidebar — define it once here. */

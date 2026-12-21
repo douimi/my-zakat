@@ -10,6 +10,7 @@ import { useConfirmation } from '../../hooks/useConfirmation'
 import {
   PageHeader, FilterBar, Modal, LoadingBlock, ErrorState, EmptyState, StatusBadge, type StatusTone,
 } from '../../components/admin'
+import { donationAppealCode } from '../../utils/projectCodes'
 
 type SortField = 'donated_at' | 'amount' | 'name' | 'email' | 'frequency'
 type SortDir = 'asc' | 'desc'
@@ -299,19 +300,23 @@ const AdminDonations = () => {
     },
     { staleTime: 60_000 },
   )
-  const projectTitle = (id?: number | null) => (id ? projects.find((p) => p.id === id)?.title : undefined)
+  // Shown as "A-0003 · title": these are donation appeals (fundraising projects in the API).
+  const projectTitle = (id?: number | null) => {
+    const p = id ? projects.find((x) => x.id === id) : undefined
+    return p ? `${donationAppealCode(p.id)} · ${p.title}` : undefined
+  }
   const projectSelect = (value: string, onChange: (v: string) => void, id: string) => (
     <div>
-      <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">Counts towards project</label>
+      <label htmlFor={id} className="block text-sm font-medium text-gray-700 mb-1">Counts toward a donation appeal</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} className="input-field">
         <option value="">None — where most needed</option>
         {projects.map((p) => (
           <option key={p.id} value={String(p.id)}>
-            {p.title}{!p.is_active || p.status === 'completed' ? ' (closed)' : p.status === 'upcoming' ? ' (upcoming)' : ''}
+            {donationAppealCode(p.id)} · {p.title}{!p.is_active || p.status === 'completed' ? ' (closed)' : p.status === 'upcoming' ? ' (upcoming)' : ''}
           </option>
         ))}
       </select>
-      <p className="text-xs text-gray-500 mt-1">The amount is added to that project's raised total.</p>
+      <p className="text-xs text-gray-500 mt-1">The amount is added to that appeal's raised total.</p>
     </div>
   )
 

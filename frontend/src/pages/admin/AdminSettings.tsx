@@ -83,7 +83,7 @@ const AdminSettings = () => {
   const saveKey = (key: string, value: string, description: string) =>
     updateMutation.mutate({ key, data: { value, description } })
   const valueOf = (key: string) => settings?.find((s: Setting) => s.key === key)?.value || ''
-  const socialCount = SOCIAL_NETWORKS.filter((n) => isProfileUrl(valueOf(n.key))).length
+  const socialCount = SOCIAL_NETWORKS.filter((n) => isProfileUrl(valueOf(n.key)) || 'defaultHref' in n).length
 
   const save = (setting: Setting, value: string, fallbackDescription = '') =>
     updateMutation.mutate({
@@ -269,7 +269,8 @@ const AdminSettings = () => {
         <Collapsible title="Social media" preview={socialCount ? `${socialCount} profile${socialCount > 1 ? 's' : ''} linked` : 'No profiles linked yet'}>
           <p className="help-text -mt-1 mb-3">
             Paste the full address of each official profile (https://…). Icons appear in the site footer and on the
-            contact and thank-you pages. Leave a field empty to hide that network. Saves when you leave the field.
+            contact and thank-you pages. Facebook, Instagram and YouTube already show the official profiles; a field
+            left empty keeps that default, and a network without one stays hidden. Saves when you leave the field.
           </p>
           {SOCIAL_NETWORKS.map((network) => (
             <KeyField
@@ -277,7 +278,7 @@ const AdminSettings = () => {
               id={network.key}
               label={network.name}
               value={valueOf(network.key)}
-              placeholder="https://…"
+              placeholder={'defaultHref' in network ? `Default: ${network.defaultHref}` : 'https://…'}
               validate={(v) => (v === '' || isProfileUrl(v) ? null : 'Use the full profile address, starting with https:// (not the network’s home page).')}
               onSave={(v) => saveKey(network.key, v, `${network.name} profile URL`)}
             />

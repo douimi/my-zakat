@@ -1,5 +1,7 @@
 /**
- * Admin CRUD for fundraising projects.
+ * Donation appeals (A-0003): the public pages donors give to, with a goal.
+ * Called "fundraising projects" in the code and the API; staff see the name
+ * and code from utils/projectCodes.ts everywhere.
  *
  * The card list is designed for the common workflow: "I raised more money for
  * project X, let me bump the spent amount." The inline "+$…" quick-add button
@@ -8,17 +10,20 @@
  */
 import { useEffect, useState } from 'react'
 import {
-  HeartHandshake, Plus, Edit, Trash2, Save, X, Sparkles, Target,
+  Plus, Edit, Trash2, Save, X, Sparkles, Target,
   Wallet, TrendingUp, ArrowUpCircle, Eye, EyeOff, Loader2,
 } from 'lucide-react'
 import { useAuthStore } from '../../store/authStore'
 import { useToast } from '../../contexts/ToastContext'
 import MediaInput from '../../components/MediaInput'
 import { useConfirmation } from '../../hooks/useConfirmation'
-import { PageHeader, LoadingBlock, ErrorState, EmptyState, StatusBadge } from '../../components/admin'
+import { PageHeader, LoadingBlock, ErrorState, EmptyState, StatusBadge, CodeBadge, ProjectKindsHelp } from '../../components/admin'
+import { DONATION_APPEALS, donationAppealCode } from '../../utils/projectCodes'
 
 interface Project {
   id: number
+  /** "A-0003". Newer servers only; read through donationAppealCode(), which falls back to the id. */
+  code?: string | null
   title: string
   slug: string
   short_description: string
@@ -90,7 +95,7 @@ const AdminFundraisingProjects = () => {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (resp.ok) setItems(await resp.json())
-      else { setLoadError(true); showError('Error', 'Failed to load projects') }
+      else { setLoadError(true); showError('Error', 'Could not load donation appeals') }
     } catch { setLoadError(true); showError('Error', 'Network error') }
     finally { setLoading(false) }
   }
@@ -161,11 +166,11 @@ const AdminFundraisingProjects = () => {
         body: JSON.stringify(body),
       })
       if (resp.ok) {
-        showSuccess('Saved', editing ? 'Project updated' : 'Project created')
+        showSuccess('Saved', editing ? `${donationAppealCode(editing.id, editing.code)} updated` : 'Donation appeal created')
         resetForm(); fetchItems()
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Failed' }))
-        showError('Error', err.detail || 'Failed to save project')
+        showError('Error', err.detail || 'Could not save the donation appeal')
       }
     } catch { showError('Error', 'Network error') }
     finally { setSaving(false) }
@@ -173,8 +178,8 @@ const AdminFundraisingProjects = () => {
 
   const handleDelete = async (p: Project) => {
     const ok = await confirm({
-      title: 'Delete project?',
-      message: `"${p.title}" will be removed from the admin and the homepage.`,
+      title: `Delete donation appeal ${donationAppealCode(p.id, p.code)}?`,
+      message: `"${p.title}" will be removed from the admin and from the website.`,
       confirmText: 'Delete',
       variant: 'danger',
     })
@@ -185,7 +190,7 @@ const AdminFundraisingProjects = () => {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (resp.ok) {
-        showSuccess('Deleted', 'Project removed')
+        showSuccess('Deleted', `${donationAppealCode(p.id, p.code)} removed`)
         fetchItems()
       } else showError('Error', 'Failed to delete')
     } catch { showError('Error', 'Network error') }
@@ -203,10 +208,10 @@ const AdminFundraisingProjects = () => {
         body: JSON.stringify({ delta_amount: delta }),
       })
       if (resp.ok) {
-        showSuccess('Updated', `Added ${new Intl.NumberFormat('en-US', { style: 'currency', currency: project.currency, maximumFractionDigits: 0 }).format(delta)} to raised`)
+        showSuccess('Updated', `${donationAppealCode(project.id, project.code)}: added ${new Intl.NumberFormat('en-US', { style: 'currency', currency: project.currency, maximumFractionDigits: 0 }).format(delta)} to raised`)
         setQuickAmount((s) => ({ ...s, [project.id]: '' }))
         fetchItems()
-      } else showError('Error', 'Failed to adjust')
+      } else showError('Error', 'Could not add the amount')
     } catch { showError('Error', 'Network error') }
     finally { setBusyId(null) }
   }
@@ -219,8 +224,8 @@ const AdminFundraisingProjects = () => {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_active: !project.is_active }),
       })
-      if (resp.ok) { showSuccess('Updated', project.is_active ? 'Hidden from homepage' : 'Now visible on homepage'); fetchItems() }
-      else showError('Error', 'Failed to toggle')
+      if (resp.ok) { showSuccess('Updated', `${donationAppealCode(project.id, project.code)} ${project.is_active ? 'hidden from the website' : 'now shown on the website'}`); fetchItems() }
+      else showError('Error', 'Could not change its visibility')
     } catch { showError('Error', 'Network error') }
     finally { setBusyId(null) }
   }
@@ -231,30 +236,32 @@ const AdminFundraisingProjects = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Fundraising projects"
-        icon={HeartHandshake}
+        title={DONATION_APPEALS}
+        icon={Target}
         count={items.length}
-        description="Active projects show on the homepage with a progress bar."
+        description="Public pages donors give to, each with a goal and a progress bar. You create them here."
+        helpTitle="What donation appeals are, and how they differ from partner projects"
+        help={<ProjectKindsHelp page="appeal" />}
         actions={
           <button onClick={openCreate} className="btn-primary gap-2">
-            <Plus className="w-4 h-4" aria-hidden="true" /> New project
+            <Plus className="w-4 h-4" aria-hidden="true" /> New appeal
           </button>
         }
       />
 
-      {loadError && <ErrorState message="Could not load fundraising projects." onRetry={fetchItems} />}
+      {loadError && <ErrorState message="Could not load donation appeals." onRetry={fetchItems} />}
 
       {loading ? (
         <LoadingBlock />
       ) : items.length === 0 ? (
         !loadError && (
           <EmptyState
-            icon={HeartHandshake}
-            title="No projects yet"
-            body="Visitors will see your first project on the homepage."
+            icon={Target}
+            title="No donation appeals yet"
+            body="Create one to give donors a page with a goal to give toward. It shows on the homepage once it is live."
             action={
               <button onClick={openCreate} className="btn-primary gap-2">
-                <Plus className="w-4 h-4" aria-hidden="true" /> Create project
+                <Plus className="w-4 h-4" aria-hidden="true" /> Create an appeal
               </button>
             }
           />
@@ -276,28 +283,31 @@ const AdminFundraisingProjects = () => {
                       {p.status === 'upcoming' && <StatusBadge tone="info">Upcoming{p.starts_at ? ` · ${p.starts_at.slice(0, 10)}` : ''}</StatusBadge>}
                       {p.is_featured && <StatusBadge tone="warning" icon={Sparkles}>Featured</StatusBadge>}
                     </div>
-                    <p className="text-xs text-gray-500 truncate">slug: {p.slug} · order: {p.display_order}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-gray-500 min-w-0">
+                      <CodeBadge code={donationAppealCode(p.id, p.code)} />
+                      <span className="truncate">/{p.slug} · order {p.display_order}</span>
+                    </p>
                     <p className="text-sm text-gray-600 mt-1 line-clamp-2">{p.short_description}</p>
                   </div>
                 </div>
 
                 {/* Progress bar */}
                 <div className="h-2 rounded-full bg-gray-100 overflow-hidden mb-2">
-                  <div className={`h-full bg-gradient-to-r ${isCompleted ? 'from-green-500 to-green-600' : 'from-primary-500 to-primary-700'} transition-all duration-500`} style={{ width: `${Math.min(100, p.progress_percent)}%` }} />
+                  <div className={`h-full bg-gradient-to-r ${isCompleted ? 'from-accent-500 to-accent-600' : 'from-accent-400 to-accent-600'} transition-all duration-500`} style={{ width: `${Math.min(100, p.progress_percent)}%` }} />
                 </div>
                 <p className="text-xs font-medium text-gray-700 mb-3">{p.progress_percent}% funded</p>
 
                 {/* Stats row */}
                 <div className="grid grid-cols-3 gap-2 mb-3 text-xs">
-                  <div className="text-center bg-blue-50 border border-blue-100 rounded p-1.5">
-                    <p className="text-blue-900 font-semibold uppercase text-[10px] flex items-center justify-center gap-0.5"><Target className="w-3 h-3" /> Goal</p>
-                    <p className="text-blue-900 font-bold text-sm">{fm(p.goal_amount, p.currency)}</p>
+                  <div className="text-center bg-primary-50 border border-primary-100 rounded p-1.5">
+                    <p className="text-primary-900 font-semibold uppercase text-[10px] flex items-center justify-center gap-0.5"><Target className="w-3 h-3" /> Goal</p>
+                    <p className="text-primary-900 font-bold text-sm">{fm(p.goal_amount, p.currency)}</p>
                   </div>
-                  <div className="text-center bg-emerald-50 border border-emerald-100 rounded p-1.5">
-                    <p className="text-emerald-900 font-semibold uppercase text-[10px] flex items-center justify-center gap-0.5"><Wallet className="w-3 h-3" /> Raised</p>
-                    <p className="text-emerald-900 font-bold text-sm">{fm(p.spent_amount, p.currency)}</p>
+                  <div className="text-center bg-accent-50 border border-accent-100 rounded p-1.5">
+                    <p className="text-accent-900 font-semibold uppercase text-[10px] flex items-center justify-center gap-0.5"><Wallet className="w-3 h-3" /> Raised</p>
+                    <p className="text-accent-900 font-bold text-sm">{fm(p.spent_amount, p.currency)}</p>
                     {(p.donations_count ?? 0) > 0 && (
-                      <p className="text-emerald-800 text-[10px]">incl. {fm(p.raised_online_amount ?? 0, p.currency)} from {p.donations_count} donation{p.donations_count === 1 ? '' : 's'}</p>
+                      <p className="text-accent-800 text-[10px]">incl. {fm(p.raised_online_amount ?? 0, p.currency)} from {p.donations_count} donation{p.donations_count === 1 ? '' : 's'}</p>
                     )}
                   </div>
                   <div className={`text-center border rounded p-1.5 ${isCompleted ? 'bg-gray-50 border-gray-200' : 'bg-amber-50 border-amber-100'}`}>
@@ -308,11 +318,11 @@ const AdminFundraisingProjects = () => {
 
                 {/* Quick + $ */}
                 <div
-                  className="flex items-center gap-2 mb-3 bg-emerald-50 border border-emerald-200 rounded-lg p-2"
-                  title="Add money raised to this project without opening the edit form"
+                  className="flex items-center gap-2 mb-3 bg-accent-50 border border-accent-200 rounded-lg p-2"
+                  title="Add money raised outside the website, without opening the edit form"
                 >
-                  <span className="text-emerald-800 font-semibold text-xs whitespace-nowrap">Quick add raised:</span>
-                  <span className="text-emerald-800 font-bold" aria-hidden="true">+ $</span>
+                  <span className="text-accent-800 font-semibold text-xs whitespace-nowrap">Quick add raised:</span>
+                  <span className="text-accent-800 font-bold" aria-hidden="true">+ $</span>
                   <input
                     aria-label={`Amount raised to add to ${p.title}`}
                     type="number" min="1" step="1"
@@ -320,16 +330,16 @@ const AdminFundraisingProjects = () => {
                     onChange={(e) => setQuickAmount((s) => ({ ...s, [p.id]: e.target.value }))}
                     onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); handleQuickAdd(p) } }}
                     placeholder="0"
-                    className="flex-1 px-2 py-1 border border-emerald-300 rounded text-sm focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 max-w-[100px]"
+                    className="flex-1 px-2 py-1 border border-accent-300 rounded text-sm focus:ring-2 focus:ring-accent-500 focus:border-accent-500 max-w-[100px]"
                   />
-                  <button onClick={() => handleQuickAdd(p)} disabled={busy || !quickAmount[p.id]} className="inline-flex items-center gap-1 bg-emerald-600 hover:bg-emerald-700 disabled:bg-gray-300 text-white px-3 py-1 rounded text-sm font-medium">
+                  <button onClick={() => handleQuickAdd(p)} disabled={busy || !quickAmount[p.id]} className="inline-flex items-center gap-1 bg-accent-600 hover:bg-accent-700 disabled:bg-gray-300 text-white px-3 py-1 rounded text-sm font-medium">
                     {busy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowUpCircle className="w-3.5 h-3.5" />} Add
                   </button>
                 </div>
 
                 {/* Actions */}
                 <div className="flex items-center gap-2 pt-2 border-t border-gray-100">
-                  <button onClick={() => toggleActive(p)} disabled={busy} className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded ${p.is_active ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`} title={p.is_active ? 'Hide from homepage' : 'Show on homepage'}>
+                  <button onClick={() => toggleActive(p)} disabled={busy} className={`inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded ${p.is_active ? 'bg-green-50 text-green-700 hover:bg-green-100' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'}`} title={p.is_active ? 'Hide from the website' : 'Show on the website'}>
                     {p.is_active ? <><Eye className="w-3.5 h-3.5" /> Live</> : <><EyeOff className="w-3.5 h-3.5" /> Hidden</>}
                   </button>
                   <span className="flex-1" />
@@ -350,7 +360,7 @@ const AdminFundraisingProjects = () => {
           <div role="dialog" aria-modal="true" aria-labelledby="project-form-title" className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[92vh] overflow-y-auto">
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div className="flex items-center justify-between gap-4">
-                <h2 id="project-form-title" className="text-lg font-semibold text-gray-900 min-w-0">{editing ? `Edit "${editing.title}"` : 'New fundraising project'}</h2>
+                <h2 id="project-form-title" className="text-lg font-semibold text-gray-900 min-w-0">{editing ? `Edit ${donationAppealCode(editing.id, editing.code)} · ${editing.title}` : 'New donation appeal'}</h2>
                 <button type="button" onClick={resetForm} aria-label="Close" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700"><X className="w-5 h-5" aria-hidden="true" /></button>
               </div>
 
@@ -368,7 +378,7 @@ const AdminFundraisingProjects = () => {
                   <textarea required rows={2} value={form.short_description} onChange={(e) => setForm({ ...form, short_description: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500" placeholder="One or two lines shown on the card" />
                 </div>
                 <div className="sm:col-span-2">
-                  <MediaInput value={form.image_url} onChange={(url) => setForm({ ...form, image_url: url })} type="images" label="Image" placeholder="Pick a hero image from S3 or paste a URL" />
+                  <MediaInput value={form.image_url} onChange={(url) => setForm({ ...form, image_url: url })} type="images" label="Image" placeholder="Pick an image from the media library or paste a URL" />
                 </div>
               </div>
 
@@ -384,7 +394,7 @@ const AdminFundraisingProjects = () => {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-xs text-gray-600 mb-1" title="Donations given to this project on the site are added automatically on top of this amount.">Raised outside linked donations</label>
+                    <label className="block text-xs text-gray-600 mb-1" title="Donations given to this appeal on the website are added automatically on top of this amount.">Raised outside linked donations</label>
                     <div className="flex">
                       <span className="inline-flex items-center px-2.5 bg-white border border-r-0 border-gray-300 rounded-l text-sm text-gray-500">$</span>
                       <input type="number" min="0" step="1" value={form.spent_amount} onChange={(e) => setForm({ ...form, spent_amount: e.target.value })} className="w-full px-2 py-1.5 border border-gray-300 rounded-r focus:ring-2 focus:ring-primary-500" placeholder="20" />
@@ -423,7 +433,7 @@ const AdminFundraisingProjects = () => {
                   <div>
                     <label htmlFor="project-starts-at" className="block text-sm font-medium text-gray-700 mb-1">Opens for donations on</label>
                     <input id="project-starts-at" type="date" value={form.starts_at} onChange={(e) => setForm({ ...form, starts_at: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm" />
-                    <p className="text-xs text-gray-500 mt-1">Optional. Shown as “Opens for donations on …”. When nothing is open, upcoming projects appear on the homepage under recently funded ones.</p>
+                    <p className="text-xs text-gray-500 mt-1">Optional. Shown as “Opens for donations on …”. When nothing is open, upcoming appeals appear on the homepage under recently funded ones.</p>
                   </div>
                 )}
                 <div>
@@ -432,14 +442,14 @@ const AdminFundraisingProjects = () => {
                 </div>
                 <div className="sm:col-span-3">
                   <label className="block text-sm font-medium text-gray-700 mb-1">Category</label>
-                  <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm" placeholder="Emergency Relief · Orphans · Education …" />
+                  <input value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })} className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-primary-500 text-sm" placeholder="Emergency relief · Orphans · Education …" />
                 </div>
               </div>
 
               <div className="flex flex-wrap gap-4">
                 <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
                   <input type="checkbox" checked={form.is_active} onChange={(e) => setForm({ ...form, is_active: e.target.checked })} className="rounded" />
-                  Show on homepage
+                  Show on the website
                 </label>
                 <label className="inline-flex items-center gap-2 cursor-pointer text-sm text-gray-700">
                   <input type="checkbox" checked={form.is_featured} onChange={(e) => setForm({ ...form, is_featured: e.target.checked })} className="rounded" />
@@ -451,7 +461,7 @@ const AdminFundraisingProjects = () => {
                 <button type="button" onClick={resetForm} className="btn-secondary">Cancel</button>
                 <button type="submit" disabled={saving} className="btn-primary gap-2">
                   {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                  {editing ? 'Save changes' : 'Create project'}
+                  {editing ? 'Save changes' : 'Create appeal'}
                 </button>
               </div>
             </form>

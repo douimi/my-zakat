@@ -30,6 +30,8 @@ import {
   FolderKanban,
   HelpingHand,
   PieChart,
+  Briefcase,
+  Target,
   Home,
   Baby,
   type LucideIcon,
@@ -45,6 +47,8 @@ export type NavLink = {
   name: string
   href: string
   icon: LucideIcon
+  /** One plain line under the name, for the entries newcomers mix up. */
+  hint?: string
 }
 
 export type NavGroup = {
@@ -57,10 +61,34 @@ export type NavGroup = {
 
 export type NavEntry = NavLink | NavGroup
 
+/** Groups open on a first visit (nothing saved yet): Projects, so the partner
+ *  projects badge is on screen from the start. */
+export const DEFAULT_EXPANDED: readonly string[] = ['projects']
+
 export const NAV: readonly NavEntry[] = [
   { kind: 'link', name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
-  // The main review workflow, top level so its unread badge is always in view.
-  { kind: 'link', name: 'Project Proposals', href: '/admin/project-proposals', icon: FolderKanban },
+
+  // The two kinds of project, side by side so nobody confuses them. Same names
+  // and codes as the Drive folders: 1. Partner projects (P-0007), 2. Donation
+  // appeals (A-0003). See utils/projectCodes.ts.
+  {
+    kind: 'group',
+    id: 'projects',
+    label: 'Projects',
+    icon: Briefcase,
+    items: [
+      // The main review workflow; carries the unread badge (AdminLayout).
+      {
+        kind: 'link', name: 'Partner projects', href: '/admin/project-proposals', icon: FolderKanban,
+        hint: 'Partners asking us to fund their work',
+      },
+      {
+        kind: 'link', name: 'Donation appeals', href: '/admin/fundraising-projects', icon: Target,
+        hint: 'Public pages with a goal donors give to',
+      },
+    ],
+  },
+
   // The other review workflow: families and orphans asking to be sponsored.
   {
     kind: 'group',
@@ -87,7 +115,7 @@ export const NAV: readonly NavEntry[] = [
     label: 'Donations',
     icon: Heart,
     items: [
-      { kind: 'link', name: 'All Donations', href: '/admin/donations', icon: Heart },
+      { kind: 'link', name: 'All donations', href: '/admin/donations', icon: Heart },
       { kind: 'link', name: 'Subscriptions', href: '/admin/subscriptions', icon: CreditCard },
     ],
   },
@@ -105,30 +133,28 @@ export const NAV: readonly NavEntry[] = [
     ],
   },
 
+  // Everything else the public reads. Id kept as 'content' so the open/closed
+  // state people already saved survives the rename.
   {
     kind: 'group',
     id: 'content',
-    label: 'Content',
+    label: 'Website',
     icon: Newspaper,
     items: [
-      { kind: 'link', name: 'Slideshow', href: '/admin/slideshow', icon: ImageIcon },
-      { kind: 'link', name: 'Urgent Needs', href: '/admin/urgent-needs', icon: AlertCircle },
-      { kind: 'link', name: 'Fundraising projects', href: '/admin/fundraising-projects', icon: HeartHandshake },
+      {
+        kind: 'link', name: 'Urgent needs', href: '/admin/urgent-needs', icon: AlertCircle,
+        hint: 'Emergency pages, no goal or progress bar',
+      },
+      {
+        kind: 'link', name: 'Programs', href: '/admin/programs', icon: TrendingUp,
+        hint: 'Ongoing causes on the Programs page',
+      },
+      { kind: 'link', name: 'Program categories', href: '/admin/program-categories', icon: Layers },
       { kind: 'link', name: 'Stories', href: '/admin/stories', icon: BookOpen },
-      { kind: 'link', name: 'Testimonials', href: '/admin/testimonials', icon: Star },
       { kind: 'link', name: 'Events', href: '/admin/events', icon: Calendar },
+      { kind: 'link', name: 'Testimonials', href: '/admin/testimonials', icon: Star },
+      { kind: 'link', name: 'Slideshow', href: '/admin/slideshow', icon: ImageIcon },
       { kind: 'link', name: 'Homepage popups', href: '/admin/campaigns', icon: Megaphone },
-    ],
-  },
-
-  {
-    kind: 'group',
-    id: 'programs',
-    label: 'Programs',
-    icon: TrendingUp,
-    items: [
-      { kind: 'link', name: 'Programs', href: '/admin/programs', icon: TrendingUp },
-      { kind: 'link', name: 'Categories', href: '/admin/program-categories', icon: Layers },
     ],
   },
 
@@ -138,8 +164,8 @@ export const NAV: readonly NavEntry[] = [
     label: 'Media',
     icon: Film,
     items: [
-      { kind: 'link', name: 'My Workspace', href: '/admin/media', icon: FolderOpen },
-      { kind: 'link', name: 'All Media', href: '/admin/media/all', icon: Layers },
+      { kind: 'link', name: 'My workspace', href: '/admin/media', icon: FolderOpen },
+      { kind: 'link', name: 'All media', href: '/admin/media/all', icon: Layers },
       { kind: 'link', name: 'Gallery', href: '/admin/gallery', icon: Film },
       { kind: 'link', name: 'Cleanup', href: '/admin/cleanup', icon: Trash2 },
     ],
@@ -154,7 +180,7 @@ export const NAV: readonly NavEntry[] = [
       { kind: 'link', name: 'Email campaigns', href: '/admin/marketing-campaigns', icon: Rocket },
       { kind: 'link', name: 'Templates', href: '/admin/email-templates', icon: FileText },
       { kind: 'link', name: 'Audiences', href: '/admin/audiences', icon: Filter },
-      { kind: 'link', name: 'Email Log', href: '/admin/email-log', icon: Mail },
+      { kind: 'link', name: 'Email log', href: '/admin/email-log', icon: Mail },
       { kind: 'link', name: 'Suppressions', href: '/admin/suppressions', icon: ShieldOff },
     ],
   },

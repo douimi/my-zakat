@@ -34,7 +34,7 @@ const AdminMediaWorkspace = () => {
       const data = await mediaLibraryApi.projects()
       setFolders(data.projects)
     } catch {
-      showError('Could not load projects.')
+      showError('Could not load the project folders.')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -78,14 +78,14 @@ const AdminMediaWorkspace = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="My Workspace"
+        title="My workspace"
         icon={FolderOpen}
-        description="Your photos and videos. Everything here is private until an admin publishes it."
+        description="Your photos and videos, filed by project. Everything here stays private until an admin publishes it."
       />
 
       {/* Phones: the folders become one scrolling row above the grid. */}
       <div className="flex flex-col md:flex-row gap-4 md:gap-6 md:items-start">
-        <nav className="w-full md:w-56 md:shrink-0" aria-label="Projects">
+        <nav className="w-full md:w-64 md:shrink-0" aria-label="Projects">
           <ProjectFolderList folders={folders} selected={folder} onSelect={openFolder} allLabel="All my media" />
         </nav>
 

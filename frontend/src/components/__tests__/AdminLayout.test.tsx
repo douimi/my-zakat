@@ -42,6 +42,13 @@ describe('filterNavForRole', () => {
     expect(mediaGroup?.items.map((i) => i.href)).toEqual(['/admin/media'])
   })
 
+  it('keeps partner projects in managers\' nav, under the Projects group, without donation appeals', () => {
+    const projects = filterNavForRole(NAV, 'manager').find((e) => e.kind === 'group' && e.id === 'projects') as
+      | { kind: 'group'; items: { href: string; name: string }[] }
+      | undefined
+    expect(projects?.items.map((i) => i.name)).toEqual(['Partner projects'])
+  })
+
   it('keeps every ROLE_ALLOWED entry consistent with an href that actually exists in NAV', () => {
     const NAV_HREFS = new Set(hrefsOf(NAV))
     for (const [role, allowed] of Object.entries(ROLE_ALLOWED)) {

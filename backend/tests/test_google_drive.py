@@ -143,15 +143,17 @@ def test_project_folders_are_created_once(db_session, drive):
     first = (d.drive_folder_id, d.drive_media_folder_id,
              d.drive_reports_folder_id, d.drive_agreement_folder_id)
     assert all(first)
-    assert drive.files[d.drive_folder_id]["name"] == "Project %d — Water well" % d.id
-    assert drive.files[d.drive_folder_id]["parents"] == ["shared-drive"]
+    assert drive.files[d.drive_folder_id]["name"] == "P-%04d — Water well" % d.id
+    category = drive.files[d.drive_folder_id]["parents"][0]
+    assert drive.files[category]["name"] == "1. Partner projects"
+    assert drive.files[category]["parents"] == ["shared-drive"]
     names = sorted(f["name"] for f in drive.in_folder(d.drive_folder_id))
-    assert names == ["Agreement", "Photos & videos", "Reports"]
+    assert names == ["1. Agreement", "2. Reports", "3. Photos & videos"]
 
     drive_folders.ensure_project_folders(db_session, d)
     assert (d.drive_folder_id, d.drive_media_folder_id,
             d.drive_reports_folder_id, d.drive_agreement_folder_id) == first
-    assert len(drive.files) == 4
+    assert len(drive.files) == 5        # the category folder, the project and its three
 
 
 def test_only_a_missing_subfolder_is_recreated(db_session, drive):
@@ -162,7 +164,7 @@ def test_only_a_missing_subfolder_is_recreated(db_session, drive):
     db_session.commit()
     drive_folders.ensure_project_folders(db_session, d)
     assert d.drive_folder_id == project
-    assert len(drive.files) == 5
+    assert len(drive.files) == 6
 
 
 def test_provisioning_skips_projects_not_yet_approved(db_session, drive):

@@ -24,7 +24,10 @@ const AdminMediaLibrary = () => {
   const { showError, showSuccess } = useToast()
   const { user } = useAuthStore()
   const selection = useMediaSelection()
-  const [tab, setTab] = useState<'all' | 'review'>('all')
+  // The dashboard links straight to the queue with ?tab=review. Read once from
+  // the address, not the router, so the page still renders on its own.
+  const [tab, setTab] = useState<'all' | 'review'>(() =>
+    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('tab') === 'review' ? 'review' : 'all')
   const [workspaces, setWorkspaces] = useState<Workspace[]>([])
   const [ownerId, setOwnerId] = useState<number | 'unassigned' | null>(null)
   // Projects first: people look for "the rice distribution photos", not for
@@ -84,7 +87,7 @@ const AdminMediaLibrary = () => {
       const data = await mediaLibraryApi.projects()
       setFolders(data.projects)
     } catch {
-      showError('Could not load projects.')
+      showError('Could not load the project folders.')
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -146,9 +149,9 @@ const AdminMediaLibrary = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="All Media"
+        title="All media"
         icon={Layers}
-        description="Every project folder, and the queue waiting on review."
+        description="Photos and videos of every partner project and donation appeal, and the ones waiting for review."
       />
 
       <div className="flex gap-1 border-b border-gray-200 overflow-x-auto">
@@ -172,7 +175,7 @@ const AdminMediaLibrary = () => {
       {/* Phones: the folder / people picker becomes a scrolling row above the grid. */}
       <div className="flex flex-col md:flex-row gap-4 md:gap-6 md:items-start">
         {tab === 'all' && (
-          <nav className="w-full md:w-56 md:shrink-0 space-y-3" aria-label="Browse media">
+          <nav className="w-full md:w-64 md:shrink-0 space-y-3" aria-label="Browse media">
             <div className="flex rounded-lg border border-gray-200 p-0.5 text-sm" role="group" aria-label="Browse by">
               {(['project', 'person'] as const).map((value) => (
                 <button key={value} type="button" aria-pressed={browseBy === value}

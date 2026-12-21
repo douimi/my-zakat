@@ -269,14 +269,14 @@ const AdminProgramCategories = () => {
         title="Program categories"
         icon={Layers}
         count={categories?.length}
-        description={'The categories in the "Our Work" section.'}
+        description="The categories of the public Programs page; each one groups programs."
         actions={
           <button
             onClick={() => setShowCreateModal(true)}
             className="btn-primary gap-2"
           >
             <Plus className="w-5 h-5" aria-hidden="true" />
-            Add Category
+            Add category
           </button>
         }
       />
@@ -677,7 +677,7 @@ const AdminProgramCategories = () => {
       {/* Create Category Modal */}
       <Modal
         open={showCreateModal}
-        title="Create New Category"
+        title="New category"
         size="lg"
         onClose={() => { if (!createMutation.isLoading) setShowCreateModal(false) }}
         footer={
@@ -855,7 +855,7 @@ const AdminProgramCategories = () => {
         isOpen={!!deleteConfirm}
         onClose={() => setDeleteConfirm(null)}
         onConfirm={confirmDeleteCategory}
-        title="Delete Category"
+        title="Delete category"
         message={deleteConfirm ? `Are you sure you want to delete "${deleteConfirm.categoryName}"? This action cannot be undone.` : ''}
         confirmText="Delete"
         cancelText="Cancel"

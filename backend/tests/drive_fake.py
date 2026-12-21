@@ -19,6 +19,8 @@ class FakeDrive:
         self.ids = itertools.count(1)
         self.fail_next = 0          # transient errors to raise on the next chunk calls
         self.chunk_calls = 0
+        self.updates = []           # file ids passed to update_file, in order
+        self.fail_update_ids = set()  # update_file raises for these ids
 
     def _new_id(self, prefix):
         return "%s%d" % (prefix, next(self.ids))
@@ -43,18 +45,39 @@ class FakeDrive:
         return self._public(self.files[file_id])
 
     def update_file(self, file_id, *, name=None, add_parent=None, remove_parents=None, trashed=None):
+        self.updates.append(file_id)
+        if file_id in self.fail_update_ids:
+            raise DriveError("backend error", status=503)
+        if file_id not in self.files:
+            raise DriveError("not found", status=404)
         f = self.files[file_id]
         if name is not None:
             f["name"] = name
         if add_parent:
-            f["parents"] = [p for p in f["parents"] if p not in (remove_parents or [])] + [add_parent]
+            kept = [p for p in f["parents"] if p not in (remove_parents or []) and p != add_parent]
+            if len(kept) >= 1:
+                raise DriveError("a Shared Drive item cannot have two parents", status=403)
+            f["parents"] = kept + [add_parent]
         if trashed is not None:
             f["trashed"] = trashed
         return self._public(f)
 
-    def move(self, file_id, new_parent_id):
-        return self.update_file(file_id, add_parent=new_parent_id,
-                                remove_parents=list(self.files[file_id]["parents"]))
+    def rename(self, file_id, name):
+        return self.update_file(file_id, name=name)
+
+    def move(self, file_id, new_parent_id, *, name=None):
+        current = self.get_file(file_id)["parents"]
+        if current == [new_parent_id]:
+            return self.update_file(file_id, name=name) if name is not None else self.get_file(file_id)
+        return self.update_file(file_id, name=name, add_parent=new_parent_id,
+                                remove_parents=[p for p in current if p != new_parent_id])
+
+    def find_folder(self, name, parent_id):
+        for f in self.files.values():
+            if (f["name"] == name and parent_id in f["parents"] and not f["trashed"]
+                    and f["mimeType"] == drive_client.FOLDER_MIME):
+                return self._public(f)
+        return None
 
     def trash(self, file_id):
         return self.update_file(file_id, trashed=True)

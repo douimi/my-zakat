@@ -103,6 +103,34 @@ upload a file in chunks through a resumable session, read it back, trash both.
 Names are display only (`drive_folders.py` constants). The project folder's name is
 `Project <id> — <project name>`; the id prefix keeps it unique and sortable.
 
+**Superseded 2026-12-21 (migration 51).** Staff confused project proposals with
+fundraising projects, whose folders sat mixed in the root with overlapping numbers.
+The owner chose the names *Partner projects* (code `P-0007`, the proposal id) and
+*Donation appeals* (code `A-0003`, the fundraising project id), and this layout:
+
+```
+<root>/
+  1. Partner projects/
+    P-0007 — Water well, Khan Younis/
+      1. Agreement/
+      2. Reports/
+        Report 1/
+      3. Photos & videos/
+  2. Donation appeals/
+    A-0003 — Winter blankets/
+      Photos & videos/
+  3. Website/                 ← site_media_store.py (was "Website")
+```
+
+Folder name = `<code> — <name>`, whitespace-normalised, ≤ 120 characters, with
+`/ \ : |` turned into `-` and `* ? " < >` dropped. New folders are created in place.
+Existing ones are moved and renamed by id by the worker's `sync_site_to_drive` pass
+(`drive_folders.reorganise`, 10 projects and 10 appeals per pass), which stores a
+hash of the name and parent it applied (`drive_folder_applied`, `drive_paths.name_applied`)
+and afterwards touches only folders whose project name or appeal title changed.
+Events: `drive.folder_moved`, `drive.folder_renamed`. The codes are also in the
+admin API (`code` on proposals, fundraising projects and media-library folders).
+
 ## Data model (migration 46)
 
 - `project_proposals`: `drive_folder_id`, `drive_media_folder_id`,

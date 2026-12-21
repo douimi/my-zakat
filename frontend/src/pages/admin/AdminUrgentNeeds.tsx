@@ -210,10 +210,10 @@ const AdminUrgentNeeds = () => {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Urgent Needs"
+        title="Urgent needs"
         icon={AlertCircle}
         count={needs?.length}
-        description="Cause pages shown under Urgent Needs."
+        description="Emergency cause pages with a donate button, written in HTML. No goal or progress bar: for that, use a donation appeal."
         actions={newButton}
         help={
           <p>
@@ -299,7 +299,7 @@ const AdminUrgentNeeds = () => {
       {/* Create/Edit Form */}
       <Modal
         open={showForm}
-        title={editingId ? 'Edit Urgent Need' : 'Create New Urgent Need'}
+        title={editingId ? 'Edit urgent need' : 'New urgent need'}
         size="xl"
         onClose={closeForm}
         footer={

@@ -66,6 +66,7 @@ from media_library_upload import (
     store_processed_upload,
 )
 from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalVersion, User
+from project_codes import donation_appeal_code, partner_project_code
 from proposal_service import COMPLETED, FUNDED, REPORT_CHANGES_REQUESTED, REPORT_SUBMITTED
 from routers.s3_media import get_media_usage
 from s3_service import get_file_url
@@ -764,6 +765,11 @@ async def list_project_folders(
             "folder_id": (f"f{fundraising_project_id}" if fundraising_project_id is not None
                           else str(project_id) if project_id is not None else None),
             "kind": kind,                                  # proposal | fundraising | None
+            # "P-0007" for a partner project, "A-0003" for a donation appeal
+            # (their ids overlap); None for Unassigned.
+            "code": (donation_appeal_code(fundraising_project_id)
+                     if fundraising_project_id is not None
+                     else partner_project_code(project_id)),
             "project_id": project_id,
             "fundraising_project_id": fundraising_project_id,
             "name": name,

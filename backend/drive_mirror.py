@@ -5,6 +5,9 @@ Each pass, bounded so one slow pass never piles onto the next:
 
   1. closes resumable uploads whose Drive session can no longer be resumed;
   2. creates folders for approved-or-later projects that have none yet;
+  2b. keeps folders in the layout "1. Partner projects / 2. Donation appeals /
+     3. Website", renaming a folder when its project's name changes
+     (drive_folders.reorganise: only folders whose name or place differs);
   3. copies media library assets filed under a project into its
      "Photos & videos" folder — the original when one was kept (it is private
      and stays private: the Shared Drive is closed to links and outsiders),
@@ -210,6 +213,7 @@ def run_pass(db: Session) -> dict:
                      level=logging.ERROR, exc=exc, outcome=ev.OUTCOME_FAILURE,
                      reason=ev.REASON_DRIVE_ERROR)
         return counts  # Drive is likely down; the copies below would fail too.
+    counts["reorganised"] = drive_folders.reorganise(db)
     counts["assets"] = mirror_assets(db)
     counts["agreements"] = mirror_agreements(db)
     return counts

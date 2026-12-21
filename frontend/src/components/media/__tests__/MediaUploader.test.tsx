@@ -36,7 +36,7 @@ describe('MediaUploader', () => {
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
   })
 
-  it('offers fundraising projects next to proposals, and files under the one chosen', async () => {
+  it('offers partner projects and donation appeals by code, and files under the one chosen', async () => {
     vi.mocked(mediaLibraryApi.upload).mockResolvedValue({ id: 1 } as never)
     const folder = (folder_id: string, kind: 'proposal' | 'fundraising', name: string) => ({
       folder_id, kind, name, project_id: kind === 'proposal' ? Number(folder_id) : null,
@@ -47,8 +47,10 @@ describe('MediaUploader', () => {
     ]} />)
 
     const select = screen.getByLabelText('File under') as HTMLSelectElement
-    expect(screen.getByRole('group', { name: 'Fundraising projects' })).toHaveTextContent('Winter blankets')
-    expect(screen.getByRole('group', { name: 'Project proposals' })).toHaveTextContent('Water well')
+    expect(screen.getByRole('group', { name: 'Donation appeals' })).toHaveTextContent('A-0003 · Winter blankets')
+    expect(screen.getByRole('group', { name: 'Partner projects' })).toHaveTextContent('P-0007 · Water well')
+    // Same order as the Drive folders: 1. Partner projects, 2. Donation appeals.
+    expect(screen.getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual(['Partner projects', 'Donation appeals'])
     fireEvent.change(select, { target: { value: 'f3' } })
     fireEvent.change(screen.getByTestId('media-file-input'), { target: { files: [file('a.jpg')] } })
     await waitFor(() => expect(mediaLibraryApi.upload)

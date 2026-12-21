@@ -227,7 +227,7 @@ describe('MediaDetailDrawer', () => {
 
     const select = await screen.findByLabelText('Project')
     expect(select).toHaveValue('9')
-    expect(screen.getByRole('option', { name: 'Old project' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'P-0009 · Old project' })).toBeDisabled()
   })
 
   it('locks the project for an owner once the media is public', async () => {

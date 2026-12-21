@@ -3,6 +3,7 @@ import { UploadCloud, CheckCircle2, AlertCircle, WifiOff } from 'lucide-react'
 import { clsx } from 'clsx'
 import { mediaLibraryApi, type ProjectFolder } from '../../utils/mediaLibraryApi'
 import { folderIdOf } from '../../utils/mediaFolders'
+import { DONATION_APPEALS, PARTNER_PROJECTS, folderLabel, isAppealFolder } from '../../utils/projectCodes'
 import {
   fetchUploadMode, keepScreenOn, shrinkPhoto, staffMediaTransport, uploadFiles, type UploadMode,
 } from '../../utils/resumableUpload'
@@ -66,8 +67,8 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
   useEffect(() => { setTarget(projectId) }, [projectId])
 
   const fileable = (projects || []).filter((p) => folderIdOf(p) !== null && p.fileable)
-  const fundraising = fileable.filter((p) => p.kind === 'fundraising')
-  const proposals = fileable.filter((p) => p.kind !== 'fundraising')
+  const appeals = fileable.filter(isAppealFolder)
+  const partner = fileable.filter((p) => !isAppealFolder(p))
   // The open folder may not accept new media (its project changed status), and
   // the list may not have loaded yet. Either way the honest target is none —
   // which is also what the select displays — rather than a guaranteed 400.
@@ -160,17 +161,18 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
             className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
           >
             <option value="">No project (Unassigned)</option>
-            {fundraising.length > 0 && (
-              <optgroup label="Fundraising projects">
-                {fundraising.map((p) => (
-                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{p.name}</option>
+            {/* Same order as the Drive folders: 1. Partner projects, 2. Donation appeals. */}
+            {partner.length > 0 && (
+              <optgroup label={PARTNER_PROJECTS}>
+                {partner.map((p) => (
+                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{folderLabel(p)}</option>
                 ))}
               </optgroup>
             )}
-            {proposals.length > 0 && (
-              <optgroup label="Project proposals">
-                {proposals.map((p) => (
-                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{p.name}</option>
+            {appeals.length > 0 && (
+              <optgroup label={DONATION_APPEALS}>
+                {appeals.map((p) => (
+                  <option key={folderIdOf(p)} value={folderIdOf(p) as string}>{folderLabel(p)}</option>
                 ))}
               </optgroup>
             )}
@@ -224,7 +226,7 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
         <ul className="mt-3 space-y-2">
           {items.map((item, index) => (
             <li key={`${item.name}-${index}`} className="flex items-center gap-3 text-sm">
-              {item.state === 'done' && <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />}
+              {item.state === 'done' && <CheckCircle2 className="w-4 h-4 text-accent-600 shrink-0" />}
               {item.state === 'error' && <AlertCircle className="w-4 h-4 text-red-600 shrink-0" />}
               <span className="truncate max-w-[200px] text-gray-700">{item.name}</span>
               {item.state === 'uploading' && (
