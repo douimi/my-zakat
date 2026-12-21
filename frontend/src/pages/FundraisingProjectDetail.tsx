@@ -4,6 +4,9 @@
  *   - the project's photo, large (posters shown whole over a blurred copy of themselves)
  *   - beside it on desktop, a sticky card: raised of goal, progress, Donate
  *     (→ /donate?amount=…&project=<slug>), how a gift travels (GiftJourney compact)
+ *   - the impact report staff published, when there is one (what the project
+ *     achieved: summary, key figures, the report itself, collapsed after the
+ *     first paragraphs)
  *   - the story (the long text starts collapsed), the photos and videos from
  *     the field, the location when there is one
  *   - other projects
@@ -11,10 +14,12 @@
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Loader2, MapPin } from 'lucide-react'
+import { clsx } from 'clsx'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import GiftJourney from '../components/trust/GiftJourney'
 import FieldGallery from '../components/FieldGallery'
+import ImpactReportSection, { ImpactReportBadge } from '../components/ImpactReportSection'
 import { cleanLocation, repairText, tidyTitle } from '../components/CompletedProjectCard'
 import {
   FUNDRAISING_MESSAGES as FM, FundingProgress, ProjectStatusBadge, donateHrefFor, projectState,
@@ -158,6 +163,11 @@ const FundraisingProjectDetail = () => {
       >
         <div className="mt-4 flex flex-wrap items-center gap-2">
           <ProjectStatusBadge project={project} />
+          {detail.impact_report && (
+            <a href="#impact-report" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <ImpactReportBadge />
+            </a>
+          )}
         </div>
       </PageHeader>
 
@@ -172,12 +182,14 @@ const FundraisingProjectDetail = () => {
           )}
 
           {/* Side column: right after the photo on phones, sticky beside the story on desktop. */}
-          <aside className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+          <aside className={clsx('lg:col-start-2 lg:row-start-1', detail.impact_report ? 'lg:row-span-4' : 'lg:row-span-3')}>
             <div className="space-y-6 lg:sticky lg:top-24">
               {giveCard}
               <GiftJourney variant="compact" headingId="journey-side" className="hidden lg:block" />
             </div>
           </aside>
+
+          {detail.impact_report && <ImpactReportSection report={detail.impact_report} className="min-w-0 lg:col-start-1" />}
 
           <section aria-labelledby="about-title" className="min-w-0 lg:col-start-1">
             <h2 id="about-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.about)}</h2>

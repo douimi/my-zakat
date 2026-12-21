@@ -42,13 +42,14 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 from sqlalchemy.orm import Session
 
 import email_service
+import impact_report_service
 import proposal_service
 from auth_utils import PORTAL_TOKEN_MINUTES, create_portal_token, get_current_manager_or_admin
 from database import get_db
 from logging_config import get_logger, mask_email
 from agreement_pdf import render_agreement_pdf
 from marketing.compliance import is_suppressed
-from models import EmailOutbox, ProjectProposal, ProposalVersion, User
+from models import EmailOutbox, ImpactReport, ProjectProposal, ProposalVersion, User
 from proposal_pdf import render_proposal_pdf, safe_slug
 from proposal_service import (
     AgreementIncomplete,
@@ -297,6 +298,10 @@ async def list_proposals(
         items.append(
             proposal_service.serialize_for_admin(row, current, db=db, versions=versions)
         )
+    # "draft" | "published" | None, for the "Report published" badge on the row.
+    reports = impact_report_service.status_map(db, ImpactReport.project_id, [r.id for r in rows])
+    for item in items:
+        item["impact_report_status"] = reports.get(item["id"])
     return {"total": total, "items": items}
 
 

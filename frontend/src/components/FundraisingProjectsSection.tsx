@@ -8,7 +8,8 @@
  *     (figures that are zero or unknown are left out)
  *   - One action: Donate while it is open (pre-filled amount + project)
  *
- * When the project has published photos or videos, the title also opens the
+ * When the project has published photos or videos, or a published impact
+ * report (then an "Impact report" badge too), the title also opens the
  * project's page (/projects/<slug>) and the card says so; the Donate button
  * stays a separate link above it.
  *
@@ -19,6 +20,7 @@ import { ArrowRight, CalendarClock, CheckCircle2, Clock, HeartHandshake } from '
 import { clsx } from 'clsx'
 import { getStaticFileUrl } from '../utils/api'
 import { COMPLETED_MESSAGES, MediaCounts, repairText, tidyTitle } from './CompletedProjectCard'
+import { IMPACT_BADGE_MESSAGES, ImpactReportBadge } from './ImpactReportBadge'
 import { defineMessages, useFormat, useLocale, useT, type Message } from '../i18n'
 
 export const FUNDRAISING_MESSAGES = defineMessages({
@@ -84,6 +86,8 @@ export interface ProjectMedia {
   videos: number
   cover_url: string | null
   page: string
+  /** A published impact report is on its page (older servers: absent). */
+  has_impact_report?: boolean
 }
 
 // Card title link whose ::after covers the whole card, so the card opens the
@@ -255,6 +259,10 @@ export const ProjectCard = ({ project, media, layout = 'grid' }: {
   const { date } = useFormat()
   const state = projectState(project)
   const withMedia = !!media && media.photos + media.videos > 0
+  const withReport = !!media?.has_impact_report
+  // The page is worth opening for its photos and videos, or for its report.
+  const linked = withMedia || withReport
+  const cta = withMedia ? t(COMPLETED_MESSAGES.seePhotos) : t(IMPACT_BADGE_MESSAGES.readReport)
   const image = project.image_url || (media?.cover_url ? getStaticFileUrl(`${media.cover_url}?w=800`) : null)
   const title = tidyTitle(project.title)
   const summary = repairText(project.short_description)
@@ -286,10 +294,11 @@ export const ProjectCard = ({ project, media, layout = 'grid' }: {
       <div className={clsx('card-body', wide && 'md:w-1/2 md:p-8')}>
         {category && <p className="mb-1.5 truncate text-sm font-medium text-gray-600 rtl:text-right" dir="auto">{category}</p>}
         <h3 className={clsx('card-title leading-snug line-clamp-2 rtl:text-right', wide ? 'text-2xl' : 'text-xl')} dir="auto">
-          {withMedia ? (
+          {linked && media ? (
             <Link to={media.page} className={`hover:text-primary-700 ${STRETCHED_LINK}`}>{title}</Link>
           ) : title}
         </h3>
+        {withReport && <p className="mt-2"><ImpactReportBadge /></p>}
         {summary && (
           <p className={clsx('mt-2 text-gray-600 rtl:text-right', wide ? 'line-clamp-3' : 'line-clamp-1')} dir="auto">{summary}</p>
         )}
@@ -309,16 +318,16 @@ export const ProjectCard = ({ project, media, layout = 'grid' }: {
           {state === 'open' || state === 'urgent' ? (
             <>
               <Link to={donateHrefFor(project)} className={clsx('btn-primary', !wide && 'w-full')}>{t(M.donate)}</Link>
-              {withMedia && (
+              {linked && (
                 <p className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold text-primary-700" aria-hidden="true">
-                  {t(COMPLETED_MESSAGES.seePhotos)} <ArrowRight className="h-4 w-4" />
+                  {cta} <ArrowRight className="h-4 w-4" />
                 </p>
               )}
             </>
-          ) : withMedia ? (
+          ) : linked ? (
             // The title link (stretched over the card) is the real link.
             <p className="inline-flex items-center gap-1.5 font-semibold text-primary-700" aria-hidden="true">
-              {t(COMPLETED_MESSAGES.seePhotos)} <ArrowRight className="h-4 w-4" />
+              {cta} <ArrowRight className="h-4 w-4" />
             </p>
           ) : state === 'upcoming' ? (
             // Nothing to give to here yet, so the one action is the general fund.

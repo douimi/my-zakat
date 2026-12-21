@@ -629,6 +629,11 @@ class FundraisingProject(Base):
     # so the worker renames or moves it only when the title changed or it is
     # not yet under "2. Donation appeals". See drive_folders.reorganise.
     drive_folder_applied = Column(String(64), nullable=True)
+    # Where it took place and when it was finished (migration 52), shown on its
+    # card and page. Set for appeals created from a Drive folder of work
+    # already done (drive_filing.py); NULL for the others.
+    location = Column(String(200), nullable=True)
+    completed_on = Column(Date, nullable=True)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -1183,6 +1188,12 @@ class MediaImport(Base):
     asset_id = Column(Integer, ForeignKey("media_assets.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+    # Migration 52. From a Drive folder staff filed (source 'drive_folder'):
+    # the filing it came from, and whether the admin asked to publish at once
+    # rather than send it to the review queue.
+    filing_id = Column(Integer, ForeignKey("drive_folder_filings.id", ondelete="SET NULL"),
+                       nullable=True)
+    publish = Column(Boolean, nullable=False, default=False, server_default=text("false"))
 
 
 class DriveSyncState(Base):
@@ -1191,6 +1202,36 @@ class DriveSyncState(Base):
 
     id = Column(Integer, primary_key=True)
     page_token = Column(String(256), nullable=True)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class DriveFolderFiling(Base):
+    """A folder staff made by hand in the Drive's root, filed by an admin
+    under a project (migration 52). See drive_filing.py.
+
+    action: attach (it became the record's folder), merge (moved into the
+    record's "Photos & videos"), create (a new completed donation appeal).
+    The worker walks the folder once and queues its photos and videos as
+    media_imports rows (status pending -> scanning -> done | failed).
+    """
+    __tablename__ = "drive_folder_filings"
+
+    id = Column(Integer, primary_key=True, index=True)
+    folder_id = Column(String(128), nullable=False, index=True)
+    folder_name = Column(String(255), nullable=False)
+    action = Column(String(10), nullable=False)
+    proposal_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="SET NULL"), nullable=True)
+    fundraising_project_id = Column(Integer, ForeignKey("fundraising_projects.id", ondelete="SET NULL"),
+                                    nullable=True)
+    publish = Column(Boolean, nullable=False, default=False)
+    status = Column(String(20), nullable=False, default="pending")
+    attempts = Column(Integer, nullable=False, default=0)
+    images_queued = Column(Integer, nullable=False, default=0)
+    videos_queued = Column(Integer, nullable=False, default=0)
+    skipped = Column(Integer, nullable=False, default=0)
+    error = Column(Text, nullable=True)
+    created_by_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
     updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)
 
 
@@ -1563,3 +1604,63 @@ class MailMessage(Base):
     outbox_id = Column(Integer, ForeignKey("email_outbox.id", ondelete="SET NULL"), nullable=True)
     sent_by_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Impact reports (migration 53) — what a project achieved, for donors
+# ─────────────────────────────────────────────────────────────────────
+
+from sqlalchemy import CheckConstraint  # noqa: E402  (kept with the block that uses it)
+
+
+class ImpactReport(Base):
+    """The public account of what a project achieved, written by staff.
+
+    Not the partner's completion report (ProposalReport): that one is the
+    team's own account to MyZakat, private and reviewed. This one is what the
+    foundation tells donors, shown with the project on the public site once
+    published.
+
+    Exactly one target: a partner project (`project_id`, project_proposals) or
+    a donation appeal (`fundraising_project_id`, fundraising_projects), never
+    both, never neither; at most one report per target. The text is plain text
+    with blank lines between paragraphs, never HTML. The key figures are
+    optional, typed columns, so the site can hide what is empty or zero.
+    """
+    __tablename__ = "impact_reports"
+    __table_args__ = (
+        CheckConstraint(
+            "(project_id IS NULL) <> (fundraising_project_id IS NULL)",
+            name="ck_impact_reports_one_target",
+        ),
+        CheckConstraint("status IN ('draft', 'published')", name="ck_impact_reports_status"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    project_id = Column(Integer, ForeignKey("project_proposals.id", ondelete="CASCADE"),
+                        nullable=True, unique=True)
+    fundraising_project_id = Column(Integer, ForeignKey("fundraising_projects.id", ondelete="CASCADE"),
+                                    nullable=True, unique=True)
+
+    title = Column(String(200), nullable=False)
+    title_ar = Column(String(200), nullable=True)
+    summary = Column(String(600), nullable=True)
+    summary_ar = Column(String(600), nullable=True)
+    body = Column(Text, nullable=True)
+    body_ar = Column(Text, nullable=True)
+
+    # Key figures, each optional. people_unit is one of impact_report_service.PEOPLE_UNITS.
+    people_reached = Column(Integer, nullable=True)
+    people_unit = Column(String(20), nullable=True)
+    amount_spent_cents = Column(BigInteger, nullable=True)
+    delivered_on = Column(Date, nullable=True)
+    location = Column(String(200), nullable=True)
+
+    # draft | published. Only published reports leave the admin.
+    status = Column(String(20), nullable=False, default="draft")
+    published_at = Column(DateTime, nullable=True)
+
+    created_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    updated_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow, onupdate=datetime.utcnow)

@@ -21,12 +21,14 @@ class FakeDrive:
         self.chunk_calls = 0
         self.updates = []           # file ids passed to update_file, in order
         self.fail_update_ids = set()  # update_file raises for these ids
+        self.fail_list_ids = set()    # list_folder raises for these folder ids
+        self.list_calls = 0
 
     def _new_id(self, prefix):
         return "%s%d" % (prefix, next(self.ids))
 
     def _public(self, f):
-        out = {k: v for k, v in f.items() if k != "data"}
+        out = {k: v for k, v in f.items() if k not in ("data", "has_thumbnail")}
         if f.get("data") is not None:
             out["size"] = str(len(f["data"]))
             out["md5Checksum"] = hashlib.md5(bytes(f["data"])).hexdigest()
@@ -81,6 +83,41 @@ class FakeDrive:
 
     def trash(self, file_id):
         return self.update_file(file_id, trashed=True)
+
+    def add_file(self, name, parent_id, mime, data=b"x", thumbnail=True):
+        """A file staff put in Drive by hand (not through the site)."""
+        fid = self._new_id("file")
+        self.files[fid] = {"id": fid, "name": name, "mimeType": mime, "parents": [parent_id],
+                           "appProperties": {}, "trashed": False, "data": bytes(data),
+                           "has_thumbnail": thumbnail}
+        return self._public(self.files[fid])
+
+    def _listed(self, f):
+        out = self._public(f)
+        out.pop("has_thumbnail", None)
+        out.setdefault("createdTime", "2026-11-02T09:00:00.000Z")
+        out.setdefault("modifiedTime", "2026-11-03T10:00:00.000Z")
+        kind = "folders" if f["mimeType"] == drive_client.FOLDER_MIME else "file/d"
+        out["webViewLink"] = "https://drive.google.com/drive/%s/%s" % (kind, f["id"])
+        if f.get("has_thumbnail") and f["mimeType"].split("/")[0] in ("image", "video"):
+            out["thumbnailLink"] = "https://lh3.googleusercontent.com/thumb-%s=s220" % f["id"]
+        return out
+
+    def list_folder(self, folder_id, *, folders_only=False, limit=1000):
+        self.list_calls += 1
+        if folder_id in self.fail_list_ids:
+            raise DriveError("backend error", status=503)
+        items = [f for f in self.files.values()
+                 if folder_id in f["parents"] and not f["trashed"]
+                 and (not folders_only or f["mimeType"] == drive_client.FOLDER_MIME)]
+        items.sort(key=lambda f: (f["mimeType"] != drive_client.FOLDER_MIME, f["name"]))
+        return [self._listed(f) for f in items[:limit]]
+
+    def thumbnail_bytes(self, file_id, size=320):
+        f = self.files.get(file_id)
+        if f is None:
+            raise DriveError("not found", status=404)
+        return b"thumb:" + file_id.encode() if f.get("has_thumbnail") else None
 
     def start_resumable_upload(self, *, name, parent_id, content_type, size, app_properties=None):
         uri = "https://upload.example/session/%d" % next(self.ids)

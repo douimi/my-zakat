@@ -17,6 +17,11 @@ Either one may have photos and videos, completed or not: whatever an admin
 published from the media library under it (media_assets.project_id, or
 media_assets.fundraising_project_id). Only `status = 'public'` media is shown.
 
+Either one may also have an impact report (impact_reports, written by staff in
+the admin). Only a published one is shown: `has_impact_report` and its headline
+(`impact_report`: title, summary, both languages) on every list item, the whole
+report on the detail endpoints. A draft never appears here.
+
 A dossier holds an applicant's personal data (name, national ID, phone,
 address). None of it leaves this module. What is shown of a proposal comes from
 the funding agreement, which staff wrote and reviewed (title, location,
@@ -32,9 +37,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+import impact_report_service
 import proposal_service
 from database import get_db
-from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalAgreement
+from models import FundraisingProject, ImpactReport, MediaAsset, ProjectProposal, ProposalAgreement
 from routers.fundraising_projects import _serialize as serialize_fundraising, donated_map
 
 router = APIRouter()
@@ -102,6 +108,14 @@ def _serialize_media(assets: list[MediaAsset]) -> list[dict]:
 
 # ── The two kinds ────────────────────────────────────────────────────
 
+def _with_report(item: dict, report: Optional[ImpactReport], *, full: bool = False) -> dict:
+    """The published report on an item: its headline in a list, all of it on a page."""
+    short = impact_report_service.serialize_public_short(report)
+    item["has_impact_report"] = short is not None
+    item["impact_report"] = impact_report_service.serialize_public(report) if full else short
+    return item
+
+
 def _proposal_item(db: Session, dossier: ProjectProposal, stats: dict) -> dict:
     agreement = (db.query(ProposalAgreement)
                  .filter(ProposalAgreement.proposal_id == dossier.id).first())
@@ -145,12 +159,13 @@ def _fundraising_item(db: Session, project: FundraisingProject, stats: dict, don
         "key": "f%d" % project.id,
         "id": project.id,
         "title": project.title,
-        "location": None,
+        # Set for appeals made from a Drive folder of finished work (migration 52).
+        "location": project.location,
         "beneficiaries": None,
         "beneficiaries_label": None,
         "amount_usd": None,
         "completed": project.status == "completed",
-        "completed_at": None,
+        "completed_at": project.completed_on if project.status == "completed" else None,
         "photos": photos,
         "videos": videos,
         "cover_url": (_cover(db, MediaAsset.fundraising_project_id, project.id)
@@ -171,10 +186,14 @@ def _is_open(project: FundraisingProject, item: dict) -> bool:
 def _all_items(db: Session) -> list[dict]:
     proposal_stats = _media_stats(db, MediaAsset.project_id)
     fundraising_stats = _media_stats(db, MediaAsset.fundraising_project_id)
+    proposal_reports = impact_report_service.published_map(db, ImpactReport.project_id)
+    fundraising_reports = impact_report_service.published_map(db, ImpactReport.fundraising_project_id)
 
     dossiers = (db.query(ProjectProposal)
                 .filter(ProjectProposal.status.in_(PUBLIC_PROPOSAL_STATUSES)).all())
-    with_media = list(fundraising_stats)
+    # An archived appeal stays listed for what it has to show: photos, videos
+    # or a published impact report.
+    with_media = list(fundraising_stats) + list(fundraising_reports)
     projects = (db.query(FundraisingProject)
                 .filter(FundraisingProject.is_active.is_(True)
                         | FundraisingProject.id.in_(with_media or [0])).all())
@@ -189,14 +208,15 @@ def _all_items(db: Session) -> list[dict]:
 
     ranked = []
     for d in dossiers:
-        item = _proposal_item(db, d, proposal_stats.get(d.id, {}))
+        item = _with_report(_proposal_item(db, d, proposal_stats.get(d.id, {})), proposal_reports.get(d.id))
         if item["photos"] or item["videos"]:
             key = (0, newest(item["_latest"]), -d.id)
         else:
             key = (3 if item["completed"] else 2, newest(d.reviewed_at), -d.id)
         ranked.append((key, item))
     for p in projects:
-        item = _fundraising_item(db, p, fundraising_stats.get(p.id, {}), donated.get(p.id, (0, 0)))
+        item = _with_report(_fundraising_item(db, p, fundraising_stats.get(p.id, {}), donated.get(p.id, (0, 0))),
+                            fundraising_reports.get(p.id))
         if item["photos"] or item["videos"]:
             key = (0, newest(item["_latest"]), -p.id)
         elif _is_open(p, item):
@@ -229,12 +249,16 @@ async def get_fundraising(slug: str, db: Session = Depends(get_db)):
     if project is None:
         raise HTTPException(status_code=404, detail="Project not found")
     assets = _published(db, MediaAsset.fundraising_project_id, project.id)
+    report = impact_report_service.for_donation_appeal(db, project.id)
+    if report is not None and report.status != impact_report_service.PUBLISHED:
+        report = None
     # An archived project stays reachable only for what it has to show.
-    if not project.is_active and not assets:
+    if not project.is_active and not assets and report is None:
         raise HTTPException(status_code=404, detail="Project not found")
     stats = {"image": sum(a.media_type == "image" for a in assets),
              "video": sum(a.media_type == "video" for a in assets)}
     out = _fundraising_item(db, project, stats, donated_map(db, [project.id]).get(project.id, (0, 0)))
+    _with_report(out, report, full=True)
     out.pop("_latest", None)
     out["media"] = _serialize_media(assets)
     return out
@@ -251,6 +275,7 @@ async def get_proposal(project_id: int, db: Session = Depends(get_db)):
     stats = {"image": sum(a.media_type == "image" for a in assets),
              "video": sum(a.media_type == "video" for a in assets)}
     out = _proposal_item(db, dossier, stats)
+    _with_report(out, impact_report_service.for_partner_project(db, dossier.id), full=True)
     out.pop("_latest", None)
     out["media"] = _serialize_media(assets)
     return out

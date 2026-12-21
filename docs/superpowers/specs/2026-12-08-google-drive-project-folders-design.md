@@ -302,6 +302,38 @@ some, in bulk; a finished project's page shows them.
   the dossiers linked to it (`project_proposals.fundraising_project_id`,
   migration 48, set in the admin project form).
 
+## Folders made by hand in the root (added 2026-12-21, migration 52)
+
+Staff created folders directly in the Drive's root for projects already done,
+which the site knew nothing about. Admin page **Projects › Drive folders to
+file** (`/admin/drive-folders`, admin only; `drive_filing.py`,
+`routers/drive_filing.py`):
+
+- **List** (`GET /api/drive-folders/unfiled`): folders directly in the root
+  that the site does not follow (not a category folder, not in `drive_paths`,
+  not a project/appeal/report folder, not filed before, not made by the site),
+  with dates, a Drive link, photo/video counts (recursive, stops at 500, 6
+  levels, 40 subfolders) and up to 4 previews proxied through the API
+  (`/unfiled/thumbnails/{file_id}`, only files the list showed). Cached 2 min.
+  Files lying directly in the root are counted only.
+- **File** (`POST /api/drive-folders/unfiled/{folder_id}/file`):
+  `{"attach_to": "P-0007" | "A-0003"}` makes it the record's folder (record
+  without a folder only, partner projects from approval on; otherwise 409
+  `reason=has_folder`), and `reorganise` moves and renames it like any folder
+  with no layout signature; `{"attach_to": …, "merge": true}` moves it whole
+  into the record's Photos & videos; `{"create": {title, short_description,
+  location?, completed_on?, spent_usd?}}` creates a **completed** donation
+  appeal (goal = amount spent, or 0: no progress bar) and attaches it.
+  `"publish": true` publishes the photos instead of sending them to review.
+- **Import**: a `drive_folder_filings` row; `scan_pending` (worker pass, and
+  once right after the filing) queues every photo and video of the tree as
+  `media_imports` (`source='drive_folder'`, up to 3000 per filing), skipping
+  Drive files already imported or already an asset; `media_imports.py` does
+  the rest. The originals stay in staff's folder: deleting or refiling the
+  asset never moves or trashes them (`drive_mirror.is_kept_file`).
+- Event `drive.folder_filed` (`step=filed|scanned`); failures
+  `drive.sync_failed reason=drive_error`.
+
 ## Phase 2 — Drive → site
 
 The worker polls the Changes API every 2 minutes for the Shared Drive

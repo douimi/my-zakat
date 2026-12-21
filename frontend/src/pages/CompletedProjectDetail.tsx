@@ -1,6 +1,7 @@
 /**
  * One project carried out by a field team (/completed-projects/<id>), completed
- * or under way. The proof comes first: the photos and videos the team sent.
+ * or under way. The proof comes first: the impact report staff published, when
+ * there is one, then the photos and videos the team sent.
  * Beside them, the facts staff reviewed: where, for how many people, the
  * funding, and when it was completed. Then other projects.
  */
@@ -11,6 +12,7 @@ import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import GiftJourney from '../components/trust/GiftJourney'
 import FieldGallery from '../components/FieldGallery'
+import ImpactReportSection, { ImpactReportBadge } from '../components/ImpactReportSection'
 import { ProgressTag, cleanLocation, tidyTitle, useBeneficiaries } from '../components/CompletedProjectCard'
 import { ProjectItemGrid } from '../components/OurProjectsSection'
 import {
@@ -115,22 +117,32 @@ const CompletedProjectDetail = () => {
         crumbLabel={shortCrumb}
         title={<span dir="auto">{title}</span>}
       >
-        <div className="mt-4"><ProgressTag completed={project.completed} /></div>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <ProgressTag completed={project.completed} />
+          {project.impact_report && (
+            <a href="#impact-report" className="rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary-500">
+              <ImpactReportBadge className="shadow-sm" />
+            </a>
+          )}
+        </div>
       </PageHeader>
 
       <div className="section !pt-8 sm:!pt-12">
         <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
-          <section aria-labelledby="field-title" className="min-w-0">
-            <h2 id="field-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.fromTheField)}</h2>
-            {project.media.length > 0 ? (
-              <>
-                <p className="mt-2 mb-5 text-gray-600">{t(M.fromTheFieldLead)}</p>
-                <FieldGallery items={project.media} />
-              </>
-            ) : (
-              <p className="mt-3 rounded-2xl border border-dashed border-sand-300 bg-sand-50 p-6 text-gray-700">{t(M.noMedia)}</p>
-            )}
-          </section>
+          <div className="min-w-0 space-y-12">
+            <ImpactReportSection report={project.impact_report} />
+            <section aria-labelledby="field-title" className="min-w-0">
+              <h2 id="field-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.fromTheField)}</h2>
+              {project.media.length > 0 ? (
+                <>
+                  <p className="mt-2 mb-5 text-gray-600">{t(M.fromTheFieldLead)}</p>
+                  <FieldGallery items={project.media} />
+                </>
+              ) : (
+                <p className="mt-3 rounded-2xl border border-dashed border-sand-300 bg-sand-50 p-6 text-gray-700">{t(M.noMedia)}</p>
+              )}
+            </section>
+          </div>
 
           <aside className="space-y-6">
             {facts.length > 0 && (

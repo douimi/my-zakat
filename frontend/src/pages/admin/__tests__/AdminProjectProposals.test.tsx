@@ -362,6 +362,32 @@ describe('AdminProjectProposals - the reworked list', () => {
     expect(screen.queryByText('New')).not.toBeInTheDocument()
     expect(screen.queryByText(/Changed/)).not.toBeInTheDocument()
   })
+
+  it('says on the row when its impact report is published', async () => {
+    mockList([
+      lifecycleRow('completed', { has_report: true, impact_report_status: 'published' }),
+      { ...lifecycleRow('funded'), id: 31, project_name: 'Winter Clothes' },
+    ])
+    renderPage()
+    expect(await screen.findByText('Report published')).toBeInTheDocument()
+    expect(screen.getAllByText('Report published')).toHaveLength(1)
+  })
+
+  it('opens the impact report from the drawer once the project is approved', async () => {
+    const user = userEvent.setup()
+    const fetchMock = vi.fn(async (url: string) => ({
+      ok: true,
+      json: async () => (String(url).includes('/impact-report')
+        ? { exists: false, report: null }
+        : { items: [lifecycleRow('completed', { has_report: true })], total: 1 }),
+    }))
+    vi.stubGlobal('fetch', fetchMock)
+    renderPage()
+    await user.click(await screen.findByText(/Community Water Well/))
+    await user.click(screen.getByRole('tab', { name: 'Impact report' }))
+    expect(await screen.findByRole('button', { name: 'Write the impact report' })).toBeInTheDocument()
+    expect(fetchMock.mock.calls.some(([u]) => String(u).endsWith('/api/project-proposals/2/impact-report'))).toBe(true)
+  })
 })
 
 describe('AdminProjectProposals - resending the status email', () => {

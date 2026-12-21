@@ -20,7 +20,9 @@ from routers import auth, admin, donations, events, stories, contact, testimonia
 from routers import sponsorship_public, sponsorship_portal, sponsorship_admin
 from routers import mail as mail_router
 from routers import drive_uploads as drive_uploads_router
+from routers import drive_filing as drive_filing_router
 from routers import field_projects
+from routers import impact_reports as impact_reports_router
 
 # Check if running in test mode
 TESTING_MODE = os.getenv("TESTING", "false").lower() == "true"
@@ -245,9 +247,14 @@ app.include_router(marketing_segments.router, prefix="/api/marketing", tags=["ma
 app.include_router(marketing_campaigns.router, prefix="/api/marketing", tags=["marketing-campaigns"])
 app.include_router(proposal_portal.router, prefix="/api/project-proposals/portal", tags=["proposal-portal"])
 app.include_router(drive_uploads_router.router, prefix="/api/drive-uploads", tags=["drive-uploads"])
+# Folders staff made by hand in the Drive's root, filed from the admin (drive_filing.py).
+app.include_router(drive_filing_router.router, prefix="/api/drive-folders", tags=["drive-folders"])
 app.include_router(project_proposals.router, prefix="/api/project-proposals", tags=["project-proposals"])
 app.include_router(fundraising_projects.router, prefix="/api/fundraising-projects", tags=["fundraising-projects"])
 app.include_router(field_projects.router, prefix="/api/field-projects", tags=["field-projects"])
+# Impact reports, beside each kind of project with that kind's roles (routers/impact_reports.py).
+app.include_router(impact_reports_router.partner_router, prefix="/api/project-proposals", tags=["impact-reports"])
+app.include_router(impact_reports_router.appeal_router, prefix="/api/fundraising-projects", tags=["impact-reports"])
 app.include_router(tracking.router, prefix="/api/tracking", tags=["tracking"])
 app.include_router(nisab.router, prefix="/api/nisab", tags=["nisab"])
 # Sponsorship. The public router's prefix is the parent of the other two, so

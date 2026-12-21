@@ -10,7 +10,7 @@ Admin (requires admin):
 """
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -21,7 +21,8 @@ from sqlalchemy.orm import Session
 from auth_utils import get_current_admin
 from database import get_db
 from logging_config import get_logger
-from models import Donation, FundraisingProject, User
+import impact_report_service
+from models import Donation, FundraisingProject, ImpactReport, User
 from project_codes import donation_appeal_code
 
 logger = get_logger(__name__)
@@ -87,9 +88,18 @@ def _serialize(p: FundraisingProject, donated: tuple[int, int] = (0, 0)) -> dict
         "is_active": p.is_active,
         "is_featured": p.is_featured,
         "category": p.category,
+        "location": p.location,
+        "completed_on": p.completed_on,
         "created_at": p.created_at,
         "updated_at": p.updated_at,
     }
+
+
+def _check_goal(goal_cents: int | None, status_value: str | None) -> None:
+    """A goal is required, except on a completed appeal (nothing left to raise)."""
+    if (goal_cents or 0) <= 0 and status_value != "completed":
+        raise HTTPException(status_code=400, detail="Give a goal greater than 0, "
+                                                    "or mark the appeal completed.")
 
 
 def _to_cents(value: float | None) -> int | None:
@@ -106,7 +116,9 @@ class ProjectCreate(BaseModel):
     short_description: str = Field(min_length=1)
     description: Optional[str] = None
     image_url: Optional[str] = None
-    goal_amount: float = Field(gt=0)
+    # 0 only for a completed appeal (see _check_goal): one created from work
+    # already done has nothing left to raise, and shows no progress bar.
+    goal_amount: float = Field(ge=0)
     spent_amount: float = Field(default=0, ge=0)
     currency: str = Field(default="USD", pattern=r"^[A-Z]{3}$")
     suggested_donation: Optional[float] = Field(default=None, gt=0)
@@ -117,6 +129,8 @@ class ProjectCreate(BaseModel):
     is_active: bool = True
     is_featured: bool = False
     category: Optional[str] = Field(default=None, max_length=100)
+    location: Optional[str] = Field(default=None, max_length=200)
+    completed_on: Optional[date] = None
 
 
 class ProjectUpdate(BaseModel):
@@ -125,7 +139,7 @@ class ProjectUpdate(BaseModel):
     short_description: Optional[str] = None
     description: Optional[str] = None
     image_url: Optional[str] = None
-    goal_amount: Optional[float] = Field(default=None, gt=0)
+    goal_amount: Optional[float] = Field(default=None, ge=0)
     spent_amount: Optional[float] = Field(default=None, ge=0)
     currency: Optional[str] = Field(default=None, pattern=r"^[A-Z]{3}$")
     suggested_donation: Optional[float] = Field(default=None, ge=0)
@@ -136,6 +150,8 @@ class ProjectUpdate(BaseModel):
     is_active: Optional[bool] = None
     is_featured: Optional[bool] = None
     category: Optional[str] = None
+    location: Optional[str] = Field(default=None, max_length=200)
+    completed_on: Optional[date] = None
 
 
 class SpentAdjust(BaseModel):
@@ -207,7 +223,10 @@ async def list_admin(
         .all()
     )
     donated = donated_map(db, [p.id for p in rows])
-    return [_serialize(p, donated.get(p.id, (0, 0))) for p in rows]
+    # "draft" | "published" | None, for the "Report published" badge on the card.
+    reports = impact_report_service.status_map(db, ImpactReport.fundraising_project_id, [p.id for p in rows])
+    return [dict(_serialize(p, donated.get(p.id, (0, 0))), impact_report_status=reports.get(p.id))
+            for p in rows]
 
 
 @router.get("/{project_id}")
@@ -230,6 +249,7 @@ async def create_project(
 ):
     if db.query(FundraisingProject).filter(FundraisingProject.slug == payload.slug).first():
         raise HTTPException(status_code=400, detail="A project with this slug already exists")
+    _check_goal(_to_cents(payload.goal_amount), payload.status)
     p = FundraisingProject(
         title=payload.title,
         slug=payload.slug,
@@ -247,6 +267,8 @@ async def create_project(
         is_active=payload.is_active,
         is_featured=payload.is_featured,
         category=payload.category,
+        location=payload.location,
+        completed_on=payload.completed_on,
         created_by=current_admin.id,
     )
     db.add(p)
@@ -287,6 +309,9 @@ async def update_project(
 
     for field, value in data.items():
         setattr(p, field, value)
+    touched = payload.model_dump(exclude_unset=True)
+    if "goal_amount" in touched or "status" in touched:
+        _check_goal(p.goal_cents, p.status)
     p.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(p)

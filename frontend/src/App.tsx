@@ -171,6 +171,7 @@ const AdminMarketingCampaigns = lazy(() => import('./pages/admin/AdminMarketingC
 const AdminMarketingWizard = lazy(() => import('./pages/admin/AdminMarketingWizard'))
 
 const AdminFundraisingProjects = lazy(() => import('./pages/admin/AdminFundraisingProjects'))
+const AdminDriveFoldersToFile = lazy(() => import('./pages/admin/AdminDriveFoldersToFile'))
 
 const AdminCampaignAnalytics = lazy(() => import('./pages/admin/AdminCampaignAnalytics'))
 
@@ -518,6 +519,7 @@ function App() {
                 <Route path="sponsorship/transfers" element={<AdminSponsorshipTransfers />} />
 
                 <Route path="fundraising-projects" element={<AdminFundraisingProjects />} />
+                <Route path="drive-folders" element={<AdminDriveFoldersToFile />} />
 
                 <Route path="marketing-campaigns/:campaignId/analytics" element={<AdminCampaignAnalytics />} />
 

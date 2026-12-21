@@ -21,6 +21,7 @@ import LoadingBlock from '../../components/admin/LoadingBlock'
 import PageHeader from '../../components/admin/PageHeader'
 import CodeBadge from '../../components/admin/CodeBadge'
 import ProjectKindsHelp from '../../components/admin/ProjectKindsHelp'
+import ImpactReportPanel, { ImpactReportStatusBadge, type ImpactReportStatus } from '../../components/admin/ImpactReportPanel'
 import { PARTNER_PROJECTS, matchesCode, partnerProjectCode } from '../../utils/projectCodes'
 import { clsx } from 'clsx'
 import { useAuthStore } from '../../store/authStore'
@@ -96,6 +97,8 @@ interface Proposal {
   submitted_ip: string | null
   submitted_at: string
   updated_at: string
+  /** Its impact report for donors: null when there is none (older servers: absent). */
+  impact_report_status?: ImpactReportStatus | null
 }
 
 const STATUS_BADGE: Record<string, string> = {
@@ -418,7 +421,7 @@ const AdminProjectProposals = () => {
   const [preview, setPreview] = useState<PreviewFile | null>(null)
   const [openingFile, setOpeningFile] = useState<number | null>(null)
   const [resending, setResending] = useState(false)
-  type DrawerTab = 'dossier' | 'report' | 'agreement' | 'history' | 'emails'
+  type DrawerTab = 'dossier' | 'report' | 'agreement' | 'impact' | 'history' | 'emails'
   const [tab, setTab] = useState<DrawerTab>('dossier')
   // Past approval the funds left under these terms; the server refuses edits.
   const agreementLocked = !!selected && selected.status !== 'approved'
@@ -953,6 +956,7 @@ const AdminProjectProposals = () => {
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
                           <CodeBadge code={partnerProjectCode(r.id, r.code)} />
                           {r.version_count > 1 && <span>v{r.current_version_no}</span>}
+                          <ImpactReportStatusBadge status={r.impact_report_status} />
                         </div>
                       </div>
                     </div>
@@ -1116,6 +1120,8 @@ const AdminProjectProposals = () => {
                 ['history', `Versions (${selected.version_count})`, true],
                 ['agreement', 'Agreement', AGREEMENT_STATUSES.has(selected.status)],
                 ['report', 'Report', selected.has_report || REPORT_STATUSES.has(selected.status)],
+                // Public from approval onwards, like the project itself.
+                ['impact', 'Impact report', AGREEMENT_STATUSES.has(selected.status) || !!selected.impact_report_status],
                 ['emails', 'Emails', true],
               ] as [DrawerTab, string, boolean][])
                 // Every tab is always there, so nothing seems to come and go.
@@ -1631,6 +1637,32 @@ const AdminProjectProposals = () => {
                       </div>
                       </>)}
                     </>
+                  )}
+                </Section>
+              )}
+
+              {/* The impact report for donors: shown with the project on the
+                  public site once published. The project is public from
+                  approval onwards, so that is when the report can be written. */}
+              {tab === 'impact' && (
+                <Section title="Impact report">
+                  {!AGREEMENT_STATUSES.has(selected.status) && !selected.impact_report_status ? (
+                    <EmptyTab>
+                      {selected.status === 'rejected'
+                        ? 'This application was declined, so it has no impact report.'
+                        : 'The impact report is written once the project is approved: it tells donors what the project achieved, on its public page.'}
+                    </EmptyTab>
+                  ) : (
+                    <ImpactReportPanel
+                      key={selected.id}
+                      target="partner"
+                      projectId={selected.id}
+                      projectTitle={selected.project_name}
+                      onStatusChange={(status) => {
+                        setRows((prev) => prev.map((r) => (r.id === selected.id ? { ...r, impact_report_status: status } : r)))
+                        setSelected((prev) => (prev && prev.id === selected.id ? { ...prev, impact_report_status: status } : prev))
+                      }}
+                    />
                   )}
                 </Section>
               )}

@@ -182,11 +182,15 @@ DRIVE_SYNC_FAILED = "drive.sync_failed"              # a worker pass could not r
 # name changed. Each carries folder= (project | fundraising | website).
 DRIVE_FOLDER_MOVED = "drive.folder_moved"
 DRIVE_FOLDER_RENAMED = "drive.folder_renamed"
+# An admin filed a folder staff had made by hand in the Drive's root under a
+# project (drive_filing.py). Carries action= (attach | merge | create) and the
+# record's code; its photos and videos then arrive as drive.mirrored.
+DRIVE_FOLDER_FILED = "drive.folder_filed"
 
 DRIVE_EVENTS = (
     DRIVE_FOLDER_CREATED, DRIVE_UPLOAD_STARTED, DRIVE_UPLOAD_COMPLETED,
     DRIVE_UPLOAD_REJECTED, DRIVE_UPLOAD_FAILED, DRIVE_MIRRORED, DRIVE_SYNC_FAILED,
-    DRIVE_FOLDER_MOVED, DRIVE_FOLDER_RENAMED,
+    DRIVE_FOLDER_MOVED, DRIVE_FOLDER_RENAMED, DRIVE_FOLDER_FILED,
 )
 
 # ---------------------------------------------------------------------------

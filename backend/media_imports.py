@@ -192,8 +192,15 @@ def process_one(db: Session, row: MediaImport) -> bool:
         asset.fundraising_project_id = None if row.proposal_id else row.fundraising_project_id
         asset.owner_id = row.owner_id
         asset.drive_file_id = row.drive_file_id
-        asset.source = "portal" if row.source == "portal" else "site"
+        # 'drive': found in a folder staff made in Drive (drive_filing.py).
+        asset.source = {"portal": "portal", "drive_folder": "drive"}.get(row.source, "site")
         asset.status = "submitted"
+        if row.publish:
+            # The admin who filed the folder chose "publish right away": that
+            # choice is their review, recorded as such.
+            asset.status = "public"
+            asset.reviewed_by_id = row.owner_id
+            asset.reviewed_at = datetime.utcnow()
         asset.tags = []
         db.add(asset)
         db.flush()
@@ -203,7 +210,7 @@ def process_one(db: Session, row: MediaImport) -> bool:
         db.commit()
         logger.event(ev.DRIVE_MIRRORED, "a field photo or video is ready for review",
                      outcome=ev.OUTCOME_SUCCESS, import_id=row.id, asset_id=asset.id,
-                     proposal_id=row.proposal_id, kind=row.kind)
+                     proposal_id=row.proposal_id, kind=row.kind, published=bool(row.publish))
         return True
     except Exception as exc:
         db.rollback()

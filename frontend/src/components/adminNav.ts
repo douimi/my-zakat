@@ -34,6 +34,7 @@ import {
   Target,
   Home,
   Baby,
+  FolderInput,
   type LucideIcon,
 } from 'lucide-react'
 import type { Role } from '../store/authStore'
@@ -85,6 +86,12 @@ export const NAV: readonly NavEntry[] = [
       {
         kind: 'link', name: 'Donation appeals', href: '/admin/fundraising-projects', icon: Target,
         hint: 'Public pages with a goal donors give to',
+      },
+      // Admin only (not in ROLE_ALLOWED): files folders made by hand in the
+      // Drive's root under a project (routers/drive_filing.py).
+      {
+        kind: 'link', name: 'Drive folders to file', href: '/admin/drive-folders', icon: FolderInput,
+        hint: 'Folders made by hand in Google Drive',
       },
     ],
   },

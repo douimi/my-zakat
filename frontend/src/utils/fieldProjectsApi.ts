@@ -28,6 +28,32 @@ export interface ProjectItem {
   page: string
   /** Fundraising projects only: goal, raised, status, slug for the donation card. */
   fundraising: FundraisingProject | null
+  /** A published impact report exists (older servers: absent). */
+  has_impact_report?: boolean
+  /** Its headline, both languages; null when there is none. */
+  impact_report?: ImpactReportSummary | null
+}
+
+/** A published impact report's headline, as the list items carry it. */
+export interface ImpactReportSummary {
+  title: string
+  title_ar: string | null
+  summary: string | null
+  summary_ar: string | null
+  published_at: string | null
+}
+
+/** The whole published report, as the project pages carry it. Plain text: never HTML. */
+export interface PublicImpactReport extends ImpactReportSummary {
+  body: string | null
+  body_ar: string | null
+  people_reached: number | null
+  /** families | people | children | orphans | students | women | patients */
+  people_unit: string | null
+  amount_spent_cents: number | null
+  /** YYYY-MM-DD */
+  delivered_on: string | null
+  location: string | null
 }
 
 /** A proposal, as its card and page show it. */
@@ -35,6 +61,7 @@ export type CompletedProject = ProjectItem
 
 export interface ProjectDetail extends ProjectItem {
   media: FieldMedia[]
+  impact_report?: PublicImpactReport | null
 }
 export type CompletedProjectDetail = ProjectDetail
 

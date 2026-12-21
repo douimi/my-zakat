@@ -27,6 +27,7 @@ from __future__ import annotations
 import base64
 import json
 import os
+import re
 import threading
 from dataclasses import dataclass
 from typing import Any, Iterator, Optional
@@ -46,6 +47,10 @@ CHUNK_GRANULE = 256 * 1024
 # Fields asked for on every file we create or read, so callers get the size
 # and checksum Drive computed rather than trusting what was sent.
 FILE_FIELDS = "id,name,mimeType,size,md5Checksum,parents,trashed,appProperties"
+# Listing a folder for staff (drive_filing.py): also when, a link to open it in
+# Drive, and Drive's own preview of photos and videos.
+LIST_FIELDS = FILE_FIELDS + ",createdTime,modifiedTime,webViewLink,thumbnailLink"
+THUMBNAIL_MAX_BYTES = 2 * 1024 * 1024
 
 # (connect, read) seconds. A chunk of a few MiB to Google from the VPS takes
 # well under a second; the read timeout is generous for Drive's slow moments.
@@ -263,6 +268,63 @@ class DriveClient:
     def trash(self, file_id: str) -> dict:
         """Into the Drive trash: recoverable for 30 days, unlike a delete."""
         return self.update_file(file_id, trashed=True)
+
+    def list_folder(self, folder_id: str, *, folders_only: bool = False,
+                    limit: int = 1000) -> list[dict]:
+        """What is directly in `folder_id`, not trashed: at most `limit` items.
+
+        Each item has LIST_FIELDS (dates, a link staff can open, and a
+        thumbnail link Drive may give for photos and videos). Pages through
+        Drive's answer, 1000 at a time, until `limit`.
+        """
+        parent = folder_id.replace("\\", "\\\\").replace("'", "\\'")
+        q = f"'{parent}' in parents and trashed = false"
+        if folders_only:
+            q += f" and mimeType = '{FOLDER_MIME}'"
+        params = {
+            "q": q, "supportsAllDrives": "true", "includeItemsFromAllDrives": "true",
+            "fields": f"nextPageToken,files({LIST_FIELDS})",
+            "pageSize": str(max(1, min(1000, limit))), "orderBy": "folder,name",
+        }
+        if shared_drive_id():
+            params.update({"corpora": "drive", "driveId": shared_drive_id()})
+        items: list[dict] = []
+        while True:
+            response = self.session.get(f"{API}/files", params=params, timeout=TIMEOUT)
+            _check(response, "Listing a Drive folder")
+            body = response.json()
+            items.extend(body.get("files") or [])
+            token = body.get("nextPageToken")
+            if not token or len(items) >= limit:
+                return items[:limit]
+            params["pageToken"] = token
+
+    def thumbnail_bytes(self, file_id: str, size: int = 320) -> Optional[bytes]:
+        """The small preview Drive made of a photo or video, or None.
+
+        Fetched with the service account's session and handed to the admin
+        through our API: a thumbnail link only works for someone signed in to
+        Drive, and the public site never links to Drive at all.
+        """
+        from urllib.parse import urlparse
+
+        response = self.session.get(
+            f"{API}/files/{file_id}",
+            params={"supportsAllDrives": "true", "fields": "id,thumbnailLink"}, timeout=TIMEOUT)
+        _check(response, "Reading a Drive thumbnail link")
+        link = response.json().get("thumbnailLink")
+        if not link:
+            return None
+        host = (urlparse(link).hostname or "").lower()
+        if not (host.endswith(".googleusercontent.com") or host.endswith(".google.com")):
+            return None     # only ever fetch from Google
+        link = re.sub(r"=s\d+$", f"=s{int(size)}", link)
+        response = self.session.get(link, timeout=TIMEOUT)
+        if (response.status_code != 200
+                or not (response.headers.get("Content-Type") or "").startswith("image/")
+                or len(response.content) > THUMBNAIL_MAX_BYTES):
+            return None
+        return response.content
 
     # Resumable uploads ────────────────────────────────────────────────
 

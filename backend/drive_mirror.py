@@ -14,6 +14,10 @@ Each pass, bounded so one slow pass never piles onto the next:
      the web copy for assets uploaded before originals were kept;
   4. snapshots each issued funding agreement into "Agreement".
 
+Between 2b and 3 it also queues the photos and videos of folders staff made
+by hand in the Drive's root and an admin filed under a project
+(drive_filing.scan_pending), for media_imports.py to bring into the library.
+
 The database records each Drive id as soon as the copy exists, so a pass that
 is interrupted simply continues next time. Everything is a no-op when Drive is
 not configured.
@@ -49,11 +53,24 @@ def is_report_file(db: Session, file_id: str) -> bool:
         ProposalReportAttachment.drive_file_id == file_id).first() is not None
 
 
+def is_kept_file(db: Session, file_id: str) -> bool:
+    """A Drive file the site must leave where it is: a report attachment, or a
+    photo or video found in a folder staff made by hand and filed
+    (drive_filing.py) -- their folder, their original, never moved or trashed
+    because the media asset made from it was refiled or deleted."""
+    from models import MediaImport
+    if is_report_file(db, file_id):
+        return True
+    return db.query(MediaImport.id).filter(
+        MediaImport.drive_file_id == file_id,
+        MediaImport.source == "drive_folder").first() is not None
+
+
 def trash_quietly(file_id: str, db: Optional[Session] = None, **context) -> bool:
     """Put a file in the Drive trash; log instead of raising."""
     if not file_id or not drive_client.is_enabled():
         return False
-    if db is not None and is_report_file(db, file_id):
+    if db is not None and is_kept_file(db, file_id):
         return False
     try:
         drive_client.get_client().trash(file_id)
@@ -74,8 +91,8 @@ def follow_refile(db: Session, asset: MediaAsset) -> None:
     """
     if not asset.drive_file_id or not drive_client.is_enabled():
         return
-    if is_report_file(db, asset.drive_file_id):
-        return          # stays in its report's folder
+    if is_kept_file(db, asset.drive_file_id):
+        return          # stays in its report's (or staff's own) folder
     try:
         target = drive_folders.media_folder_for(db, asset)
         if target:
@@ -214,6 +231,14 @@ def run_pass(db: Session) -> dict:
                      reason=ev.REASON_DRIVE_ERROR)
         return counts  # Drive is likely down; the copies below would fail too.
     counts["reorganised"] = drive_folders.reorganise(db)
+    try:
+        import drive_filing
+        counts["filed_folders"] = drive_filing.scan_pending(db)
+    except Exception as exc:
+        db.rollback()
+        logger.event(ev.DRIVE_SYNC_FAILED, "could not queue the photos of filed Drive folders",
+                     level=logging.ERROR, exc=exc, outcome=ev.OUTCOME_FAILURE,
+                     reason=ev.REASON_DRIVE_ERROR)
     counts["assets"] = mirror_assets(db)
     counts["agreements"] = mirror_agreements(db)
     return counts

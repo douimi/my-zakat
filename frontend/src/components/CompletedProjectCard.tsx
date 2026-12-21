@@ -1,8 +1,9 @@
 /**
  * A project proposal carried out by a field team: its photo, a Completed or
  * In progress tag, where, for how many people, and when it was finished. When
- * it has published photos or videos the whole card opens its page, where they
- * are; otherwise it is a plain card with no link.
+ * it has published photos or videos, or a published impact report (then an
+ * "Impact report" badge too), the whole card opens its page, where they are;
+ * otherwise it is a plain card with no link.
  *
  * Also home to the display helpers every project view shares: titles typed in
  * capitals shown in sentence case, mis-encoded punctuation repaired, a
@@ -14,6 +15,7 @@ import { ArrowRight, Camera, CheckCircle2, Film, Hourglass, MapPin, Users } from
 import { getStaticFileUrl } from '../utils/api'
 import { hasMedia, type ProjectItem } from '../utils/fieldProjectsApi'
 import { defineMessages, useFormat, useT } from '../i18n'
+import { IMPACT_BADGE_MESSAGES, ImpactReportBadge } from './ImpactReportBadge'
 
 export const COMPLETED_MESSAGES = defineMessages({
   completedOn: { en: 'Completed {date}', ar: 'أُنجز في {date}' },
@@ -181,6 +183,10 @@ const CompletedProjectCard = ({ project }: { project: ProjectItem }) => {
   const { date, money } = useFormat()
   const beneficiaries = useBeneficiaries()
   const withMedia = hasMedia(project)
+  const withReport = !!project.has_impact_report
+  // The page is worth opening for its photos and videos, or for its report.
+  const linked = withMedia || withReport
+  const cta = withMedia ? t(M.seePhotos) : t(IMPACT_BADGE_MESSAGES.readReport)
   const title = tidyTitle(project.title)
   const location = cleanLocation(project.location)
   const people = beneficiaries(project.beneficiaries, project.beneficiaries_label)
@@ -204,7 +210,8 @@ const CompletedProjectCard = ({ project }: { project: ProjectItem }) => {
             <span className="truncate" dir="auto">{location}</span>
           </p>
         )}
-        <h3 className={`card-title text-xl leading-snug line-clamp-2 rtl:text-right ${withMedia ? 'group-hover:text-primary-700' : ''}`} dir="auto">{title}</h3>
+        <h3 className={`card-title text-xl leading-snug line-clamp-2 rtl:text-right ${linked ? 'group-hover:text-primary-700' : ''}`} dir="auto">{title}</h3>
+        {withReport && <p className="mt-2"><ImpactReportBadge /></p>}
         <ul className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-700">
           {people && (
             <li className="inline-flex items-center gap-1.5"><Users className="h-4 w-4 text-gray-500" aria-hidden="true" />{people}</li>
@@ -214,20 +221,20 @@ const CompletedProjectCard = ({ project }: { project: ProjectItem }) => {
         {project.completed && project.completed_at && (
           <p className="mt-2 text-sm text-gray-600">{t(M.completedOn, { date: date(project.completed_at, 'long') })}</p>
         )}
-        {withMedia && (
+        {linked && (
           <p className="mt-auto pt-5 inline-flex items-center gap-1.5 font-semibold text-primary-700">
-            {t(M.seePhotos)} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            {cta} <ArrowRight className="h-4 w-4" aria-hidden="true" />
           </p>
         )}
       </div>
     </>
   )
 
-  if (!withMedia) return <div className="card-media flex flex-col">{body}</div>
+  if (!linked) return <div className="card-media flex flex-col">{body}</div>
   return (
     <Link to={project.page}
       className="card-media group flex flex-col focus:outline-none focus-visible:ring-4 focus-visible:ring-primary-300"
-      aria-label={`${title}: ${t(M.seePhotos)}`}>
+      aria-label={withReport && withMedia ? `${title}: ${cta}, ${t(IMPACT_BADGE_MESSAGES.badge)}` : `${title}: ${cta}`}>
       {body}
     </Link>
   )
