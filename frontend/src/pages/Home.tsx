@@ -27,7 +27,7 @@ import type { DonationStats, Event, ProgramCategory, Story, Testimonial } from '
 import LazyVideo from '../components/LazyVideo'
 import VideoThumbnail, { PlayableVideo } from '../components/VideoThumbnail'
 import CampaignPopup from '../components/CampaignPopup'
-import OurProjectsSection from '../components/OurProjectsSection'
+import { OpenAppeals, FieldProjects } from '../components/home/HomeProjects'
 import TrustStrip from '../components/trust/TrustStrip'
 import GiftJourney from '../components/trust/GiftJourney'
 import HomeHero from '../components/home/HomeHero'
@@ -202,7 +202,14 @@ const Home = () => {
   const hasTestimonials = !!testimonials && testimonials.length > 0
   const hasEvents = !!upcomingEvents && upcomingEvents.length > 0
   const hasGallery = !!galleryItems && galleryItems.length > 0
-  const GROUNDS = ['section', 'section-alt'] as const
+  // The team at work, for "Who we are": the first gallery photo (not a video).
+  const teamPhoto = (() => {
+    const first = galleryItems?.map((item) => getMediaUrl(item.media_filename)).find((m) => !m.isVideo && m.url)
+    if (!first) return null
+    // Our upload server resizes on ?w=, absolute URL or not.
+    return first.url.includes('/api/uploads/') ? `${first.url}${first.url.includes('?') ? '&' : '?'}w=1000` : first.url
+  })()
+  const GROUNDS = ['section-alt', 'section'] as const
   let groundIndex = 0
   const nextGround = () => GROUNDS[groundIndex++ % 2]
   const storiesGround = hasStories ? nextGround() : 'section'
@@ -228,10 +235,10 @@ const Home = () => {
       </div>
 
       {/* Who we are, our mission, and the 100% promise. */}
-      <WhoWeAre className="section-alt" />
+      <WhoWeAre className="section-alt" photoUrl={teamPhoto} />
 
-      {/* Every project, proposals and fundraising, with its photos where there are some. */}
-      <OurProjectsSection />
+      {/* What you can still give to: open donation appeals. */}
+      <OpenAppeals className="section" />
 
       {/* Impact numbers (admin toggle: home_impact_enabled) */}
       {homeImpactEnabled && impactStats.length > 0 && (
@@ -253,9 +260,12 @@ const Home = () => {
       {/* The thread: you give, we deliver, you see the result. */}
       <GiftJourney headingId="home-journey-title" />
 
+      {/* What has been done: every project with photos or videos from the field. */}
+      <FieldProjects className="section" />
+
       {/* Programs */}
       {categories && categories.length > 0 && (
-        <section className="section" aria-labelledby="home-programs-title">
+        <section className="section-alt" aria-labelledby="home-programs-title">
           <div className="section-container">
             <SectionHead
               id="home-programs-title"
@@ -310,13 +320,13 @@ const Home = () => {
       )}
 
       {/* Monthly sponsorship: orphans and families. */}
-      <SponsorInvite categories={categories} className="section-alt" />
+      <SponsorInvite categories={categories} className="section" />
 
       {/* A monthly gift, at the amount the donor chooses. */}
-      <MonthlyGiving className="section" />
+      <MonthlyGiving className="section-alt" />
 
       {/* What zakat is, and the calculator. */}
-      <ZakatInvite className="section-alt" />
+      <ZakatInvite className="section" />
 
       {/* Stories */}
       {hasStories && (

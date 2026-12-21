@@ -45,7 +45,7 @@ const TrustStrip = ({ tone = 'light', className }: TrustStripProps) => {
       {items.map(({ Icon, text }) => (
         <li key={text} className="inline-flex items-center gap-2">
           <Icon aria-hidden="true" className={clsx('h-4 w-4 shrink-0', dark ? 'text-accent-400' : 'text-accent-700')} />
-          <span>{text}</span>
+          <span className="whitespace-nowrap">{text}</span>
         </li>
       ))}
     </ul>
