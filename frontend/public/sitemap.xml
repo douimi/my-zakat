@@ -14,6 +14,16 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://myzakat.org/how-we-work</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
+    <loc>https://myzakat.org/faq</loc>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://myzakat.org/donate</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

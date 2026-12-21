@@ -22,15 +22,15 @@ import clsx from 'clsx'
 /** Classes for a top-level item of the desktop navigation (link or dropdown trigger). */
 export const navItemClass = (active: boolean) =>
   clsx(
-    'inline-flex items-center gap-1 rounded-lg px-3 py-2 text-sm font-medium whitespace-nowrap transition-colors',
-    active ? 'text-primary-700 bg-primary-50' : 'text-gray-700 hover:text-primary-700 hover:bg-gray-50',
+    'inline-flex items-center gap-1 rounded-full px-3.5 py-2 text-[15px] font-medium whitespace-nowrap transition-colors',
+    active ? 'text-primary-900 bg-sand-100' : 'text-gray-700 hover:text-primary-900 hover:bg-sand-50',
   )
 
 /** Classes for a link inside a dropdown panel. */
 export const navPanelItemClass = (active: boolean) =>
   clsx(
     'mx-2 flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors',
-    active ? 'text-primary-700 bg-primary-50 font-semibold' : 'text-gray-700 hover:text-primary-700 hover:bg-gray-50',
+    active ? 'text-primary-900 bg-sand-100 font-semibold' : 'text-gray-700 hover:text-primary-900 hover:bg-sand-50',
   )
 
 interface NavDropdownProps {

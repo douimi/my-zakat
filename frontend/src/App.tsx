@@ -36,6 +36,12 @@ const Home = lazy(() => import('./pages/Home'))
 
 const About = lazy(() => import('./pages/About'))
 
+const HowWeWork = lazy(() => import('./pages/HowWeWork'))
+
+const Faq = lazy(() => import('./pages/Faq'))
+
+const NotFound = lazy(() => import('./pages/NotFound'))
+
 const Donate = lazy(() => import('./pages/Donate'))
 
 const DonationSuccess = lazy(() => import('./pages/DonationSuccess'))
@@ -328,6 +334,10 @@ function App() {
 
                 <Route path="about" element={<About />} />
 
+                <Route path="how-we-work" element={<HowWeWork />} />
+
+                <Route path="faq" element={<Faq />} />
+
                 <Route path="donate" element={<Donate />} />
 
                 <Route path="donation-success" element={<DonationSuccess />} />
@@ -415,6 +425,10 @@ function App() {
                 <Route path="my-requests" element={<MyRequests />} />
 
                 <Route path="my-sponsorships" element={<MySponsorships />} />
+
+                {/* Last: any other public URL gets a real "page not found", not an empty page. */}
+
+                <Route path="*" element={<NotFound />} />
 
               </Route>
 

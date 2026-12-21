@@ -1,6 +1,6 @@
 /**
- * /quick-links — the single "Guides and tools" index. Only real pages: the
- * empty Islamic Knowledge and Book of Duas pages are no longer listed.
+ * /quick-links: the single "Guides and tools" index. Only real pages: the
+ * Book of duas (not ready) is not listed.
  */
 import { Link } from 'react-router-dom'
 import { ArrowRight } from 'lucide-react'
@@ -11,24 +11,35 @@ import { C } from '../i18n/common'
 
 const M = defineMessages({
   seoDescription: {
-    en: 'Quick links to all MyZakat resources – Zakat calculators, donation page, programs, events, educational content, and more.',
-    ar: 'روابط سريعة إلى جميع موارد ماي زكاة: حاسبات الزكاة، وصفحة التبرع، والبرامج، والفعاليات، والمحتوى التعليمي، وغير ذلك.',
+    en: 'Every MyZakat calculator and guide in one place: zakat, nisab, zakat on gold, zakat al-fitr and kaffarah, plus ways to give.',
+    ar: 'جميع حاسبات MyZakat وأدلتها في مكان واحد: الزكاة، والنصاب، وزكاة الذهب، وزكاة الفطر، والكفارة، وطرق التبرع.',
   },
   title: { en: 'Guides and tools', ar: 'أدلة وأدوات' },
-  zakatGroup: { en: 'Zakat guides and calculators', ar: 'أدلة الزكاة وحاسباتها' },
+  lead: { en: 'Every calculator and guide on the site, in one place.', ar: 'جميع الحاسبات والأدلة في الموقع، في مكان واحد.' },
+  calculators: { en: 'Calculators', ar: 'الحاسبات' },
+  guides: { en: 'Guides', ar: 'الأدلة' },
   give: { en: 'Give', ar: 'العطاء' },
+  charity: { en: 'Charity in Islam', ar: 'العطاء في الإسلام' },
+  umrah: { en: 'Umrah guidelines', ar: 'إرشادات العمرة' },
 })
 
 const GROUPS: { title: Message; links: { name: Message; href: string }[] }[] = [
   {
-    title: M.zakatGroup,
+    title: M.calculators,
     links: [
       { name: C.zakatCalculator, href: '/zakat-calculator' },
-      { name: C.nisab, href: '/nisab' },
-      { name: C.zakatOnGold, href: '/zakat-on-gold' },
       { name: C.zakatAlFitrCalculator, href: '/zakat-al-fitr-calculator' },
       { name: C.kaffarahCalculator, href: '/kaffarah-calculator' },
+    ],
+  },
+  {
+    title: M.guides,
+    links: [
       { name: C.zakatEducation, href: '/zakat-education' },
+      { name: C.nisab, href: '/nisab' },
+      { name: C.zakatOnGold, href: '/zakat-on-gold' },
+      { name: M.charity, href: '/charity-in-islam' },
+      { name: M.umrah, href: '/umrah-guidelines' },
     ],
   },
   {
@@ -44,34 +55,34 @@ const GROUPS: { title: Message; links: { name: Message; href: string }[] }[] = [
 const QuickLinks = () => {
   const t = useT()
   return (
-    <div className="min-h-screen bg-white">
-      <SEOHead
-        title={t(C.quickLinks)}
-        description={t(M.seoDescription)}
-        canonicalPath="/quick-links"
-      />
-      <PageHeader title={t(M.title)} />
+    <div className="bg-white">
+      <SEOHead title={t(C.quickLinks)} description={t(M.seoDescription)} canonicalPath="/quick-links" />
+      <PageHeader title={t(M.title)} description={t(M.lead)} />
 
-      <div className="section-container py-10 sm:py-12">
-        <div className="max-w-3xl space-y-8">
-          {GROUPS.map((group) => (
-            <section key={group.title.en} aria-label={t(group.title)}>
-              <h2 className="eyebrow mb-3">{t(group.title)}</h2>
-              <ul className="divide-y divide-gray-200 rounded-xl border border-gray-200">
-                {group.links.map((link) => (
-                  <li key={link.href}>
-                    <Link
-                      to={link.href}
-                      className="flex items-center justify-between gap-4 px-5 py-3.5 font-medium text-gray-900 hover:bg-gray-50 transition-colors"
-                    >
-                      {t(link.name)}
-                      <ArrowRight className="w-4 h-4 text-primary-600 shrink-0" aria-hidden="true" />
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+      <div className="section">
+        <div className="section-container">
+          <div className="grid grid-cols-1 gap-8 md:grid-cols-3">
+            {GROUPS.map((group, index) => (
+              <section key={group.title.en} aria-labelledby={`quick-links-${index}`}>
+                <h2 id={`quick-links-${index}`} className="mb-3 font-heading text-xl font-semibold text-primary-950">
+                  {t(group.title)}
+                </h2>
+                <ul className="divide-y divide-gray-200 rounded-2xl border border-gray-200">
+                  {group.links.map((link) => (
+                    <li key={link.href}>
+                      <Link
+                        to={link.href}
+                        className="flex min-h-[44px] items-center justify-between gap-4 px-5 py-3.5 font-medium text-gray-900 transition-colors hover:bg-sand-50"
+                      >
+                        {t(link.name)}
+                        <ArrowRight className="h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
         </div>
       </div>
     </div>

@@ -85,3 +85,22 @@ describe('ProjectCard: upcoming projects (on /projects)', () => {
     expect(screen.getByRole('link', { name: 'Give where the need is greatest' })).toHaveAttribute('href', '/donate')
   })
 })
+
+describe('ProjectCard: figures', () => {
+  it('shows raised of goal and what is still needed', () => {
+    renderCard(project({ spent_amount: 400, remaining_amount: 600, progress_percent: 40 }))
+    expect(screen.getByText('$400 raised')).toBeInTheDocument()
+    expect(screen.getByText('$600 still needed')).toBeInTheDocument()
+    expect(screen.getByText('40% funded')).toBeInTheDocument()
+  })
+
+  it('hides zero figures: no "$0 raised", no "$0 still needed"', () => {
+    const { container } = renderCard(project({ spent_amount: 0, remaining_amount: 1000, progress_percent: 0 }))
+    expect(screen.getByText('Goal: $1,000')).toBeInTheDocument()
+    expect(container.textContent).not.toMatch(/\$0/)
+    cleanup()
+    const funded = renderCard(project({ spent_amount: 1000, remaining_amount: 0, progress_percent: 100 }))
+    expect(screen.getByText('Goal reached')).toBeInTheDocument()
+    expect(funded.container.textContent).not.toMatch(/still needed/)
+  })
+})

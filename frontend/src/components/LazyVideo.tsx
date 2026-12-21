@@ -107,7 +107,7 @@ const LazyVideo = ({
             />
           ) : (
             <div className="w-14 h-14 bg-white/90 rounded-full flex items-center justify-center" aria-hidden="true">
-              <Play className="w-7 h-7 text-primary-700 ms-1" />
+              <Play className="w-7 h-7 text-primary-700 translate-x-0.5" />
             </div>
           )}
         </div>
@@ -127,7 +127,7 @@ const LazyVideo = ({
           }}
         >
           <source src={src} type="video/mp4" />
-          Your browser does not support the video tag.
+          {t({ en: 'Your browser cannot play this video.', ar: 'متصفحك لا يدعم تشغيل هذا الفيديو.' })}
         </video>
       )}
     </div>

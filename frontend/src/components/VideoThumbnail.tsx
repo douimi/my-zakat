@@ -13,10 +13,13 @@ interface VideoThumbnailProps {
 const VideoThumbnail = ({ 
   videoSrc, 
   className = '', 
-  alt = 'Video thumbnail',
+  alt: altProp,
   poster,
   onThumbnailGenerated 
 }: VideoThumbnailProps) => {
+  const t = useT()
+  // Pass alt="" when the image is decorative (e.g. inside a labelled button).
+  const alt = altProp ?? t({ en: 'Video thumbnail', ar: 'صورة مصغّرة للفيديو' })
   const [thumbnailUrl, setThumbnailUrl] = useState<string | null>(poster || null)
   const [isGenerating, setIsGenerating] = useState(false)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -551,8 +554,9 @@ const VideoThumbnail = ({
 
       {/* Play icon overlay - always visible */}
       <div className="absolute inset-0 flex items-center justify-center bg-black/0 group-hover:bg-black/20 transition-colors duration-200 pointer-events-none" aria-hidden="true">
-        <div className="w-14 h-14 bg-white/90 rounded-full flex items-center justify-center shadow-md">
-          <Play className="w-7 h-7 text-primary-700 ml-1" />
+        <div className="w-14 h-14 bg-white/95 rounded-full flex items-center justify-center shadow-md transition-transform duration-200 group-hover:scale-105">
+          {/* Optical centring of the triangle: physical on purpose, a play mark never mirrors. */}
+          <Play className="w-7 h-7 text-primary-700 translate-x-0.5" />
         </div>
       </div>
     </div>

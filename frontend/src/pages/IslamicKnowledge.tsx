@@ -1,87 +1,113 @@
 /**
- * /islamic-knowledge — kept as a route, but no longer a "knowledge base".
+ * /islamic-knowledge: kept as a route, but no longer a "knowledge base".
  *
  * It used to show four unlinked cards promising content that does not exist.
- * It now points to the guides we actually publish. The route stays because it
- * is linked from outside; dropping it from the sitemap needs the owner's call.
+ * It now points to the guides we actually publish, and is the parent of the
+ * smaller guides (Charity in Islam, Umrah guidelines, Book of duas) in their
+ * breadcrumbs. The route stays because it is linked from outside.
  */
 import { Link } from 'react-router-dom'
-import { ArrowRight } from 'lucide-react'
+import { ArrowRight, BookOpen, Calculator, Coins, HeartHandshake, Scale, Wallet, Wheat } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import { defineMessages, useT } from '../i18n'
+import { C } from '../i18n/common'
 
 const M = defineMessages({
-  seoTitle: { en: 'Islamic Knowledge', ar: 'المعرفة الإسلامية' },
+  seoTitle: { en: 'Guides to giving', ar: 'أدلة العطاء' },
   seoDescription: {
-    en: 'Explore Islamic educational resources from MyZakat. Learn about Islamic principles, charitable giving, and spiritual growth through our curated content.',
-    ar: 'استكشف الموارد التعليمية الإسلامية في ماي زكاة، وتعرّف على مبادئ الإسلام وأحكام العطاء والارتقاء الروحي من خلال محتوى مختار بعناية.',
+    en: 'Short guides to zakat, the nisab, zakat on gold, zakat al-fitr, kaffarah and sadaqah, with calculators.',
+    ar: 'أدلة مختصرة في الزكاة والنصاب وزكاة الذهب وزكاة الفطر والكفارة والصدقة، مع حاسبات.',
   },
   title: { en: 'Guides to giving', ar: 'أدلة العطاء' },
-  lead: { en: 'Short, sourced guides to the giving we handle.', ar: 'أدلة مختصرة وموثّقة لأنواع العطاء التي نتولّاها.' },
-  basicsName: { en: 'Zakat basics', ar: 'أساسيات الزكاة' },
+  lead: {
+    en: 'Short, sourced guides to the kinds of giving we handle, each with a calculator where there is something to work out.',
+    ar: 'أدلة مختصرة وموثّقة لأنواع العطاء التي نتولّاها، ومع كلٍّ منها حاسبة حيث يلزم الحساب.',
+  },
+  basicsName: { en: 'Zakat explained', ar: 'دليل الزكاة' },
   basicsBlurb: {
     en: 'What zakat is, who owes it, on what, and who receives it.',
     ar: 'ما الزكاة، ومن تجب عليه، وفي أي الأموال تجب، ومن يستحقها.',
   },
-  nisabName: { en: 'Nisab today', ar: 'النصاب اليوم' },
+  nisabName: { en: 'The nisab today', ar: 'النصاب اليوم' },
   nisabBlurb: {
-    en: 'The current threshold at which zakat becomes due, and how it is worked out.',
+    en: 'The current threshold at which zakat is due, and how it is worked out.',
     ar: 'الحدّ الذي تجب عنده الزكاة في الوقت الحاضر، وكيف يُحسب.',
   },
   goldName: { en: 'Zakat on gold', ar: 'زكاة الذهب' },
   goldBlurb: {
-    en: 'Work out what is due on jewellery and bullion from its weight and purity.',
-    ar: 'احسب الزكاة الواجبة في الحُليّ والسبائك بحسب الوزن والعيار.',
+    en: 'What is due on jewelry, coins and bars, from their weight and karat.',
+    ar: 'الزكاة الواجبة في الحُليّ والعملات والسبائك بحسب الوزن والعيار.',
   },
-  fitrName: { en: 'Zakat al-Fitr', ar: 'زكاة الفطر' },
+  fitrName: { en: 'Zakat al-fitr', ar: 'زكاة الفطر' },
   fitrBlurb: {
-    en: 'The per-person charity due before the Eid prayer at the end of Ramadan.',
-    ar: 'الصدقة الواجبة عن كل فرد قبل صلاة العيد في ختام رمضان.',
+    en: 'The amount due for each person before the Eid prayer at the end of Ramadan.',
+    ar: 'المقدار الواجب عن كل فرد قبل صلاة العيد في ختام رمضان.',
   },
   kaffarahName: { en: 'Kaffarah', ar: 'الكفارة' },
   kaffarahBlurb: {
-    en: 'Expiation for a deliberately broken fast or oath, costed by the number of days.',
+    en: 'The expiation for a fast or an oath broken on purpose, worked out by the number of days.',
     ar: 'كفارة الإفطار المتعمَّد في رمضان أو الحنث في اليمين، محسوبة بعدد الأيام.',
+  },
+  charityName: { en: 'Charity in Islam', ar: 'العطاء في الإسلام' },
+  charityBlurb: {
+    en: 'Zakat and sadaqah: what each one is, and how they differ.',
+    ar: 'الزكاة والصدقة: ما كلٌّ منهما، وما الفرق بينهما.',
+  },
+  umrahName: { en: 'Umrah guidelines', ar: 'إرشادات العمرة' },
+  umrahBlurb: {
+    en: 'The four steps of umrah, and reminders before you travel.',
+    ar: 'خطوات العمرة الأربع، وتنبيهات قبل السفر.',
   },
 })
 
 const GUIDES = [
-  { path: '/zakat-education', name: M.basicsName, blurb: M.basicsBlurb },
-  { path: '/nisab', name: M.nisabName, blurb: M.nisabBlurb },
-  { path: '/zakat-on-gold', name: M.goldName, blurb: M.goldBlurb },
-  { path: '/zakat-al-fitr-calculator', name: M.fitrName, blurb: M.fitrBlurb },
-  { path: '/kaffarah-calculator', name: M.kaffarahName, blurb: M.kaffarahBlurb },
+  { path: '/zakat-education', name: M.basicsName, blurb: M.basicsBlurb, icon: BookOpen },
+  { path: '/nisab', name: M.nisabName, blurb: M.nisabBlurb, icon: Scale },
+  { path: '/zakat-on-gold', name: M.goldName, blurb: M.goldBlurb, icon: Coins },
+  { path: '/zakat-al-fitr-calculator', name: M.fitrName, blurb: M.fitrBlurb, icon: Wheat },
+  { path: '/kaffarah-calculator', name: M.kaffarahName, blurb: M.kaffarahBlurb, icon: Wallet },
+  { path: '/charity-in-islam', name: M.charityName, blurb: M.charityBlurb, icon: HeartHandshake },
+  { path: '/umrah-guidelines', name: M.umrahName, blurb: M.umrahBlurb, icon: BookOpen },
 ]
 
 const IslamicKnowledge = () => {
   const t = useT()
   return (
-    <div className="min-h-screen bg-white">
-      <SEOHead
-        title={t(M.seoTitle)}
-        description={t(M.seoDescription)}
-        canonicalPath="/islamic-knowledge"
+    <div className="bg-white">
+      <SEOHead title={t(M.seoTitle)} description={t(M.seoDescription)} canonicalPath="/islamic-knowledge" />
+      <PageHeader
+        title={t(M.title)}
+        description={t(M.lead)}
+        actions={
+          <Link to="/zakat-calculator" className="btn-secondary gap-2">
+            <Calculator className="h-5 w-5" aria-hidden="true" />
+            {t(C.zakatCalculator)}
+          </Link>
+        }
       />
-      <PageHeader title={t(M.title)} description={t(M.lead)} />
 
-      <div className="section-container py-10 sm:py-12">
-        <ul className="max-w-3xl divide-y divide-gray-200 rounded-xl border border-gray-200">
-          {GUIDES.map((guide) => (
-            <li key={guide.path}>
-              <Link
-                to={guide.path}
-                className="flex items-start justify-between gap-4 px-5 py-4 hover:bg-gray-50 transition-colors"
-              >
-                <span>
-                  <span className="block font-semibold text-gray-900">{t(guide.name)}</span>
-                  <span className="block text-sm text-gray-600 mt-1">{t(guide.blurb)}</span>
-                </span>
-                <ArrowRight className="w-5 h-5 text-primary-600 shrink-0 mt-0.5" aria-hidden="true" />
-              </Link>
-            </li>
-          ))}
-        </ul>
+      <div className="section">
+        <div className="section-container">
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {GUIDES.map((guide) => (
+              <li key={guide.path} className="flex">
+                <Link to={guide.path} className="card-media group w-full flex-row items-start gap-4 p-5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50">
+                    <guide.icon className="h-5 w-5 text-primary-700" aria-hidden="true" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-center gap-1.5 font-semibold text-gray-900 group-hover:text-primary-800">
+                      {t(guide.name)}
+                      <ArrowRight className="h-4 w-4 text-primary-700" aria-hidden="true" />
+                    </span>
+                    <span className="mt-1 block text-sm text-gray-600">{t(guide.blurb)}</span>
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </div>
       </div>
     </div>
   )

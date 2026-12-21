@@ -1,35 +1,57 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from 'react-query'
 import Footer from '../Footer'
 
-const renderFooter = () =>
-  render(
-    <MemoryRouter>
-      <Footer />
-    </MemoryRouter>,
+const api = vi.hoisted(() => ({ settings: [] as { key: string; value: string }[] }))
+
+vi.mock('../../utils/api', () => ({
+  settingsAPI: { getAll: vi.fn(async () => api.settings) },
+}))
+
+const renderFooter = () => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <MemoryRouter>
+        <Footer />
+      </MemoryRouter>
+    </QueryClientProvider>,
   )
+}
 
 describe('Footer', () => {
-  it('renders the brand: logo linking home and a one-line tagline', () => {
+  beforeEach(() => {
+    api.settings = []
+  })
+
+  it('renders the brand: logo linking home, the tagline and the mission', () => {
     renderFooter()
 
     expect(screen.getByRole('link', { name: /myzakat home/i })).toHaveAttribute('href', '/')
     expect(screen.getByText(/zakat and sadaqah, delivered to families in need/i)).toBeInTheDocument()
+    expect(screen.getByText(/shows you where it went/i)).toBeInTheDocument()
   })
 
-  it('renders the quick links, including Projects and Nisab, without a redundant Home', () => {
+  it('groups the links along a donor’s path, without a redundant Home', () => {
     renderFooter()
 
-    expect(screen.getByRole('heading', { name: 'Quick Links' })).toBeInTheDocument()
+    for (const heading of ['Give', 'Zakat', 'About us', 'Apply for funding']) {
+      expect(screen.getByRole('heading', { name: heading })).toBeInTheDocument()
+    }
     const expected: Record<string, string> = {
       Donate: '/donate',
       Projects: '/projects',
       Programs: '/programs',
-      'Zakat Calculator': '/zakat-calculator',
+      'Sponsor an orphan': '/sponsor/orphans',
+      'Zakat calculator': '/zakat-calculator',
       Nisab: '/nisab',
       About: '/about',
+      'How we work': '/how-we-work',
+      'Completed projects': '/completed-projects',
       Stories: '/stories',
+      'Questions and answers': '/faq',
       Contact: '/contact',
     }
     for (const [name, href] of Object.entries(expected)) {
@@ -43,10 +65,10 @@ describe('Footer', () => {
 
     expect(screen.getByRole('link', { name: /submit a project proposal/i })).toHaveAttribute('href', '/submit-proposal')
     expect(screen.getByRole('link', { name: /check my application/i })).toHaveAttribute('href', '/my-proposals')
-    expect(screen.getByRole('link', { name: 'Privacy Policy' })).toHaveAttribute('href', '/privacy-policy')
-    expect(screen.getByRole('link', { name: 'Donation Policy' })).toHaveAttribute('href', '/donation-policy')
-    expect(screen.getByRole('link', { name: 'Terms of Service' })).toHaveAttribute('href', '/terms-of-service')
-    expect(screen.getByRole('link', { name: 'SMS Subscription' })).toHaveAttribute('href', '/sms-opt-in')
+    expect(screen.getByRole('link', { name: 'Privacy policy' })).toHaveAttribute('href', '/privacy-policy')
+    expect(screen.getByRole('link', { name: 'Donation policy' })).toHaveAttribute('href', '/donation-policy')
+    expect(screen.getByRole('link', { name: 'Terms of service' })).toHaveAttribute('href', '/terms-of-service')
+    expect(screen.getByRole('link', { name: 'Text message updates' })).toHaveAttribute('href', '/sms-opt-in')
   })
 
   it('renders the real contact details as actionable links', () => {
@@ -54,11 +76,33 @@ describe('Footer', () => {
 
     expect(screen.getByRole('link', { name: 'info@myzakat.org' })).toHaveAttribute('href', 'mailto:info@myzakat.org')
     expect(screen.getByRole('link', { name: '1-833-MYZAKAT' })).toHaveAttribute('href', 'tel:+18336992528')
-    expect(screen.getByText(/P\.O\. BOX 2250/)).toBeInTheDocument()
+    expect(screen.getByText(/P\.O\. Box 2250/)).toBeInTheDocument()
   })
 
-  it('does not link to bare social-network home pages', () => {
+  it('states the facts a donor can check: 501(c)(3) status and EIN', () => {
     renderFooter()
+
+    expect(screen.getByRole('list', { name: /why donors trust us/i })).toBeInTheDocument()
+    expect(screen.getAllByText(/33-2494058/).length).toBeGreaterThan(0)
+    expect(screen.getByText(/501\(c\)\(3\) tax-exempt nonprofit/)).toBeInTheDocument()
+  })
+
+  it('shows no social icons until an admin sets a real profile URL', async () => {
+    renderFooter()
+    expect(screen.queryByRole('list', { name: /follow us/i })).toBeNull()
+  })
+
+  it('shows the social profiles set in the admin, and ignores bare home pages', async () => {
+    api.settings = [
+      { key: 'social_instagram', value: 'https://www.instagram.com/myzakat.org/' },
+      { key: 'social_facebook', value: 'https://facebook.com/' },
+    ]
+    renderFooter()
+
+    const instagram = await screen.findByRole('link', { name: 'MyZakat on Instagram' })
+    expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/myzakat.org/')
+    expect(instagram).toHaveAttribute('target', '_blank')
+    expect(screen.queryByRole('link', { name: 'MyZakat on Facebook' })).toBeNull()
 
     const bare = /^https?:\/\/(www\.)?(facebook|twitter|instagram|youtube)\.com\/?$/
     for (const link of screen.getAllByRole('link')) {
@@ -75,11 +119,11 @@ describe('Footer', () => {
     expect(screen.queryByRole('button', { name: /subscribe/i })).toBeNull()
   })
 
-  it('renders the copyright notice for the current year', () => {
+  it('renders the copyright notice for the current year, with the legal name', () => {
     renderFooter()
 
     const year = new Date().getFullYear()
-    expect(screen.getByText(new RegExp(`${year} MyZakat Distribution Foundation`))).toBeInTheDocument()
+    expect(screen.getByText(new RegExp(`${year} Zakat Distribution Foundation \\(MyZakat\\)`))).toBeInTheDocument()
     expect(screen.getByText(/All rights reserved/)).toBeInTheDocument()
   })
 })

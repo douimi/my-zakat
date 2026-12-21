@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { X } from 'lucide-react'
+import { clsx } from 'clsx'
 import { settingsAPI } from '../utils/api'
 import { useFormat, useT } from '../i18n'
 import { C } from '../i18n/common'
@@ -28,8 +29,21 @@ const HIDDEN_ON = [
   '/my-requests',
 ]
 
+/**
+ * Hidden on these exact paths only (not their sub-pages): the home page hero
+ * has its own inline quick-donate widget, so the bar would repeat it.
+ */
+const HIDDEN_EXACT = ['/']
+
 const isHiddenOn = (pathname: string) =>
-  HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  HIDDEN_EXACT.includes(pathname)
+  || HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+
+/** A field that opens the phone keyboard: the bar would sit on top of it. */
+const isTypingTarget = (el: EventTarget | null) =>
+  el instanceof HTMLElement
+  && (el.matches('input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]), textarea, select')
+    || el.isContentEditable)
 
 const quickAmounts = [25, 50, 100, 250]
 
@@ -37,6 +51,8 @@ const StickyDonationBar = () => {
   const [isEnabled, setIsEnabled] = useState(false)
   const [isVisible, setIsVisible] = useState(false)
   const [isDismissed, setIsDismissed] = useState(false)
+  // True while the donor types into a form elsewhere on the page.
+  const [pageFieldFocused, setPageFieldFocused] = useState(false)
   const [amount, setAmount] = useState<string>('')
   const [frequency, setFrequency] = useState<string>('One-Time')
   const navigate = useNavigate()
@@ -62,6 +78,26 @@ const StickyDonationBar = () => {
       return () => clearTimeout(timer)
     }
   }, [isEnabled, isDismissed])
+
+  // On a phone the open keyboard leaves little room, and a fixed bar would
+  // cover the very field being typed in (contact, volunteer, newsletter
+  // forms…). Step aside while a field outside the bar has focus.
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('[data-sticky-donation-bar]')) return
+      setPageFieldFocused(isTypingTarget(target))
+    }
+    const onFocusOut = (e: FocusEvent) => {
+      if (!isTypingTarget(e.relatedTarget)) setPageFieldFocused(false)
+    }
+    document.addEventListener('focusin', onFocusIn)
+    document.addEventListener('focusout', onFocusOut)
+    return () => {
+      document.removeEventListener('focusin', onFocusIn)
+      document.removeEventListener('focusout', onFocusOut)
+    }
+  }, [])
 
   const fetchSetting = async () => {
     try {
@@ -101,22 +137,30 @@ const StickyDonationBar = () => {
   return (
     <>
       {/* In-flow spacer so the fixed bar never covers the end of the footer. */}
-      <div aria-hidden="true" className="h-14 sm:h-16" />
+      <div aria-hidden="true" className="h-16 pb-[env(safe-area-inset-bottom)]" />
 
       <aside
         aria-label={t(C.quickDonation)}
-        className="fixed inset-x-0 bottom-0 z-40 border-t border-primary-800 bg-primary-700 text-white shadow-lg"
+        data-sticky-donation-bar=""
+        className={clsx(
+          'fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur',
+          'shadow-[0_-6px_20px_-8px_rgba(14,18,50,0.18)]',
+          // Phones only: hidden (not unmounted) while typing elsewhere, so an amount typed here survives.
+          pageFieldFocused && 'max-sm:hidden',
+        )}
       >
         <form
-          className="section-container flex h-14 items-center gap-2 sm:h-16 sm:gap-3"
+          className="section-container flex h-16 items-center gap-2 sm:gap-3"
           onSubmit={(e) => {
             e.preventDefault()
             handleDonate()
           }}
         >
-          <p className="hidden flex-shrink-0 text-sm font-semibold min-[360px]:block">{t(C.giveNow)}</p>
+          <p className="hidden shrink-0 font-heading text-base font-semibold text-primary-950 min-[380px]:block">
+            {t(C.giveNow)}
+          </p>
 
-          {/* Quick amounts: from sm up only, to keep the bar one row (about 56px) on phones. */}
+          {/* Quick amounts: from sm up only, to keep the bar one row (64px) on phones. */}
           <div className="hidden flex-1 items-center justify-center gap-2 sm:flex">
             {quickAmounts.map((quickAmount) => (
               <button
@@ -124,11 +168,12 @@ const StickyDonationBar = () => {
                 type="button"
                 onClick={() => setAmount(quickAmount.toString())}
                 aria-pressed={amount === quickAmount.toString()}
-                className={`min-h-[36px] rounded-md px-3 py-1.5 text-sm font-medium transition-colors ${
+                className={clsx(
+                  'min-h-[40px] rounded-full border px-4 text-sm font-semibold transition-colors',
                   amount === quickAmount.toString()
-                    ? 'bg-white text-primary-700'
-                    : 'border border-white/40 text-white hover:bg-white/15'
-                }`}
+                    ? 'border-primary-800 bg-primary-900 text-white'
+                    : 'border-gray-300 bg-white text-gray-800 hover:border-primary-400 hover:bg-primary-50',
+                )}
               >
                 {money(quickAmount * 100)}
               </button>
@@ -137,7 +182,7 @@ const StickyDonationBar = () => {
 
           <div className="ms-auto flex min-w-0 items-center gap-2">
             <div className="relative w-28">
-              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-2.5 text-sm text-white/90">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-3 text-sm text-gray-500">
                 $
               </span>
               <input
@@ -149,7 +194,7 @@ const StickyDonationBar = () => {
                 aria-label={t(C.donationAmount)}
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
-                className="h-9 w-full rounded-md border border-white/40 bg-white/10 ps-6 pe-2 text-sm text-white placeholder-white/80 focus:border-white focus:bg-white/20 focus:outline-none"
+                className="h-10 w-full rounded-full border border-gray-300 bg-white ps-6 pe-3 text-sm text-gray-900 placeholder-gray-500 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500"
               />
             </div>
 
@@ -157,31 +202,25 @@ const StickyDonationBar = () => {
               value={frequency}
               onChange={(e) => setFrequency(e.target.value)}
               aria-label={t(C.frequency)}
-              className="hidden h-9 cursor-pointer appearance-none rounded-md border border-white/40 bg-white/10 ps-2.5 pe-7 text-sm text-white focus:border-white focus:outline-none sm:block"
-              style={{
-                backgroundImage: `url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' fill='none' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1L5 5L9 1' stroke='white' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")`,
-                backgroundRepeat: 'no-repeat',
-                backgroundPosition: 'right 8px center',
-                backgroundSize: '10px 6px',
-              }}
+              className="hidden h-10 cursor-pointer rounded-full border border-gray-300 bg-white pe-2 ps-3 text-sm text-gray-900 focus:border-primary-500 focus:outline-none focus:ring-2 focus:ring-primary-500 sm:block"
             >
-              <option value="One-Time" className="text-gray-900">{t(C.oneTime)}</option>
-              <option value="Monthly" className="text-gray-900">{t(C.monthly)}</option>
-              <option value="Annually" className="text-gray-900">{t(C.annually)}</option>
+              <option value="One-Time">{t(C.oneTime)}</option>
+              <option value="Monthly">{t(C.monthly)}</option>
+              <option value="Annually">{t(C.annually)}</option>
             </select>
 
             {/* Without an amount it still goes to /donate, where the amount is chosen. */}
-            <button type="submit" className="btn-inverse btn-sm px-4">
+            <button type="submit" className="btn-primary btn-sm min-h-[40px] px-5">
               {t(C.donate)}
             </button>
 
             <button
               type="button"
               onClick={handleDismiss}
-              className="flex h-9 w-9 flex-shrink-0 items-center justify-center rounded-md transition-colors hover:bg-white/15"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-gray-500 transition-colors hover:bg-gray-100 hover:text-gray-800"
               aria-label={t(C.dismiss)}
             >
-              <X aria-hidden="true" className="h-4 w-4" />
+              <X aria-hidden="true" className="h-5 w-5" />
             </button>
           </div>
         </form>

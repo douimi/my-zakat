@@ -114,7 +114,7 @@ async function fillProposal(page: Page, projectName: string, applicant: string =
   // Step 1 — personal
   await page.getByLabel('Full name').fill('Amina Yusuf')
   await page.getByLabel('National ID number').fill('E2E-90210')
-  await page.getByLabel('Date of birth (year)').fill('1992')
+  await page.getByLabel('Year of birth').fill('1992')
   await page.getByLabel('Place of residence').fill('Gaza City')
   // Anchored: the optional SMS-consent checkbox on this same step is labelled
   // with a disclosure that says "…at the mobile number provided above", so a
@@ -139,7 +139,7 @@ async function fillProposal(page: Page, projectName: string, applicant: string =
   await page.getByLabel('Implementation steps').fill('Survey the site\nDrill the borehole\nInstall the pump\nHand over to the committee')
   await page.getByLabel('Where will the project be implemented?').fill('Northern displacement camp, Gaza')
   await page.getByLabel('Required materials or equipment').fill('Drilling rig\nSubmersible pump\nStorage tank\nPiping')
-  await page.getByLabel('Expected duration to start implementation').fill('Two weeks after procurement')
+  await page.getByLabel('How soon can implementation start?').fill('Two weeks after procurement')
   await page.getByLabel('How will the project continue after funding?').fill('A local water committee collects a small maintenance fee per household.')
   await page.getByLabel('Why is it feasible under current conditions?').fill('The aquifer is shallow here and the drilling contractor is already on site.')
   await page.getByLabel('Expected challenges and how to address them').fill('Fuel shortages: stockpile before drilling\nAccess restrictions: coordinate with local committees')
@@ -254,10 +254,15 @@ test.describe('proposal versioning', () => {
 
     await expect(page.getByRole('heading', { name: ORIGINAL_PROJECT })).toBeVisible()
     await expect(page.getByText('Changes requested', { exact: true })).toBeVisible()
+    // Dossiers start folded to their status line (the owner's collapsed-by-
+    // default rule); the reviewer's message is one click away.
+    await page.getByRole('button', { name: ORIGINAL_PROJECT }).click()
     await expect(page.getByText(REVIEWER_MESSAGE)).toBeVisible()
 
     // ── 4. They revise and resubmit ───────────────────────────────────
-    await page.getByRole('button', { name: /fix and resubmit/i }).click()
+    // Two "Fix and resubmit" buttons now: the action banner's and the open
+    // card's. Either opens the same form.
+    await page.getByRole('button', { name: /fix and resubmit/i }).first().click()
 
     const email = page.getByLabel('Email')
     await expect(email).toBeDisabled()
@@ -338,8 +343,11 @@ test.describe('proposal versioning', () => {
     await portalSignIn(page, applicant)
 
     await expect(page.getByRole('heading', { name: projectName })).toBeVisible()
-    // The portal softens "Rejected" to "Not funded" for the applicant.
-    await expect(page.getByText('Not funded')).toBeVisible()
+    // The portal softens "Rejected" to "Not funded" for the applicant. Exact:
+    // the folded card's hint line ("Not funded. Open it to read our reason.")
+    // contains the same words.
+    await expect(page.getByText('Not funded', { exact: true })).toBeVisible()
+    await page.getByRole('button', { name: projectName }).click()
     await expect(page.getByText(reason)).toBeVisible()
     await expect(page.getByRole('button', { name: /fix and resubmit/i })).toHaveCount(0)
   })

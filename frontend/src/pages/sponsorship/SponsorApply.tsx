@@ -15,10 +15,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
-  ArrowLeft, ArrowRight, CheckCircle2, FileText, Home, Plus, Trash2, Upload, User, Users,
+  ArrowLeft, ArrowRight, CheckCircle2, FileText, Home, Lock, Plus, Trash2, Upload, User, Users,
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import SEOHead from '../../components/SEOHead'
+import PageHeader from '../../components/ui/PageHeader'
 import { DOC_LABELS, NEED_CATEGORIES, NEED_LABELS, SUGGESTED_DOCS } from '../../components/sponsorship/labels'
 import { defineMessages, useFormat, useLocale, useT, type Message } from '../../i18n'
 import { C } from '../../i18n/common'
@@ -31,21 +32,21 @@ import { submitApplication, type ApplicantCase, type DocType, type Kind, type Ne
 const M = defineMessages({
   chooseTitle: { en: 'Request sponsorship', ar: 'طلب كفالة' },
   chooseLead: {
-    en: 'For a family in need or for an orphan. You can file it yourself, as a guardian, or as an association that accompanies them. Every request is reviewed in confidence.',
-    ar: 'لأسرة محتاجة أو ليتيم. يمكنك تقديم الطلب بنفسك، أو بصفتك وصيًّا، أو باسم جمعية ترافقهم. ندرس كل طلب بسرية تامة.',
+    en: 'For a family in need or for an orphan. You can file it yourself, as a guardian, or for an association that supports them. Every request is reviewed in confidence.',
+    ar: 'لأسرة محتاجة أو ليتيم. يمكنك تقديم الطلب بنفسك، أو بصفتك وصيًّا، أو باسم جمعية ترعاهم. وندرس كل طلب بسرية تامة.',
   },
   familyDoor: { en: 'A family in need', ar: 'أسرة محتاجة' },
-  familyDoorBody: { en: 'A household struggling to cover rent, food or essentials.', ar: 'أسرة تعجز عن تغطية الإيجار أو الغذاء أو الضروريات.' },
+  familyDoorBody: { en: 'A household that struggles to pay for rent, food or other essentials.', ar: 'أسرة يصعب عليها تأمين الإيجار أو الطعام أو سائر الضروريات.' },
   orphanDoor: { en: 'An orphan', ar: 'يتيم' },
-  orphanDoorBody: { en: 'A child under 18 who has lost their father, their mother, or both.', ar: 'طفل دون 18 عامًا فقد أباه أو أمه أو كليهما.' },
+  orphanDoorBody: { en: 'A child under 18 who has lost their father, their mother or both.', ar: 'طفل دون الثامنة عشرة فقد أباه أو أمه أو كليهما.' },
   youWillNeed: { en: 'Have these ready if you can', ar: 'جهّز هذه الوثائق إن أمكن' },
   requiredMark: { en: 'needed for approval', ar: 'مطلوبة للموافقة' },
   sendLater: { en: 'Missing something? You can still file the request and send documents later.', ar: 'ينقصك شيء؟ يمكنك تقديم الطلب الآن وإرسال الوثائق لاحقًا.' },
-  start: { en: 'Start', ar: 'ابدأ' },
+  start: { en: 'Start the request', ar: 'ابدأ الطلب' },
   alreadyFiled: { en: 'Already filed a request? Follow it here.', ar: 'قدّمت طلبًا من قبل؟ تابعه من هنا.' },
   privacyNote: {
-    en: 'What you tell us stays with our team. If the request is published, donors only see a first name or pseudonym, an age and a region.',
-    ar: 'تبقى المعلومات التي تقدّمها لدى فريقنا. وإذا نُشر الطلب، فلن يرى المتبرعون إلا اسمًا أول أو اسمًا مستعارًا والعمر والمنطقة.',
+    en: 'What you tell us stays with our team. If a profile is published, donors see only a first name or a pseudonym, an age and a region.',
+    ar: 'تبقى المعلومات التي تقدّمها لدى فريقنا وحده. وإذا نُشر الملف، فلن يرى المتبرعون إلا اسمًا أول أو اسمًا مستعارًا، والعمر، والمنطقة.',
   },
 
   familyTitle: { en: 'Request sponsorship for a family', ar: 'طلب كفالة أسرة' },
@@ -56,42 +57,42 @@ const M = defineMessages({
   next: { en: 'Next', ar: 'التالي' },
   send: { en: 'Send the request', ar: 'إرسال الطلب' },
   sending: { en: 'Sending… {percent}%', ar: 'جارٍ الإرسال… {percent}%' },
-  fixErrors: { en: 'Please check the highlighted fields.', ar: 'يُرجى مراجعة الحقول المظللة.' },
+  fixErrors: { en: 'Please check the highlighted fields.', ar: 'يُرجى مراجعة الحقول المشار إليها.' },
   requiredField: { en: 'This is required.', ar: 'هذا الحقل مطلوب.' },
   invalidEmail: { en: 'Enter a valid email address.', ar: 'أدخل بريدًا إلكترونيًا صحيحًا.' },
-  tooShort: { en: 'Please say a little more (at least 20 characters).', ar: 'يُرجى التوضيح أكثر (20 حرفًا على الأقل).' },
-  tooOld: { en: 'Orphan sponsorship is for children under 18. An older young person can be included in a family request.', ar: 'كفالة اليتيم للأطفال دون 18 عامًا. ويمكن إدراج الشاب الأكبر سنًا ضمن طلب كفالة أسرة.' },
+  tooShort: { en: 'Please tell us a little more (at least 20 characters).', ar: 'يُرجى التوسّع قليلًا (20 حرفًا على الأقل).' },
+  tooOld: { en: 'Orphan sponsorship is for children under 18. An older young person can be included in a family request.', ar: 'كفالة اليتيم للأطفال دون الثامنة عشرة، ويمكن إدراج من تجاوزها ضمن طلب كفالة أسرة.' },
   serverError: { en: 'The request could not be sent. Your answers are still here; please try again.', ar: 'تعذّر إرسال الطلب. ما زالت إجاباتك محفوظة؛ يُرجى المحاولة مرة أخرى.' },
-  tooMany: { en: 'Too many requests were sent from this connection. Please try again in an hour.', ar: 'أُرسل عدد كبير من الطلبات من هذا الاتصال. يُرجى المحاولة بعد ساعة.' },
+  tooMany: { en: 'Too many requests have been sent from this connection. Please try again in an hour.', ar: 'أُرسل عدد كبير من الطلبات من هذا الاتصال. يُرجى المحاولة بعد ساعة.' },
 
   // Step names
   sApplicant: { en: 'Who is applying', ar: 'مقدّم الطلب' },
   sHousehold: { en: 'The household', ar: 'الأسرة' },
-  sSituation: { en: 'The situation', ar: 'الوضع' },
+  sSituation: { en: 'The situation', ar: 'الوضع المعيشي' },
   sNeeds: { en: 'Monthly needs', ar: 'الاحتياجات الشهرية' },
   sDocuments: { en: 'Documents and consent', ar: 'الوثائق والموافقة' },
   sChild: { en: 'The child', ar: 'الطفل' },
   sParents: { en: 'Parents and guardian', ar: 'الوالدان والوصي' },
-  sSituationNeeds: { en: 'Situation and needs', ar: 'الوضع والاحتياجات' },
+  sSituationNeeds: { en: 'Situation and needs', ar: 'الوضع المعيشي والاحتياجات' },
 
   // Applicant
   appliesAs: { en: 'I am filing this request', ar: 'أقدّم هذا الطلب' },
-  asSelfFamily: { en: 'for my own family', ar: 'لأسرتي' },
-  asSelfOrphan: { en: 'as the child’s parent or guardian', ar: 'بصفتي والد الطفل أو وصيه' },
-  asOrganization: { en: 'on behalf of an association', ar: 'باسم جمعية' },
+  asSelfFamily: { en: 'For my own family', ar: 'لأسرتي' },
+  asSelfOrphan: { en: 'As the child’s parent or guardian', ar: 'بصفتي أحد والدَي الطفل أو وصيًّا عليه' },
+  asOrganization: { en: 'On behalf of an association', ar: 'باسم جمعية' },
   yourName: { en: 'Your full name', ar: 'اسمك الكامل' },
   contactAddress: { en: 'Your email address', ar: 'بريدك الإلكتروني' },
-  contactAddressHelp: { en: 'We write to you here, and you use it to follow the request. An association can use one address for all its requests.', ar: 'نراسلك عليه، وتستخدمه لمتابعة الطلب. ويمكن للجمعية استخدام بريد واحد لكل طلباتها.' },
+  contactAddressHelp: { en: 'We write to you here, and you use it to follow the request. An association can use one address for all its requests.', ar: 'نراسلك عليه، وبه تتابع الطلب. ويمكن للجمعية أن تستخدم بريدًا واحدًا لكل طلباتها.' },
   phone: { en: 'Phone (with country code)', ar: 'رقم الهاتف (مع رمز الدولة)' },
   orgName: { en: 'Name of the association', ar: 'اسم الجمعية' },
   orgRegistration: { en: 'Registration number', ar: 'رقم التسجيل' },
   orgRole: { en: 'Your role in the association', ar: 'صفتك في الجمعية' },
 
   // Household
-  headName: { en: 'Full name of the head of household', ar: 'الاسم الكامل لربّ/ربّة الأسرة' },
+  headName: { en: 'Full name of the head of household', ar: 'الاسم الكامل لعائل الأسرة' },
   headId: { en: 'Their national ID number', ar: 'رقم بطاقة الهوية' },
   headBirthYear: { en: 'Their year of birth', ar: 'سنة الميلاد' },
-  headGender: { en: 'The head of household is', ar: 'ربّ الأسرة' },
+  headGender: { en: 'The head of household is', ar: 'عائل الأسرة' },
   man: { en: 'A man', ar: 'رجل' },
   woman: { en: 'A woman', ar: 'امرأة' },
   marital: { en: 'Marital status', ar: 'الحالة الاجتماعية' },
@@ -100,12 +101,12 @@ const M = defineMessages({
   divorced: { en: 'Divorced', ar: 'مطلّق/ة' },
   separated: { en: 'Separated or abandoned', ar: 'منفصل/ة أو مهجور/ة' },
   single: { en: 'Single', ar: 'أعزب/عزباء' },
-  occupation: { en: 'Their work, if any', ar: 'العمل إن وُجد' },
-  householdSize: { en: 'How many people live in the household?', ar: 'كم عدد أفراد الأسرة الذين يعيشون معًا؟' },
+  occupation: { en: 'Their work, if any', ar: 'عمله إن وُجد' },
+  householdSize: { en: 'How many people live in the household?', ar: 'كم شخصًا يعيش في البيت؟' },
   housing: { en: 'Housing', ar: 'السكن' },
   owned: { en: 'Owned', ar: 'ملك' },
   rented: { en: 'Rented', ar: 'إيجار' },
-  hosted: { en: 'Hosted by relatives or others', ar: 'لدى الأقارب أو غيرهم' },
+  hosted: { en: 'Staying with relatives or others', ar: 'مستضافون لدى أقارب أو غيرهم' },
   shelter: { en: 'Shelter or camp', ar: 'مأوى أو مخيم' },
   otherOption: { en: 'Other', ar: 'أخرى' },
   rent: { en: 'Monthly rent (USD)', ar: 'الإيجار الشهري (بالدولار)' },
@@ -127,7 +128,7 @@ const M = defineMessages({
   removeMember: { en: 'Remove', ar: 'حذف' },
   orphanHint: {
     en: 'A child who has lost a parent can also be sponsored individually: file an orphan request for them after this one, from “Follow my request”.',
-    ar: 'يمكن أيضًا كفالة الطفل الذي فقد أحد والديه بشكل مستقل: قدّم له طلب كفالة يتيم بعد هذا الطلب، من صفحة «متابعة طلبي».',
+    ar: 'ويمكن أيضًا أن يُكفل الطفل الذي فقد أحد والديه كفالةً مستقلة: بعد إرسال هذا الطلب، قدّم له طلب كفالة يتيم من صفحة «متابعة طلبي».',
   },
   healthNotes: { en: 'Illness or disability in the household', ar: 'أمراض أو إعاقات في الأسرة' },
 
@@ -145,11 +146,11 @@ const M = defineMessages({
   sc_low_income: { en: 'Income too low to live on', ar: 'دخل لا يكفي للعيش' },
   sc_other: { en: 'Other', ar: 'أخرى' },
   situation: { en: 'Describe the situation in your own words', ar: 'صف الوضع بكلماتك' },
-  situationHelp: { en: 'What happened, how the household lives today, what is most difficult.', ar: 'ماذا حدث، وكيف تعيش الأسرة اليوم، وما أصعب ما تواجهه.' },
+  situationHelp: { en: 'What happened, how the household lives today, and what is hardest.', ar: 'ماذا حدث، وكيف تعيش الأسرة اليوم، وما أصعب ما تواجهه.' },
   income: { en: 'Total monthly income of the household (USD)', ar: 'مجموع الدخل الشهري للأسرة (بالدولار)' },
   incomeHelp: { en: 'Enter 0 if there is none.', ar: 'أدخل 0 إن لم يوجد دخل.' },
   incomeSources: { en: 'Where does that income come from?', ar: 'ما مصدر هذا الدخل؟' },
-  otherAid: { en: 'Help already received from other organisations', ar: 'المساعدات المتلقاة من جهات أخرى' },
+  otherAid: { en: 'Help already received from other organizations', ar: 'مساعدات تتلقونها من جهات أخرى' },
 
   // Needs
   needsLead: {
@@ -157,8 +158,8 @@ const M = defineMessages({
     ar: 'اذكر ما تحتاجه الأسرة كل شهر بالدولار الأمريكي. قد يعدّل فريقنا المبلغ بعد الدراسة.',
   },
   needsLeadOrphan: {
-    en: 'List what the child needs each month, in US dollars: what is the child’s own (school, clothing, care, their share of food).',
-    ar: 'اذكر ما يحتاجه الطفل كل شهر بالدولار الأمريكي: ما يخصه هو (الدراسة، الملابس، الرعاية، نصيبه من الغذاء).',
+    en: 'List what the child needs each month, in US dollars: only what is the child’s own (school, clothing, care, their share of food).',
+    ar: 'اذكر ما يحتاجه الطفل كل شهر بالدولار الأمريكي، مقتصرًا على ما يخصّه هو (الدراسة، الملابس، الرعاية، نصيبه من الطعام).',
   },
   category: { en: 'Need', ar: 'الاحتياج' },
   monthlyAmount: { en: 'Per month (USD)', ar: 'شهريًا (بالدولار)' },
@@ -167,12 +168,12 @@ const M = defineMessages({
   removeNeed: { en: 'Remove this need', ar: 'حذف هذا الاحتياج' },
   total: { en: 'Total per month', ar: 'المجموع الشهري' },
   needsRequired: { en: 'Add at least one need with an amount.', ar: 'أضف احتياجًا واحدًا على الأقل مع مبلغه.' },
-  urgent: { en: 'Anything urgent right now?', ar: 'هل هناك أمر عاجل الآن؟' },
+  urgent: { en: 'Is anything urgent right now?', ar: 'هل من حاجة عاجلة الآن؟' },
 
   // Child
   childName: { en: 'The child’s full name', ar: 'الاسم الكامل للطفل' },
   childNameHelp: { en: 'Never published. Donors only see a first name or a pseudonym.', ar: 'لا يُنشر أبدًا. لا يرى المتبرعون إلا اسمًا أول أو اسمًا مستعارًا.' },
-  childGender: { en: 'The child is', ar: 'الطفل' },
+  childGender: { en: 'The child is', ar: 'جنس الطفل' },
   boy: { en: 'A boy', ar: 'ولد' },
   girl: { en: 'A girl', ar: 'بنت' },
   birthDate: { en: 'Date of birth', ar: 'تاريخ الميلاد' },
@@ -186,7 +187,7 @@ const M = defineMessages({
   lw_guardian: { en: 'A guardian', ar: 'وصيّ' },
   lw_orphanage: { en: 'An orphanage', ar: 'دار أيتام' },
   lw_other: { en: 'Other', ar: 'أخرى' },
-  siblings: { en: 'Brothers and sisters who are also orphans', ar: 'عدد الإخوة والأخوات الأيتام أيضًا' },
+  siblings: { en: 'Number of brothers and sisters who are also orphans', ar: 'عدد إخوته وأخواته الأيتام' },
   familyRef: { en: 'Reference of the child’s family, if it is already registered with us', ar: 'الرقم المرجعي لأسرة الطفل إن كانت مسجّلة لدينا' },
   familyRefHelp: { en: 'For example F-7K3Q9P. Only a family filed from the same email address is linked.', ar: 'مثل F-7K3Q9P. لا يُربط إلا بأسرة مسجّلة من البريد الإلكتروني نفسه.' },
 
@@ -219,16 +220,16 @@ const M = defineMessages({
     ar: 'تنقص بعض الوثائق المطلوبة للموافقة. يمكنك إرسال الطلب الآن وإضافتها لاحقًا من صفحة «متابعة طلبي».',
   },
   consentVerify: {
-    en: 'I confirm the information is true, and I allow MyZakat to verify it and the documents, including by contacting the people named.',
-    ar: 'أؤكد صحة المعلومات، وأسمح لماي زكاة بالتحقق منها ومن الوثائق، بما في ذلك التواصل مع الأشخاص المذكورين.',
+    en: 'I confirm that this information is true, and I allow MyZakat to verify it and the documents, including by contacting the people named.',
+    ar: 'أؤكد صحة هذه المعلومات، وأسمح لـMyZakat بالتحقق منها ومن الوثائق، بما في ذلك التواصل مع الأشخاص المذكورين.',
   },
   consentPublish: {
     en: 'If the request is approved, I agree that an anonymous profile (first name or pseudonym, age, region, needs, a story written by MyZakat) is shown to donors. No full name, address or document is ever published.',
-    ar: 'في حال الموافقة على الطلب، أوافق على عرض صفحة تعريف مجهولة الهوية (اسم أول أو اسم مستعار، العمر، المنطقة، الاحتياجات، قصة تكتبها ماي زكاة) على المتبرعين. لا يُنشر أبدًا أي اسم كامل أو عنوان أو وثيقة.',
+    ar: 'إذا قُبل الطلب، أوافق على أن يُعرض على المتبرعين ملف لا يكشف الهوية (اسم أول أو اسم مستعار، والعمر، والمنطقة، والاحتياجات، وقصة يكتبها فريق MyZakat). ولا يُنشر أبدًا اسم كامل ولا عنوان ولا وثيقة.',
   },
   consentPublishHelp: {
     en: 'Without this consent we can still review the request, but we cannot look for a sponsor.',
-    ar: 'دون هذه الموافقة يمكننا دراسة الطلب، لكن لا يمكننا البحث عن كفيل.',
+    ar: 'من دون هذه الموافقة يمكننا دراسة الطلب، لكن لا يمكننا البحث عن كفيل.',
   },
   consentRequired: { en: 'We can only review a request we are allowed to verify.', ar: 'لا يمكننا دراسة طلب لا يُسمح لنا بالتحقق منه.' },
 
@@ -240,14 +241,15 @@ const M = defineMessages({
   },
   reference: { en: 'Your reference', ar: 'الرقم المرجعي' },
   stillMissing: { en: 'Still needed before we can approve it:', ar: 'مطلوب قبل أن نتمكن من الموافقة عليه:' },
-  docsStored: { en: '{stored} of {offered} documents were received.', ar: 'تم استلام {stored} من أصل {offered} وثيقة.' },
+  docsStored: { en: 'We received {stored} of the {offered} documents you sent.', ar: 'وصلنا {stored} من أصل {offered} من الوثائق التي أرسلتها.' },
   follow: { en: 'Follow my request', ar: 'متابعة طلبي' },
-  fileOrphan: { en: 'File an orphan request for a child of this family', ar: 'قدّم طلب كفالة يتيم لطفل من هذه الأسرة' },
+  fileOrphan: { en: 'Request orphan sponsorship for a child of this family', ar: 'اطلب كفالة يتيم لطفل من هذه الأسرة' },
   editTitle: { en: 'Update request {reference}', ar: 'تحديث الطلب {reference}' },
   messageToTeam: { en: 'A note for our team (optional)', ar: 'ملاحظة لفريقنا (اختياري)' },
   messageHelp: { en: 'Explain what you changed or answer our question.', ar: 'وضّح ما عدّلته أو أجب عن سؤالنا.' },
   sendUpdate: { en: 'Send the updated request', ar: 'إرسال الطلب المحدّث' },
-  identityFixed: { en: 'The address a request was filed under cannot be changed.', ar: 'لا يمكن تغيير البريد الإلكتروني الذي قُدّم به الطلب.' },
+  identityFixed: { en: 'The email address a request was filed with cannot be changed.', ar: 'لا يمكن تغيير البريد الإلكتروني الذي قُدّم به الطلب.' },
+  crumbRequest: { en: 'Request sponsorship', ar: 'طلب كفالة' },
 })
 
 // ─────────────────────────────────────────────────────────────────────
@@ -458,41 +460,46 @@ const Chooser = () => {
   return (
     <div>
       <SEOHead title={t(M.chooseTitle)} description={t(M.chooseLead)} canonicalPath="/sponsor/apply" />
-      <div className="page-header">
-        <div className="section-container">
-          <h1 className="page-title">{t(M.chooseTitle)}</h1>
-          <p className="page-lead">{t(M.chooseLead)}</p>
-        </div>
-      </div>
-      <div className="section-container py-10">
+      <PageHeader
+        title={t(M.chooseTitle)}
+        crumbs={[{ to: '/sponsor', label: t(C.sponsor) }]}
+        description={t(M.chooseLead)}
+      >
+        <Link to="/my-requests" className="link mt-4 inline-block text-sm">{t(M.alreadyFiled)}</Link>
+      </PageHeader>
+      <div className="section-container py-10 sm:py-14">
         <div className="grid gap-6 md:grid-cols-2">
           {doors.map(({ kind, title, body, Icon }) => (
-            <div key={kind} className="card flex flex-col">
-              <div className="flex items-center gap-3">
-                <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-primary-50 text-primary-700">
+            <div key={kind} className="card flex flex-col p-7 sm:p-8">
+              <div className="flex items-center gap-4">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-sand-100 text-primary-800">
                   <Icon aria-hidden="true" className="h-6 w-6" />
                 </span>
-                <h2 className="text-xl font-heading font-bold text-gray-900">{t(title)}</h2>
+                <h2 className="text-2xl font-heading font-semibold text-primary-950">{t(title)}</h2>
               </div>
-              <p className="mt-3 text-gray-700">{t(body)}</p>
-              <h3 className="mt-5 text-sm font-semibold text-gray-900">{t(M.youWillNeed)}</h3>
-              <ul className="mt-2 space-y-1.5 text-sm text-gray-700">
+              <p className="mt-4 text-gray-700">{t(body)}</p>
+              <h3 className="mt-6 text-sm font-semibold text-gray-900">{t(M.youWillNeed)}</h3>
+              <ul className="mt-2 space-y-2 text-sm text-gray-700">
                 {SUGGESTED_DOCS[kind].filter((d) => d.type !== 'other' && d.type !== 'photo').map((d) => (
                   <li key={d.type} className="flex items-start gap-2">
                     <FileText aria-hidden="true" className="mt-0.5 h-4 w-4 flex-shrink-0 text-gray-500" />
-                    <span>{t(DOC_LABELS[d.type])}{d.required && <span className="text-amber-800"> · {t(M.requiredMark)}</span>}</span>
+                    <span>{t(DOC_LABELS[d.type])}{d.required && <span className="ms-2 badge-warning">{t(M.requiredMark)}</span>}</span>
                   </li>
                 ))}
               </ul>
-              <p className="mt-3 text-xs text-gray-600">{t(M.sendLater)}</p>
-              <Link to={`/sponsor/apply/${kind}`} className="btn-primary mt-6 gap-2 self-start">
-                {t(M.start)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
-              </Link>
+              <p className="mt-4 text-sm text-gray-600">{t(M.sendLater)}</p>
+              <div className="mt-auto pt-6">
+                <Link to={`/sponsor/apply/${kind}`} className="btn-primary gap-2">
+                  {t(M.start)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+                </Link>
+              </div>
             </div>
           ))}
         </div>
-        <p className="mt-6 text-sm text-gray-600">{t(M.privacyNote)}</p>
-        <Link to="/my-requests" className="link mt-3 inline-block">{t(M.alreadyFiled)}</Link>
+        <p className="mt-8 flex max-w-3xl items-start gap-2.5 text-sm text-gray-700">
+          <Lock aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
+          {t(M.privacyNote)}
+        </p>
       </div>
     </div>
   )
@@ -659,41 +666,42 @@ export const Wizard = ({ kind, edit }: { kind: Kind; edit?: EditMode }) => {
   // ── Success ───────────────────────────────────────────────────────
   if (result) {
     return (
-      <div className="bg-gray-50 py-12 sm:py-16">
+      <div>
         <SEOHead title={t(M.doneTitle)} noindex />
-        <div className="section-container">
-          <div className="card mx-auto max-w-xl sm:p-10">
-            <div className="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full bg-green-100">
-              <CheckCircle2 aria-hidden="true" className="h-9 w-9 text-green-700" />
-            </div>
-            <h1 className="text-center text-2xl font-heading font-bold text-gray-900">{t(M.doneTitle)}</h1>
-            <p className="mt-3 text-center text-gray-700">{t(M.doneBody, { email: str(form.email) })}</p>
-            <div className="mt-6 rounded-xl bg-gray-50 p-4 text-center">
-              <p className="text-sm text-gray-600">{t(M.reference)}</p>
-              <p className="ltr-nums mt-1 font-mono text-2xl font-bold tracking-wider text-gray-900" dir="ltr">{result.reference}</p>
-            </div>
-            {result.documents_offered > 0 && (
-              <p className="mt-4 text-sm text-gray-600">{t(M.docsStored, { stored: result.documents_stored, offered: result.documents_offered })}</p>
-            )}
-            {result.missing_documents.length > 0 && (
-              <div className="alert-warning mt-4">
-                <div>
-                  <p className="font-semibold">{t(M.stillMissing)}</p>
-                  <ul className="mt-1 list-disc ps-5">
-                    {result.missing_documents.map((d) => <li key={d}>{t(DOC_LABELS[d])}</li>)}
-                  </ul>
-                </div>
+        <PageHeader
+          title={t(M.doneTitle)}
+          crumbs={[{ to: '/sponsor', label: t(C.sponsor) }, { to: '/sponsor/apply', label: t(M.crumbRequest) }]}
+          crumbLabel={t(kind === 'family' ? M.familyDoor : M.orphanDoor)}
+          description={t(M.doneBody, { email: str(form.email) })}
+          actions={<Link to="/my-requests" className="btn-primary btn-lg">{t(M.follow)}</Link>}
+        >
+          <div className="mt-6 inline-flex items-center gap-3 rounded-2xl border border-sand-200 bg-white px-5 py-3">
+            <CheckCircle2 aria-hidden="true" className="h-6 w-6 text-accent-700" />
+            <span className="text-sm text-gray-600">{t(M.reference)}</span>
+            <span className="font-mono text-xl font-bold tracking-wider text-gray-900" dir="ltr">{result.reference}</span>
+          </div>
+        </PageHeader>
+        <div className="section-container max-w-3xl space-y-4 py-10">
+          {result.documents_offered > 0 && (
+            <p className="text-gray-700">{t(M.docsStored, { stored: result.documents_stored, offered: result.documents_offered })}</p>
+          )}
+          {result.missing_documents.length > 0 && (
+            <div className="alert-warning">
+              <div>
+                <p className="font-semibold">{t(M.stillMissing)}</p>
+                <ul className="mt-1 list-disc ps-5">
+                  {result.missing_documents.map((d) => <li key={d}>{t(DOC_LABELS[d])}</li>)}
+                </ul>
               </div>
-            )}
-            <div className="mt-8 flex flex-col gap-3">
-              <Link to="/my-requests" className="btn-primary">{t(M.follow)}</Link>
-              {kind === 'family' && members.some((m) => m.is_orphan) && (
-                <Link to={`/sponsor/apply/orphan?family=${result.reference}&email=${encodeURIComponent(str(form.email))}`} className="btn-secondary">
-                  {t(M.fileOrphan)}
-                </Link>
-              )}
-              <button type="button" className="btn-ghost" onClick={() => navigate('/')}>{t(C.backToHome)}</button>
             </div>
+          )}
+          <div className="flex flex-wrap gap-x-6 gap-y-3 pt-2">
+            {kind === 'family' && members.some((m) => m.is_orphan) && (
+              <Link to={`/sponsor/apply/orphan?family=${result.reference}&email=${encodeURIComponent(str(form.email))}`} className="link font-semibold">
+                {t(M.fileOrphan)}
+              </Link>
+            )}
+            <button type="button" className="link" onClick={() => navigate('/')}>{t(C.backToHome)}</button>
           </div>
         </div>
       </div>
@@ -1029,26 +1037,27 @@ export const Wizard = ({ kind, edit }: { kind: Kind; edit?: EditMode }) => {
   const anyTooBig = Object.values(files).some((f) => f && f.size > 15 * 1024 * 1024)
 
   return (
-    <div className="bg-gray-50 py-8 sm:py-12">
+    <div>
       {!edit && <SEOHead title={t(kind === 'family' ? M.familyTitle : M.orphanTitle)} canonicalPath={`/sponsor/apply/${kind}`} />}
-      <div className="mx-auto max-w-3xl space-y-6 px-4 sm:px-6">
-        {edit ? (
-          <div>
-            <button type="button" onClick={edit.onCancel} className="mb-3 inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900">
+      {edit ? (
+        <PageHeader
+          title={t(M.editTitle, { reference: edit.reference })}
+          crumbs={false}
+          actions={(
+            <button type="button" onClick={edit.onCancel} className="btn-ghost btn-sm gap-1.5">
               <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {t(C.back)}
             </button>
-            <h1 className="text-2xl font-heading font-bold text-gray-900">{t(M.editTitle, { reference: edit.reference })}</h1>
-          </div>
-        ) : (
-          <div>
-            <Link to="/sponsor/apply" className="mb-3 inline-flex items-center gap-1 text-sm text-gray-600 hover:text-gray-900">
-              <ArrowLeft aria-hidden="true" className="h-4 w-4" /> {t(M.chooseTitle)}
-            </Link>
-            <h1 className="text-3xl font-heading font-bold text-gray-900">{t(kind === 'family' ? M.familyTitle : M.orphanTitle)}</h1>
-            <p className="mt-1 text-sm text-gray-600">{t(M.savedOnDevice)}</p>
-          </div>
-        )}
-
+          )}
+        />
+      ) : (
+        <PageHeader
+          title={t(kind === 'family' ? M.familyTitle : M.orphanTitle)}
+          crumbs={[{ to: '/sponsor', label: t(C.sponsor) }, { to: '/sponsor/apply', label: t(M.crumbRequest) }]}
+          crumbLabel={t(kind === 'family' ? M.familyDoor : M.orphanDoor)}
+          description={t(M.savedOnDevice)}
+        />
+      )}
+      <div className="mx-auto max-w-3xl space-y-6 px-4 py-8 sm:px-6 sm:py-12">
         <ol className="flex gap-1.5" aria-label={t(M.stepOf, { n: step + 1, total: steps.length })}>
           {steps.map((s, i) => (
             <li key={s.en} className="flex-1">

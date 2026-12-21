@@ -11,6 +11,8 @@ import OurProjectsSection from '../OurProjectsSection'
 import CompletedProjectDetail from '../../pages/CompletedProjectDetail'
 import FundraisingProjectDetail from '../../pages/FundraisingProjectDetail'
 import type { Project } from '../FundraisingProjectsSection'
+import { cleanLocation, repairText, tidyTitle, useBeneficiaries } from '../CompletedProjectCard'
+import { LocaleProvider, type Locale } from '../../i18n'
 
 const proposal = (id: number, title: string, extra: Record<string, unknown> = {}) => ({
   kind: 'proposal', key: `p${id}`, id, title, location: 'Khan Younis', beneficiaries: 48,
@@ -137,7 +139,7 @@ describe('CompletedProjectDetail', () => {
     stubFetch({ ...proposal(1, 'Water well', { completed: false, completed_at: null, photos: 0, videos: 0 }), media: [] })
     renderPage()
     expect(await screen.findByText('In progress')).toBeInTheDocument()
-    expect(screen.getByText('Photos and videos from the field will appear here.')).toBeInTheDocument()
+    expect(screen.getByText('Photos and videos from the field will appear here once the team sends them.')).toBeInTheDocument()
   })
 
   it('says when the project is not found', async () => {
@@ -175,5 +177,38 @@ describe('FundraisingProjectDetail', () => {
     renderPage()
     expect(await screen.findByText('Completed')).toBeInTheDocument()
     expect(screen.queryByRole('link', { name: 'Donate to this project' })).toBeNull()
+  })
+})
+
+describe('display helpers for admin-entered text', () => {
+  it('puts an ALL-CAPS title in sentence case and keeps place names', () => {
+    expect(tidyTitle('TARGETED ZAKAT ASSISTANCE FOR VULNERABLE FAMILIES IN AFGHANISTAN'))
+      .toBe('Targeted zakat assistance for vulnerable families in Afghanistan')
+    expect(tidyTitle('Clothing Aid for 150 Children in Gaza')).toBe('Clothing Aid for 150 Children in Gaza')
+  })
+
+  it('repairs punctuation saved in the wrong encoding', () => {
+    expect(repairText('Wrap Gaza in Warmth \u00e2\u20ac\u201c Help Us')).toBe('Wrap Gaza in Warmth \u2013 Help Us')
+  })
+
+  it('leaves out a location that is really a truncated sentence', () => {
+    expect(cleanLocation('Displacement camps in Khan Yunis, Gaza Strip, Palestine.')).toBe('Displacement camps in Khan Yunis, Gaza Strip, Palestine')
+    expect(cleanLocation('The project will be implemented in Khan Yunis, Gaza Strip, Palestine, targeting 50 vulnerable households within the loca')).toBeNull()
+  })
+
+  it('pluralises the beneficiary noun in English and Arabic', () => {
+    const Probe = ({ count, label }: { count: number; label: string }) => <span>{useBeneficiaries()(count, label)}</span>
+    const say = (locale: Locale, count: number, label: string) => {
+      const { container, unmount } = render(<LocaleProvider locale={locale}><Probe count={count} label={label} /></LocaleProvider>)
+      const text = container.textContent
+      unmount()
+      return text
+    }
+    expect(say('en', 100, 'family')).toBe('100 families')
+    expect(say('en', 1, 'families')).toBe('1 family')
+    expect(say('en', 150, 'children')).toBe('150 children')
+    expect(say('ar', 2, 'family')).toBe('أسرتان')
+    expect(say('ar', 5, 'families')).toMatch(/أسر$/)
+    expect(say('ar', 50, 'families')).toMatch(/أسرة$/)
   })
 })

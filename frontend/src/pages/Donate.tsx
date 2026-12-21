@@ -1,115 +1,142 @@
-import { useState, useEffect } from 'react'
-import { useForm } from 'react-hook-form'
-import { useSearchParams } from 'react-router-dom'
-import { useStripe, useElements, CardElement } from '@stripe/react-stripe-js'
-import { ShieldCheck, CheckCircle, AlertCircle } from 'lucide-react'
+import { Fragment, useState, useEffect, type ReactNode } from 'react'
+import { useForm, type FieldErrors } from 'react-hook-form'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useStripe, useElements } from '@stripe/react-stripe-js'
+import {
+  AlertCircle, ArrowRight, BadgeCheck, Calculator, Lock, Mail, Phone, Repeat, RotateCcw, ShieldCheck,
+} from 'lucide-react'
+import { clsx } from 'clsx'
 import { donationsAPI } from '../utils/api'
 import { useAuthStore } from '../store/authStore'
 import { useToast } from '../contexts/ToastContext'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
+import GiftJourney from '../components/trust/GiftJourney'
 import DonationDestination, {
-  FIXED_GIVING_TYPES, purposeOf, type Destination, type FixedGivingType,
+  FIXED_GIVING_TYPES, StepTitle, purposeOf, type Destination, type FixedGivingType,
 } from '../components/DonationDestination'
-import { defineMessages, useFormat, useLocale, useT, type Message } from '../i18n'
+import { defineMessages, useFormat, useT, type Message } from '../i18n'
 import { C } from '../i18n/common'
+import { ORG } from '../utils/org'
 
 const M = defineMessages({
-  seoTitle: { en: 'Donate Zakat & Sadaqa Online', ar: 'أدِّ زكاتك وصدقتك عبر الإنترنت' },
+  seoTitle: { en: 'Donate your zakat or sadaqah online', ar: 'تبرّع بزكاتك أو صدقتك عبر الإنترنت' },
   seoDescription: {
-    en: 'Make a secure Zakat or Sadaqa donation online. Support families in need with one-time or recurring donations through our trusted, PCI-compliant payment platform.',
-    ar: 'أدِّ زكاتك أو صدقتك عبر الإنترنت بأمان، وادعم الأسر المحتاجة بتبرع لمرة واحدة أو تبرع دوري عبر منصة دفع موثوقة متوافقة مع معيار PCI.',
+    en: 'Give your zakat or sadaqah to MyZakat, a US 501(c)(3) nonprofit. Pay securely on Stripe, once or every month, and get your tax receipt by email.',
+    ar: 'أدِّ زكاتك أو صدقتك عبر MyZakat، المؤسسة الأمريكية غير الربحية المسجّلة وفق البند \u2066501(c)(3)\u2069. ادفع بأمان عبر Stripe مرة واحدة أو شهريًا، ويصلك إيصالك الضريبي بالبريد الإلكتروني.',
   },
-  title: { en: 'Make a Donation', ar: 'قدّم تبرعك' },
+  title: { en: 'Make a donation', ar: 'قدّم تبرعك' },
   lead: {
-    en: 'Choose an amount and a cause. Payment is handled securely by Stripe.',
-    ar: 'اختر المبلغ ووجهة تبرعك. تتم معالجة الدفع بأمان عبر Stripe.',
+    en: 'Choose an amount and where it should go. You pay on Stripe’s secure page, and your tax receipt arrives by email.',
+    ar: 'اختر المبلغ والوجهة التي تريدها لتبرعك. تدفع على صفحة Stripe الآمنة، ويصلك إيصالك الضريبي بالبريد الإلكتروني.',
   },
 
   // Toasts
-  paymentLoadingTitle: { en: 'Payment system loading', ar: 'نظام الدفع قيد التحميل' },
-  paymentLoadingBody: { en: 'Please wait a moment and try again.', ar: 'يُرجى الانتظار قليلًا ثم المحاولة مرة أخرى.' },
-  invalidAmountTitle: { en: 'Invalid amount', ar: 'مبلغ غير صالح' },
+  paymentLoadingTitle: { en: 'The payment page is still loading', ar: 'صفحة الدفع لم تكتمل بعد' },
+  paymentLoadingBody: { en: 'Please wait a moment and try again.', ar: 'يُرجى الانتظار لحظة ثم المحاولة مرة أخرى.' },
+  invalidAmountTitle: { en: 'Choose an amount', ar: 'اختر مبلغ التبرع' },
   invalidAmountBody: {
-    en: 'Please enter a donation amount of at least $1.',
-    ar: 'يُرجى إدخال مبلغ تبرع لا يقل عن دولار واحد.',
+    en: 'The smallest donation we can take is $1.',
+    ar: 'أقل مبلغ يمكننا قبوله هو دولار واحد.',
   },
-  redirectFailedTitle: { en: 'Payment redirect failed', ar: 'تعذّر الانتقال إلى صفحة الدفع' },
+  redirectFailedTitle: { en: 'We could not open the payment page', ar: 'تعذّر فتح صفحة الدفع' },
   redirectFailedBody: {
-    en: 'Could not redirect to payment page. Please try again.',
-    ar: 'تعذّر تحويلك إلى صفحة الدفع. يُرجى المحاولة مرة أخرى.',
+    en: 'Please try again. You have not been charged.',
+    ar: 'يُرجى المحاولة مرة أخرى، ولم يُخصم منك أي مبلغ.',
   },
-  paymentFailedTitle: { en: 'Payment failed', ar: 'تعذّر إتمام الدفع' },
+  paymentFailedTitle: { en: 'Something went wrong', ar: 'حدث خطأ ما' },
   paymentFailedBody: {
-    en: 'Something went wrong. Please try again or contact us at info@myzakat.org.',
-    ar: 'حدث خطأ ما. يُرجى المحاولة مرة أخرى أو التواصل معنا على info@myzakat.org.',
+    en: 'Please try again, or email us at {email}. You have not been charged.',
+    ar: 'يُرجى المحاولة مرة أخرى أو مراسلتنا على \u2066{email}\u2069، ولم يُخصم منك أي مبلغ.',
   },
-  nameRequiredTitle: { en: 'Name required', ar: 'الاسم مطلوب' },
-  nameRequiredBody: { en: 'Please enter your full name.', ar: 'يُرجى إدخال اسمك الكامل.' },
-  emailRequiredTitle: { en: 'Email required', ar: 'البريد الإلكتروني مطلوب' },
-  emailRequiredBody: { en: 'Please enter a valid email address.', ar: 'يُرجى إدخال بريد إلكتروني صحيح.' },
-  amountRequiredTitle: { en: 'Amount required', ar: 'المبلغ مطلوب' },
-  amountRequiredBody: {
-    en: 'Please select or enter a donation amount of at least $1.',
-    ar: 'يُرجى اختيار مبلغ التبرع أو إدخاله، على ألا يقل عن دولار واحد.',
-  },
+  nameRequiredTitle: { en: 'Your name is missing', ar: 'الاسم مطلوب' },
+  nameRequiredBody: { en: 'We print it on your tax receipt.', ar: 'نحتاجه لكتابته على إيصالك الضريبي.' },
+  emailRequiredTitle: { en: 'Check your email address', ar: 'تحقّق من بريدك الإلكتروني' },
+  emailRequiredBody: { en: 'We send your tax receipt there.', ar: 'نرسل إليه إيصالك الضريبي.' },
 
-  // Amount
-  amount: { en: 'Donation Amount', ar: 'مبلغ التبرع' },
-  customAmount: { en: 'Enter custom amount', ar: 'أدخل مبلغًا آخر' },
-  amountMissing: { en: 'Please enter an amount', ar: 'يُرجى إدخال المبلغ' },
-  amountMin: { en: 'Minimum donation is $1', ar: 'الحد الأدنى للتبرع دولار واحد' },
-  amountInvalid: { en: 'Please enter a valid amount', ar: 'يُرجى إدخال مبلغ صحيح' },
-
-
-  // Frequency
-  recurringTitle: { en: 'Recurring Payment', ar: 'تبرع دوري' },
-  scheduleLabel: { en: 'Payment Schedule:', ar: 'موعد الدفعات:' },
+  // Step 1: amount and frequency
+  step1: { en: 'How much would you like to give?', ar: 'كم تودّ أن تتبرع؟' },
+  amountGroup: { en: 'Suggested amounts', ar: 'مبالغ مقترحة' },
+  customAmountLabel: { en: 'Amount in US dollars', ar: 'المبلغ بالدولار الأمريكي' },
+  customAmountPlaceholder: { en: 'Or type another amount', ar: 'أو اكتب مبلغًا آخر' },
+  amountMissing: { en: 'Choose or enter an amount.', ar: 'اختر مبلغًا أو أدخله.' },
+  amountMin: { en: 'The smallest donation is $1.', ar: 'أقل مبلغ للتبرع دولار واحد.' },
+  amountInvalid: { en: 'Enter an amount in dollars, like 75.', ar: 'أدخل المبلغ بالدولار، مثل 75.' },
   scheduleMonthly: {
-    en: "Your first payment will be processed immediately. Future payments will occur monthly from today's date.",
-    ar: 'ستُخصم دفعتك الأولى فورًا، ثم تُخصم الدفعات التالية شهريًا ابتداءً من تاريخ اليوم.',
+    en: 'Your first gift is charged today, then on the same date each month until you cancel.',
+    ar: 'يُخصم تبرعك الأول اليوم، ثم في التاريخ نفسه من كل شهر حتى تلغيه.',
   },
   scheduleAnnually: {
-    en: "Your first payment will be processed immediately. Future payments will occur annually from today's date.",
-    ar: 'ستُخصم دفعتك الأولى فورًا، ثم تُخصم الدفعات التالية سنويًا ابتداءً من تاريخ اليوم.',
+    en: 'Your first gift is charged today, then on the same date each year until you cancel.',
+    ar: 'يُخصم تبرعك الأول اليوم، ثم في التاريخ نفسه من كل عام حتى تلغيه.',
   },
 
-  // Donor
-  fullName: { en: 'Full Name *', ar: 'الاسم الكامل *' },
-  fullNameMissing: { en: 'Please enter your full name', ar: 'يُرجى إدخال اسمك الكامل' },
-  fullNamePlaceholder: { en: 'Enter your full name', ar: 'أدخل اسمك الكامل' },
-  email: { en: 'Email Address *', ar: 'البريد الإلكتروني *' },
-  emailMissing: { en: 'Please enter your email address', ar: 'يُرجى إدخال بريدك الإلكتروني' },
-  emailInvalid: { en: 'Please enter a valid email address', ar: 'يُرجى إدخال بريد إلكتروني صحيح' },
-  emailPlaceholder: { en: 'Enter your email', ar: 'أدخل بريدك الإلكتروني' },
+  // Step 3: donor
+  step3: { en: 'Where should we send your receipt?', ar: 'إلى أين نرسل إيصالك؟' },
+  fullName: { en: 'Full name', ar: 'الاسم الكامل' },
+  fullNameMissing: { en: 'Enter your full name.', ar: 'أدخل اسمك الكامل.' },
+  fullNameHint: { en: 'As it should appear on your tax receipt.', ar: 'كما تريده أن يظهر على إيصالك الضريبي.' },
+  email: { en: 'Email address', ar: 'البريد الإلكتروني' },
+  emailMissing: { en: 'Enter your email address.', ar: 'أدخل بريدك الإلكتروني.' },
+  emailInvalid: { en: 'Enter a valid email address, like name@example.com.', ar: 'أدخل بريدًا إلكترونيًا صحيحًا، مثل name@example.com.' },
+  emailHint: { en: 'Your tax receipt goes here. We never share it.', ar: 'نرسل إليه إيصالك الضريبي، ولا نشاركه مع أحد.' },
 
   // Submit
-  processing: { en: 'Processing...', ar: 'جارٍ المعالجة...' },
-  setUpRecurring: { en: 'Set up Recurring Donation', ar: 'إعداد التبرع الدوري' },
-  proceed: { en: 'Proceed to Payment', ar: 'المتابعة إلى الدفع' },
-
-  // Sidebar
-  impactTitle: { en: 'Your Impact', ar: 'أثر تبرعك' },
-  meals: { en: 'Meals provided:', ar: 'الوجبات المقدَّمة:' },
-  families: { en: 'Families helped:', ar: 'الأسر المستفيدة:' },
-  children: { en: 'Children supported:', ar: 'الأطفال المدعومون:' },
-  estimates: {
-    en: 'Rough estimates: {meal} a meal, {child} a child, {family} a family.',
-    ar: 'تقديرات تقريبية: {meal} للوجبة، و{child} للطفل، و{family} للأسرة.',
+  processing: { en: 'Opening the secure payment page…', ar: 'جارٍ فتح صفحة الدفع الآمنة…' },
+  donateOnce: { en: 'Donate {amount}', ar: 'تبرّع بـ {amount}' },
+  donateMonthly: { en: 'Donate {amount} a month', ar: 'تبرّع بـ {amount} شهريًا' },
+  donateYearly: { en: 'Donate {amount} a year', ar: 'تبرّع بـ {amount} سنويًا' },
+  proceed: { en: 'Continue to payment', ar: 'المتابعة إلى الدفع' },
+  stripeNote: {
+    en: 'You’ll pay on Stripe’s secure page. We never see or store your card number.',
+    ar: 'ستُكمل الدفع على صفحة Stripe الآمنة، ولا نطّلع على رقم بطاقتك ولا نحتفظ به.',
   },
-  secureTitle: { en: 'Secure & Trusted', ar: 'آمن وموثوق' },
-  ssl: { en: '256-bit SSL encryption', ar: 'تشفير SSL بقوة 256 بت' },
-  pci: { en: 'PCI DSS compliant', ar: 'متوافق مع معيار PCI DSS' },
-  receipt: { en: 'Receipt by email', ar: 'إيصال عبر البريد الإلكتروني' },
-  recentTitle: { en: 'Recent Donations', ar: 'أحدث التبرعات' },
+
+  // Sidebar: protection
+  protectedTitle: { en: 'Your donation is protected', ar: 'تبرعك في أمان' },
+  nonprofit: {
+    en: '{name} is a {code} nonprofit, EIN {ein}. Donations are tax-deductible as allowed by law.',
+    ar: 'MyZakat ({name}) مؤسسة غير ربحية مسجّلة وفق البند {code}، ورقمها الضريبي {ein}. والتبرعات قابلة للخصم الضريبي في حدود ما يسمح به القانون.',
+  },
+  stripe: {
+    en: 'Card payments are processed by Stripe on its own secure page.',
+    ar: 'تُعالَج المدفوعات بالبطاقة عبر Stripe على صفحته الآمنة.',
+  },
+  receipt: {
+    en: 'Your tax receipt is emailed to you once the payment goes through.',
+    ar: 'يصلك إيصالك الضريبي بالبريد الإلكتروني فور إتمام الدفع.',
+  },
+  cancel: {
+    en: 'Cancel a monthly or yearly gift any time, from your account or by emailing us.',
+    ar: 'يمكنك إلغاء التبرع الشهري أو السنوي في أي وقت، من حسابك أو بمراسلتنا.',
+  },
+  mistake: {
+    en: 'Gave by mistake? Email us within 30 days and we will review it.',
+    ar: 'تبرعت عن طريق الخطأ؟ راسلنا خلال 30 يومًا وسننظر في طلبك.',
+  },
+  policy: { en: 'Read our donation policy', ar: 'اقرأ سياسة التبرعات' },
+
+  // Sidebar: zakat
+  zakatTitle: { en: 'Paying your zakat?', ar: 'هل تؤدي زكاتك؟' },
+  zakatBody: {
+    en: 'Tick “This is my zakat” in step 2, and we will give it only to people eligible to receive zakat.',
+    ar: 'اختر «هذا التبرع من زكاتي» في الخطوة الثانية، ولن نصرفه إلا لمن تحق لهم الزكاة.',
+  },
+  zakatCalc: { en: 'Work out what you owe', ar: 'احسب مقدار زكاتك' },
+
+  // Sidebar: contact
+  questionsTitle: { en: 'Questions before you give?', ar: 'لديك سؤال قبل أن تتبرع؟' },
+  questionsBody: { en: 'Write to us or call us.', ar: 'راسلنا أو اتصل بنا.' },
 })
 
 /** The radio value stays English (it drives the Stripe interval); only the label is translated. */
-const FREQUENCY_LABELS: Record<string, Message> = {
-  'One-Time': C.oneTime,
-  Monthly: C.monthly,
-  Annually: C.annually,
-}
+const FREQUENCIES: { value: 'One-Time' | 'Monthly' | 'Annually'; label: Message }[] = [
+  { value: 'One-Time', label: C.oneTime },
+  { value: 'Monthly', label: C.monthly },
+  { value: 'Annually', label: C.annually },
+]
+
+const QUICK_AMOUNTS = [25, 50, 100, 250, 500, 1000]
 
 interface DonationForm {
   name: string
@@ -118,24 +145,27 @@ interface DonationForm {
   frequency: string
 }
 
+const errorInput = 'border-red-500 focus:ring-red-500 focus:border-red-500'
+
+/** A left-to-right code (EIN, 501(c)(3)) kept whole and in order inside Arabic text. */
+const Ltr = ({ children }: { children: ReactNode }) => (
+  <span dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">{children}</span>
+)
+
+/** Fill {placeholders} in a translated sentence with elements instead of strings. */
+const fill = (text: string, parts: Record<string, ReactNode>): ReactNode[] =>
+  text.split(/(\{\w+\})/).map((chunk, i) => {
+    const key = chunk.match(/^\{(\w+)\}$/)?.[1]
+    return key && key in parts ? <Fragment key={i}>{parts[key]}</Fragment> : chunk
+  })
+
 const Donate = () => {
   const [searchParams] = useSearchParams()
   const [isProcessing, setIsProcessing] = useState(false)
   const { isAuthenticated, user } = useAuthStore()
   const { showError } = useToast()
   const t = useT()
-  const locale = useLocale()
   const { money } = useFormat()
-
-  // Recent donations (real, privacy-masked, sorted by amount)
-  const [recentDonations, setRecentDonations] = useState<{ name: string; amount: number }[]>([])
-
-  useEffect(() => {
-    donationsAPI
-      .getRecentPublic(5)
-      .then(setRecentDonations)
-      .catch(() => setRecentDonations([]))
-  }, [])
 
   // Get amount from URL params (supports both 'amount' and 'zakat_amount' for backward compatibility)
   const urlAmount = searchParams.get('amount') || searchParams.get('zakat_amount')
@@ -179,10 +209,9 @@ const Donate = () => {
   }
   const attribution = getAttribution()
 
-  const [selectedAmount, setSelectedAmount] = useState<number | null>(
-    urlAmount ? parseFloat(urlAmount) : null
-  )
-
+  const parsedUrlAmount = urlAmount ? parseFloat(urlAmount) : NaN
+  const initialAmount = !isNaN(parsedUrlAmount) && parsedUrlAmount > 0 ? parsedUrlAmount : undefined
+  const [selectedAmount, setSelectedAmount] = useState<number | null>(initialAmount ?? null)
 
   const stripe = useStripe()
   const elements = useElements()
@@ -191,8 +220,9 @@ const Donate = () => {
     defaultValues: {
       name: '',
       email: '',
-      amount: selectedAmount || 0,
-      frequency: urlFrequency || 'One-Time',
+      // Empty until the donor picks or types an amount: never a "0" to delete first.
+      amount: initialAmount,
+      frequency: urlFrequency && FREQUENCIES.some((f) => f.value === urlFrequency) ? urlFrequency : 'One-Time',
     }
   })
 
@@ -205,7 +235,7 @@ const Donate = () => {
         setSelectedAmount(amount)
       }
     }
-    if (urlFrequency && ['One-Time', 'Monthly', 'Annually'].includes(urlFrequency)) {
+    if (urlFrequency && FREQUENCIES.some((f) => f.value === urlFrequency)) {
       setValue('frequency', urlFrequency)
     }
   }, [urlAmount, urlFrequency, setValue])
@@ -227,9 +257,17 @@ const Donate = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [])
 
+  const frequency = watch('frequency')
   const watchedAmount = watch('amount')
+  const hasAmount = typeof watchedAmount === 'number' && !isNaN(watchedAmount) && watchedAmount >= 1
+  const recurring = frequency === 'Monthly' || frequency === 'Annually'
 
-  const quickAmounts = [25, 50, 100, 250, 500, 1000]
+  const amountField = register('amount', {
+    required: t(M.amountMissing),
+    min: { value: 1, message: t(M.amountMin) },
+    valueAsNumber: true,
+  })
+
   const onSubmit = async (data: DonationForm) => {
     if (!stripe || !elements) {
       showError(t(M.paymentLoadingTitle), t(M.paymentLoadingBody))
@@ -302,26 +340,46 @@ const Donate = () => {
       const message =
         error?.response?.data?.detail ||
         error?.message ||
-        t(M.paymentFailedBody)
+        t(M.paymentFailedBody, { email: ORG.email })
       showError(t(M.paymentFailedTitle), message)
     } finally {
       setIsProcessing(false)
     }
   }
 
-  // Show validation errors via toast when form submit is blocked
-  const onFormError = () => {
-    if (errors.name) {
+  // Show validation errors via toast when form submit is blocked, in the
+  // order the fields appear on the page.
+  const onFormError = (formErrors: FieldErrors<DonationForm>) => {
+    if (formErrors.amount) {
+      showError(t(M.invalidAmountTitle), t(M.amountMissing))
+    } else if (formErrors.name) {
       showError(t(M.nameRequiredTitle), t(M.nameRequiredBody))
-    } else if (errors.email) {
+    } else if (formErrors.email) {
       showError(t(M.emailRequiredTitle), t(M.emailRequiredBody))
-    } else if (errors.amount) {
-      showError(t(M.amountRequiredTitle), t(M.amountRequiredBody))
     }
   }
 
+  const submitLabel = () => {
+    if (!hasAmount) return t(M.proceed)
+    const amount = money(Math.round(watchedAmount * 100))
+    if (frequency === 'Monthly') return t(M.donateMonthly, { amount })
+    if (frequency === 'Annually') return t(M.donateYearly, { amount })
+    return t(M.donateOnce, { amount })
+  }
+
+  const protections = [
+    {
+      Icon: BadgeCheck,
+      text: fill(t(M.nonprofit), { name: ORG.legalName, code: <Ltr>501(c)(3)</Ltr>, ein: <Ltr>{ORG.ein}</Ltr> }),
+    },
+    { Icon: Lock, text: t(M.stripe) },
+    { Icon: Mail, text: t(M.receipt) },
+    { Icon: Repeat, text: t(M.cancel) },
+    { Icon: RotateCcw, text: t(M.mistake) },
+  ]
+
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className="bg-white">
       <SEOHead
         title={t(M.seoTitle)}
         description={t(M.seoDescription)}
@@ -330,23 +388,49 @@ const Donate = () => {
       <PageHeader
         title={t(M.title)}
         description={t(M.lead)}
+        crumbLabel={t(C.donate)}
       />
 
-      <div className="section-container py-8 sm:py-10">
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-          {/* Donation Form */}
-          <div className="lg:col-span-2">
-            <div className="card sm:p-8">
-              <form onSubmit={handleSubmit(onSubmit, onFormError)} className="space-y-6">
-                {/* Amount Selection */}
-                <div>
-                  <label htmlFor="donate-amount" className="block text-lg font-semibold text-gray-900 mb-3">
-                    {t(M.amount)}
-                  </label>
+      <div className="section-container py-10 sm:py-14">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] xl:gap-12">
+          {/* The form, in three numbered steps. */}
+          <div className="card self-start p-5 sm:p-8">
+            <form onSubmit={handleSubmit(onSubmit, onFormError)} noValidate className="space-y-10">
+              {/* 1. Amount and frequency */}
+              <section aria-labelledby="donate-step-1" className="space-y-5">
+                <StepTitle n={1} id="donate-step-1">{t(M.step1)}</StepTitle>
 
-                  {/* Quick Amount Buttons */}
-                  <div className="grid grid-cols-3 md:grid-cols-6 gap-3 mb-4">
-                    {quickAmounts.map((amount) => (
+                <fieldset className="min-w-0">
+                  <legend className="sr-only">{t(C.frequency)}</legend>
+                  <div className="grid grid-cols-3 gap-1 rounded-full bg-sand-100 p-1">
+                    {FREQUENCIES.map(({ value, label }) => (
+                      <label
+                        key={value}
+                        className={clsx(
+                          'relative flex min-h-[44px] cursor-pointer items-center justify-center rounded-full px-2 text-sm font-semibold transition-colors sm:text-base',
+                          'has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-600',
+                          frequency === value
+                            ? 'bg-white text-primary-950 shadow-sm ring-1 ring-gray-200'
+                            : 'text-gray-700 hover:text-primary-900',
+                        )}
+                      >
+                        {/* The real radio covers the segment: clickable, focusable, checkable. */}
+                        <input
+                          type="radio"
+                          value={value}
+                          data-testid={`donate-freq-${value.toLowerCase()}`}
+                          {...register('frequency')}
+                          className="absolute inset-0 h-full w-full cursor-pointer appearance-none rounded-full opacity-0"
+                        />
+                        <span>{t(label)}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+
+                <div>
+                  <div role="group" aria-label={t(M.amountGroup)} className="grid grid-cols-3 gap-2.5 sm:grid-cols-6 sm:gap-3">
+                    {QUICK_AMOUNTS.map((amount) => (
                       <button
                         key={amount}
                         type="button"
@@ -356,47 +440,62 @@ const Donate = () => {
                           setSelectedAmount(amount)
                           setValue('amount', amount, { shouldValidate: true })
                         }}
-                        className={`min-h-[44px] py-2.5 px-3 rounded-lg border font-semibold transition-colors ${
+                        className={clsx(
+                          'min-h-[48px] rounded-xl border px-2 text-base font-semibold transition-colors',
                           selectedAmount === amount
-                            ? 'border-primary-600 bg-primary-50 text-primary-700'
-                            : 'border-gray-300 bg-white text-gray-700 hover:border-primary-300'
-                        }`}
+                            ? 'border-primary-800 bg-primary-900 text-white'
+                            : 'border-gray-300 bg-white text-gray-900 hover:border-primary-400 hover:bg-primary-50',
+                        )}
                       >
-                        {locale === 'ar' ? money(amount * 100) : `$${amount}`}
+                        {money(amount * 100)}
                       </button>
                     ))}
                   </div>
 
-                  {/* Custom Amount */}
+                  <label htmlFor="donate-amount" className="label mt-4">{t(M.customAmountLabel)}</label>
                   <div className="relative">
-                    <div className="absolute inset-y-0 start-0 ps-3 flex items-center pointer-events-none">
-                      <span className="text-gray-500 text-lg">$</span>
-                    </div>
+                    <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 start-0 flex items-center ps-4 text-lg text-gray-500">
+                      $
+                    </span>
                     <input
                       id="donate-amount"
                       type="number"
                       step="0.01"
                       min="1"
-                      placeholder={t(M.customAmount)}
+                      inputMode="decimal"
+                      placeholder={t(M.customAmountPlaceholder)}
                       data-testid="donate-amount-input"
-                      {...register('amount', { required: t(M.amountMissing), min: { value: 1, message: t(M.amountMin) }, valueAsNumber: true })}
-                      className={`input-field ps-8 text-lg ${errors.amount ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''}`}
+                      aria-invalid={errors.amount ? true : undefined}
+                      aria-describedby={errors.amount ? 'donate-amount-error' : undefined}
+                      {...amountField}
                       onChange={(e) => {
+                        amountField.onChange(e)
                         const value = parseFloat(e.target.value)
                         setSelectedAmount(isNaN(value) ? null : value)
                       }}
+                      className={clsx('input-field ps-9 text-lg', errors.amount && errorInput)}
                     />
                   </div>
                   {errors.amount && (
-                    <p className="field-error">
-                      <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                    <p id="donate-amount-error" className="field-error">
+                      <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                       {errors.amount.message || t(M.amountInvalid)}
                     </p>
                   )}
                 </div>
 
-                {/* Where the money goes, and whether it is Zakat: one question. */}
+                {recurring && (
+                  <p className="flex items-start gap-2 rounded-xl bg-primary-50 px-4 py-3 text-sm text-primary-900">
+                    <Repeat className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+                    {t(frequency === 'Monthly' ? M.scheduleMonthly : M.scheduleAnnually)}
+                  </p>
+                )}
+              </section>
+
+              {/* 2. Where it goes, and whether it is zakat */}
+              <div className="border-t border-gray-100 pt-8">
                 <DonationDestination
+                  step={2}
                   value={destination}
                   onChange={setDestination}
                   cause={cause}
@@ -406,89 +505,64 @@ const Donate = () => {
                   givingType={givingType}
                   onClearGivingType={() => setGivingType(null)}
                 />
+              </div>
 
-                {/* Frequency */}
-                <fieldset>
-                  <legend className="block text-lg font-semibold text-gray-900 mb-2">
-                    {t(C.frequency)}
-                  </legend>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    {['One-Time', 'Monthly', 'Annually'].map((freq) => (
-                      <label
-                        key={freq}
-                        className="flex items-center min-h-[44px] px-4 rounded-lg border border-gray-300 bg-white cursor-pointer hover:border-primary-300 has-[:checked]:border-primary-600 has-[:checked]:bg-primary-50"
-                      >
-                        <input
-                          type="radio"
-                          value={freq}
-                          data-testid={`donate-freq-${freq.toLowerCase()}`}
-                          {...register('frequency')}
-                          className="me-3 text-primary-600"
-                        />
-                        <span className="text-gray-700">{t(FREQUENCY_LABELS[freq])}</span>
-                      </label>
-                    ))}
-                  </div>
-                </fieldset>
-
-                {/* Payment Schedule - Show only for recurring payments */}
-                {(watch('frequency') === 'Monthly' || watch('frequency') === 'Annually') && (
-                  <div className="alert-info block">
-                    <h4 className="font-semibold mb-1">{t(M.recurringTitle)}</h4>
-                    <p>
-                      <strong>{t(M.scheduleLabel)}</strong> {t(watch('frequency') === 'Monthly' ? M.scheduleMonthly : M.scheduleAnnually)}
-                    </p>
-                  </div>
-                )}
-
-                {/* Personal Information */}
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* 3. Donor */}
+              <section aria-labelledby="donate-step-3" className="space-y-5 border-t border-gray-100 pt-8">
+                <StepTitle n={3} id="donate-step-3">{t(M.step3)}</StepTitle>
+                <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
                   <div>
-                    <label htmlFor="donate-name" className="label">
-                      {t(M.fullName)}
-                    </label>
+                    <label htmlFor="donate-name" className="label">{t(M.fullName)}</label>
                     <input
                       id="donate-name"
                       type="text"
                       data-testid="donate-name"
                       autoComplete="name"
+                      aria-required="true"
+                      aria-invalid={errors.name ? true : undefined}
+                      aria-describedby={errors.name ? 'donate-name-error' : 'donate-name-hint'}
                       {...register('name', { required: t(M.fullNameMissing) })}
-                      className={`input-field ${errors.name ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''}`}
-                      placeholder={t(M.fullNamePlaceholder)}
+                      className={clsx('input-field', errors.name && errorInput)}
                     />
-                    {errors.name && (
-                      <p className="field-error">
-                        <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                    {errors.name ? (
+                      <p id="donate-name-error" className="field-error">
+                        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {errors.name.message}
                       </p>
+                    ) : (
+                      <p id="donate-name-hint" className="help-text">{t(M.fullNameHint)}</p>
                     )}
                   </div>
                   <div>
-                    <label htmlFor="donate-email" className="label">
-                      {t(M.email)}
-                    </label>
+                    <label htmlFor="donate-email" className="label">{t(M.email)}</label>
                     <input
                       id="donate-email"
                       type="email"
                       data-testid="donate-email"
                       autoComplete="email"
+                      aria-required="true"
+                      aria-invalid={errors.email ? true : undefined}
+                      aria-describedby={errors.email ? 'donate-email-error' : 'donate-email-hint'}
                       {...register('email', {
                         required: t(M.emailMissing),
                         pattern: { value: /^[^\s@]+@[^\s@]+\.[^\s@]+$/, message: t(M.emailInvalid) }
                       })}
-                      className={`input-field ${errors.email ? 'border-red-500 focus:ring-red-500 focus:border-red-500' : ''}`}
-                      placeholder={t(M.emailPlaceholder)}
+                      className={clsx('input-field', errors.email && errorInput)}
                     />
-                    {errors.email && (
-                      <p className="field-error">
-                        <AlertCircle className="w-4 h-4" aria-hidden="true" />
+                    {errors.email ? (
+                      <p id="donate-email-error" className="field-error">
+                        <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
                         {errors.email.message}
                       </p>
+                    ) : (
+                      <p id="donate-email-hint" className="help-text">{t(M.emailHint)}</p>
                     )}
                   </div>
                 </div>
+              </section>
 
-                {/* Submit Button */}
+              {/* Pay */}
+              <div className="border-t border-gray-100 pt-8">
                 <button
                   type="submit"
                   data-testid="donate-submit"
@@ -497,87 +571,73 @@ const Donate = () => {
                 >
                   {isProcessing ? (
                     <>
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                      <span className="h-5 w-5 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden="true" />
                       {t(M.processing)}
                     </>
                   ) : (
-                    watch('frequency') === 'Monthly' || watch('frequency') === 'Annually'
-                      ? t(M.setUpRecurring)
-                      : t(M.proceed)
+                    <>
+                      <Lock className="h-5 w-5" aria-hidden="true" />
+                      <span>{submitLabel()}</span>
+                    </>
                   )}
                 </button>
-              </form>
-            </div>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Impact Preview */}
-            {watchedAmount > 0 && (
-              <div className="card-tinted">
-                <h3 className="text-lg font-semibold text-gray-900 mb-4">{t(M.impactTitle)}</h3>
-                <div className="space-y-3 text-sm">
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">{t(M.meals)}</span>
-                    <span className="font-semibold text-gray-900">{Math.floor(watchedAmount / 5)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">{t(M.families)}</span>
-                    <span className="font-semibold text-gray-900">{Math.floor(watchedAmount / 100)}</span>
-                  </div>
-                  <div className="flex justify-between">
-                    <span className="text-gray-700">{t(M.children)}</span>
-                    <span className="font-semibold text-gray-900">{Math.floor(watchedAmount / 50)}</span>
-                  </div>
-                </div>
-                <p className="mt-4 text-xs text-gray-600">
-                  {t(M.estimates, { meal: money(500), child: money(5000), family: money(10000) })}
+                <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-sm text-gray-600">
+                  <ShieldCheck className="h-4 w-4 shrink-0 text-accent-700" aria-hidden="true" />
+                  {t(M.stripeNote)}
                 </p>
               </div>
-            )}
+            </form>
+          </div>
 
-            {/* Security & Trust. Only claims we can stand behind: no
-                "100% transparent usage", and the receipt is an email receipt. */}
-            <div className="card">
-              <div className="flex items-center mb-3">
-                <ShieldCheck className="w-5 h-5 text-accent-700 me-2" aria-hidden="true" />
-                <h3 className="text-base font-semibold text-gray-900">{t(M.secureTitle)}</h3>
-              </div>
-              <ul className="space-y-2 text-sm text-gray-600">
-                <li className="flex items-center">
-                  <CheckCircle className="w-4 h-4 text-accent-600 me-2 shrink-0" aria-hidden="true" />
-                  {t(M.ssl)}
+          {/* Sidebar: what happens to the gift, why it is safe, zakat, contact. */}
+          <aside className="space-y-6">
+            <GiftJourney variant="compact" headingId="donate-journey-title" />
+
+            <section aria-labelledby="donate-protected-title" className="card">
+              <h2 id="donate-protected-title" className="flex items-center gap-2 font-heading text-lg font-semibold text-primary-950">
+                <ShieldCheck className="h-5 w-5 text-accent-700" aria-hidden="true" />
+                {t(M.protectedTitle)}
+              </h2>
+              <ul className="mt-4 space-y-3 text-sm leading-relaxed text-gray-700">
+                {protections.map(({ Icon, text }, i) => (
+                  <li key={i} className="flex gap-3">
+                    <Icon className="mt-0.5 h-4 w-4 shrink-0 text-accent-700" aria-hidden="true" />
+                    <span>{text}</span>
+                  </li>
+                ))}
+              </ul>
+              <Link to="/donation-policy" className="link mt-4 inline-flex items-center gap-1 text-sm">
+                {t(M.policy)} <ArrowRight aria-hidden="true" className="h-4 w-4" />
+              </Link>
+            </section>
+
+            <section aria-labelledby="donate-zakat-title" className="card-tinted">
+              <h2 id="donate-zakat-title" className="font-heading text-lg font-semibold text-primary-950">{t(M.zakatTitle)}</h2>
+              <p className="mt-2 text-sm leading-relaxed text-gray-700">{t(M.zakatBody)}</p>
+              <Link to="/zakat-calculator" className="link mt-3 inline-flex items-center gap-1.5 text-sm">
+                <Calculator aria-hidden="true" className="h-4 w-4" /> {t(M.zakatCalc)}
+              </Link>
+            </section>
+
+            <section aria-labelledby="donate-questions-title" className="px-1">
+              <h2 id="donate-questions-title" className="font-heading text-lg font-semibold text-primary-950">{t(M.questionsTitle)}</h2>
+              <p className="mt-1 text-sm text-gray-600">{t(M.questionsBody)}</p>
+              <ul className="mt-3 space-y-1 text-sm">
+                <li>
+                  <a href={`mailto:${ORG.email}`} className="inline-flex min-h-[44px] items-center gap-2 font-medium text-primary-800 hover:underline">
+                    <Mail className="h-4 w-4 text-accent-700" aria-hidden="true" />
+                    <span className="ltr-nums">{ORG.email}</span>
+                  </a>
                 </li>
-                <li className="flex items-center">
-                  <CheckCircle className="w-4 h-4 text-accent-600 me-2 shrink-0" aria-hidden="true" />
-                  {t(M.pci)}
-                </li>
-                <li className="flex items-center">
-                  <CheckCircle className="w-4 h-4 text-accent-600 me-2 shrink-0" aria-hidden="true" />
-                  {t(M.receipt)}
+                <li>
+                  <a href={ORG.phoneHref} className="inline-flex min-h-[44px] items-center gap-2 font-medium text-primary-800 hover:underline">
+                    <Phone className="h-4 w-4 text-accent-700" aria-hidden="true" />
+                    <span className="ltr-nums">{ORG.phoneDisplay}</span>
+                  </a>
                 </li>
               </ul>
-            </div>
-
-            {/* Recent Donations */}
-            {recentDonations.length > 0 && (
-              <div className="card">
-                <h3 className="text-base font-semibold text-gray-900 mb-3">{t(M.recentTitle)}</h3>
-                <ul className="space-y-2 text-sm">
-                  {recentDonations.map((donation, index) => (
-                    <li key={index} className="flex justify-between items-center">
-                      <span className="text-gray-600" dir="auto">{donation.name}</span>
-                      <span className="font-semibold text-gray-900">
-                        {locale === 'ar'
-                          ? money(Math.round(donation.amount) * 100)
-                          : `$${donation.amount.toLocaleString('en-US', { maximumFractionDigits: 0 })}`}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
+            </section>
+          </aside>
         </div>
       </div>
     </div>

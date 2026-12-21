@@ -1,108 +1,234 @@
 /**
- * One fundraising project (/projects/<slug>): what it is, how much is raised,
- * a Donate button while it is open, and the photos and videos published from
- * the field under it. The long description starts collapsed.
+ * One fundraising project (/projects/<slug>), laid out as an appeal page:
+ *   - header: breadcrumb, status, category, title
+ *   - the project's photo, large (posters shown whole over a blurred copy of themselves)
+ *   - beside it on desktop, a sticky card: raised of goal, progress, Donate
+ *     (→ /donate?amount=…&project=<slug>), how a gift travels (GiftJourney compact)
+ *   - the story (the long text starts collapsed), the photos and videos from
+ *     the field, the location when there is one
+ *   - other projects
  */
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CheckCircle2, Loader2 } from 'lucide-react'
+import { Loader2, MapPin } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
+import PageHeader from '../components/ui/PageHeader'
+import GiftJourney from '../components/trust/GiftJourney'
 import FieldGallery from '../components/FieldGallery'
-import { COMPLETED_MESSAGES as CM } from '../components/CompletedProjectCard'
-import { isProjectOpen } from '../components/FundraisingProjectsSection'
-import { fetchFundraisingProject, type ProjectDetail } from '../utils/fieldProjectsApi'
-import { defineMessages, useFormat, useT } from '../i18n'
+import { cleanLocation, repairText, tidyTitle } from '../components/CompletedProjectCard'
+import {
+  FUNDRAISING_MESSAGES as FM, FundingProgress, ProjectStatusBadge, donateHrefFor, projectState,
+} from '../components/FundraisingProjectsSection'
+import { ProjectItemGrid } from '../components/OurProjectsSection'
+import { fetchFundraisingProject, fetchProjects, type ProjectDetail, type ProjectItem } from '../utils/fieldProjectsApi'
+import { getStaticFileUrl } from '../utils/api'
+import { defineMessages, useT } from '../i18n'
+import { C } from '../i18n/common'
 
 const M = defineMessages({
-  back: { en: 'All projects', ar: 'كل المشاريع' },
-  notFound: { en: 'Project not found', ar: 'المشروع غير موجود' },
+  notFound: { en: 'We could not find this project', ar: 'لم نعثر على هذا المشروع' },
+  notFoundBody: { en: 'It may have been renamed or closed.', ar: 'ربما تغيّر اسمه أو أُغلق.' },
+  seeAll: { en: 'See all projects', ar: 'عرض كل المشاريع' },
   loading: { en: 'Loading the project', ar: 'جارٍ تحميل المشروع' },
-  onTheGround: { en: 'On the ground', ar: 'من الميدان' },
-  noMedia: { en: 'Photos and videos from the field will appear here.', ar: 'ستظهر هنا الصور ومقاطع الفيديو من الميدان.' },
-  raisedOf: { en: '{raised} raised of {goal}', ar: 'جُمع {raised} من أصل {goal}' },
-  percentFunded: { en: '{percent}% funded', ar: 'تم تمويل {percent}%' },
-  donate: { en: 'Donate to this project', ar: 'تبرّع لهذا المشروع' },
+  about: { en: 'About this project', ar: 'عن المشروع' },
   readMore: { en: 'Read more', ar: 'اقرأ المزيد' },
   readLess: { en: 'Show less', ar: 'عرض أقل' },
+  fromTheField: { en: 'Photos and videos from the field', ar: 'صور وفيديوهات من الميدان' },
+  fromTheFieldLead: {
+    en: 'Sent by the team on the ground and published here after review.',
+    ar: 'أرسلها الفريق الميداني، ونشرناها هنا بعد مراجعتها.',
+  },
+  noMedia: {
+    en: 'Photos and videos from the field will appear here once the team sends them.',
+    ar: 'ستظهر هنا صور الميدان ومقاطعه فور وصولها من الفريق.',
+  },
+  where: { en: 'Where', ar: 'المكان' },
+  giveHeading: { en: 'Give to this project', ar: 'تبرّع لهذا المشروع' },
+  secure: {
+    en: 'Secure card payment through Stripe. Your tax receipt arrives by email.',
+    ar: 'دفع آمن بالبطاقة عبر Stripe، ويصلك إيصالك الضريبي بالبريد الإلكتروني.',
+  },
+  doneHeading: { en: 'This project is funded', ar: 'اكتمل تمويل هذا المشروع' },
+  closedHeading: { en: 'This project is closed', ar: 'أُغلق هذا المشروع' },
+  upcomingHeading: { en: 'Opening soon', ar: 'يُفتح قريبًا' },
+  otherOpen: { en: 'See projects open for donations', ar: 'مشاريع مفتوحة للتبرع' },
+  others: { en: 'Other projects', ar: 'مشاريع أخرى' },
+  othersLead: {
+    en: 'Appeals open now and projects our teams have delivered.',
+    ar: 'نداءات مفتوحة الآن، ومشاريع أنجزتها فرقنا.',
+  },
 })
+
+/** Other projects worth showing: open appeals first, then any with photos. */
+const pickRelated = (items: ProjectItem[], currentKey: string) => {
+  const rest = items.filter((i) => i.key !== currentKey)
+  const open = rest.filter((i) => i.fundraising && !['completed', 'upcoming'].includes(i.fundraising.status)
+    && i.fundraising.is_active !== false && i.fundraising.progress_percent < 100)
+  const withPhotos = rest.filter((i) => !open.includes(i) && i.photos + i.videos > 0)
+  const others = rest.filter((i) => !open.includes(i) && !withPhotos.includes(i))
+  return [...open, ...withPhotos, ...others].slice(0, 3)
+}
 
 const FundraisingProjectDetail = () => {
   const { slug } = useParams<{ slug: string }>()
   const t = useT()
-  const { money } = useFormat()
   const [detail, setDetail] = useState<ProjectDetail | null | undefined>(undefined)
   const [expanded, setExpanded] = useState(false)
+  const [related, setRelated] = useState<ProjectItem[]>([])
 
   useEffect(() => {
-    fetchFundraisingProject(slug || '').then(setDetail).catch(() => setDetail(null))
+    let cancelled = false
+    setDetail(undefined)
+    fetchFundraisingProject(slug || '')
+      .then((d) => {
+        if (cancelled) return
+        setDetail(d)
+        if (!d) return
+        fetchProjects()
+          .then((list) => { if (!cancelled) setRelated(Array.isArray(list.items) ? pickRelated(list.items, d.key) : []) })
+          .catch(() => { /* the related row is optional */ })
+      })
+      .catch(() => { if (!cancelled) setDetail(null) })
+    return () => { cancelled = true }
   }, [slug])
 
   if (detail === undefined) {
     return (
-      <div className="min-h-[50vh] flex items-center justify-center" role="status">
-        <Loader2 className="w-6 h-6 animate-spin text-primary-600" aria-hidden="true" />
+      <div className="flex min-h-[50vh] items-center justify-center" role="status">
+        <Loader2 className="h-6 w-6 animate-spin text-primary-600" aria-hidden="true" />
         <span className="sr-only">{t(M.loading)}</span>
       </div>
     )
   }
   if (detail === null || !detail.fundraising) {
     return (
-      <div className="section-container py-16 text-center">
+      <>
         <SEOHead title={t(M.notFound)} noindex />
-        <h1 className="text-2xl font-bold text-gray-900 mb-4">{t(M.notFound)}</h1>
-        <Link to="/completed-projects" className="link">{t(M.back)}</Link>
-      </div>
+        <PageHeader title={t(M.notFound)} description={t(M.notFoundBody)} crumbs={[{ to: '/projects', label: t(C.projects) }]}
+          actions={<Link to="/projects" className="btn-secondary">{t(M.seeAll)}</Link>} />
+      </>
     )
   }
 
   const project = detail.fundraising
-  const open = isProjectOpen(project)
-  const amount = (value: number) => money(Math.round(value * 100))
-  const donateHref = `/donate?amount=${Math.max(1, Math.round(project.suggested_donation || Math.min(project.remaining_amount, 50) || project.remaining_amount))}&project=${encodeURIComponent(project.slug)}`
-  const description = project.description
+  const state = projectState(project)
+  const open = state === 'open' || state === 'urgent'
+  const title = tidyTitle(project.title)
+  const summary = repairText(project.short_description)
+  const story = repairText(project.description)
+  const category = repairText(project.category)
+  const location = cleanLocation(detail.location)
+  const image = project.image_url || (detail.cover_url ? getStaticFileUrl(`${detail.cover_url}?w=1600`) : null)
+  const shortCrumb = title.length > 42 ? `${title.slice(0, 40).trimEnd()}…` : title
+
+  const giveCard = (
+    <section aria-labelledby="give-title" className="card">
+      <h2 id="give-title" className="sr-only">
+        {open ? t(M.giveHeading) : state === 'upcoming' ? t(M.upcomingHeading) : state === 'closed' ? t(M.closedHeading) : t(M.doneHeading)}
+      </h2>
+      {state === 'upcoming' ? (
+        <p className="font-semibold text-gray-900">{t(FM.opensSoon)}</p>
+      ) : (
+        <FundingProgress project={project} size="lg" />
+      )}
+      {open ? (
+        <>
+          <Link to={donateHrefFor(project)} className="btn-primary btn-lg mt-6 w-full">{t(FM.donate)}</Link>
+          <p className="mt-3 text-center text-xs leading-relaxed text-gray-600">{t(M.secure)}</p>
+        </>
+      ) : (
+        <>
+          <p className="mt-4 text-sm text-gray-700">
+            {state === 'closed' ? t(FM.noLongerOpen) : state === 'upcoming' ? '' : t(FM.fundedThanks)}
+          </p>
+          <Link to="/projects" className="btn-secondary mt-5 w-full">{t(M.otherOpen)}</Link>
+        </>
+      )}
+    </section>
+  )
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <SEOHead title={project.title} description={project.short_description} canonicalPath={`/projects/${project.slug}`} />
-      <div className="section-container py-8 sm:py-10">
-        <Link to="/completed-projects" className="inline-flex items-center gap-1.5 text-sm text-primary-700 hover:text-primary-900 mb-6">
-          <ArrowLeft className="w-4 h-4 rtl:rotate-180" aria-hidden="true" /> {t(M.back)}
-        </Link>
-        <header className="mb-8 max-w-3xl">
-          <div className="flex flex-wrap gap-2">
-            {project.category && <span className="badge bg-white text-gray-800 shadow-sm">{project.category}</span>}
-            {detail.completed && (
-              <span className="badge-success inline-flex items-center gap-1">
-                <CheckCircle2 className="w-3.5 h-3.5" aria-hidden="true" /> {t(CM.completed)}
-              </span>
-            )}
-          </div>
-          <h1 className="text-3xl sm:text-4xl font-bold text-gray-900 mt-3">{project.title}</h1>
-          <p className="mt-3 text-gray-700">{project.short_description}</p>
-          {description && (
-            <div className="mt-2">
-              {expanded && <p className="text-gray-700 whitespace-pre-line">{description}</p>}
-              <button type="button" className="link text-sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-                {expanded ? t(M.readLess) : t(M.readMore)}
-              </button>
+    <>
+      <SEOHead title={title} description={summary} canonicalPath={`/projects/${project.slug}`} ogImage={image || undefined} />
+      <PageHeader
+        crumbs={[{ to: '/projects', label: t(C.projects) }]}
+        crumbLabel={shortCrumb}
+        eyebrow={category || undefined}
+        title={<span dir="auto">{title}</span>}
+      >
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <ProjectStatusBadge project={project} />
+        </div>
+      </PageHeader>
+
+      <div className="section !pt-8 sm:!pt-12">
+        <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,1fr)_24rem] lg:gap-x-12">
+          {image && (
+            <figure className="relative aspect-[4/3] overflow-hidden rounded-2xl bg-primary-950 sm:aspect-[16/10] lg:col-start-1">
+              {/* A blurred copy fills the frame so a poster can be shown whole, text and all. */}
+              <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-50 blur-2xl" />
+              <img src={image} alt={title} className="relative h-full w-full object-contain" />
+            </figure>
+          )}
+
+          {/* Side column: right after the photo on phones, sticky beside the story on desktop. */}
+          <aside className="lg:col-start-2 lg:row-span-3 lg:row-start-1">
+            <div className="space-y-6 lg:sticky lg:top-24">
+              {giveCard}
+              <GiftJourney variant="compact" headingId="journey-side" className="hidden lg:block" />
             </div>
-          )}
-          {project.status !== 'upcoming' && (
-            <p className="mt-4 text-sm text-gray-700">
-              <span className="font-semibold text-gray-900">{t(M.percentFunded, { percent: project.progress_percent })}</span>
-              {' · '}{t(M.raisedOf, { raised: amount(project.spent_amount), goal: amount(project.goal_amount) })}
-            </p>
-          )}
-          {open && <Link to={donateHref} className="btn-primary mt-5 inline-flex">{t(M.donate)}</Link>}
-        </header>
-        <section aria-labelledby="on-the-ground">
-          <h2 id="on-the-ground" className="text-2xl font-bold text-gray-900 mb-4">{t(M.onTheGround)}</h2>
-          {detail.media.length > 0
-            ? <FieldGallery items={detail.media} />
-            : <p className="text-gray-600">{t(M.noMedia)}</p>}
-        </section>
+          </aside>
+
+          <section aria-labelledby="about-title" className="min-w-0 lg:col-start-1">
+            <h2 id="about-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.about)}</h2>
+            {summary && <p className="mt-4 text-lg leading-relaxed text-gray-700 rtl:text-right" dir="auto">{summary}</p>}
+            {story && story !== summary && (
+              <div className="mt-3">
+                {expanded && <p className="mb-3 whitespace-pre-line leading-relaxed text-gray-700 rtl:text-right" dir="auto">{story}</p>}
+                <button type="button" className="link text-sm" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+                  {expanded ? t(M.readLess) : t(M.readMore)}
+                </button>
+              </div>
+            )}
+            {location && (
+              <p className="mt-5 inline-flex items-center gap-2 text-gray-700">
+                <MapPin className="h-5 w-5 text-gray-500" aria-hidden="true" />
+                <span className="sr-only">{t(M.where)}:</span>{location}
+              </p>
+            )}
+          </section>
+
+          <section aria-labelledby="field-title" className="min-w-0 lg:col-start-1">
+            <h2 id="field-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.fromTheField)}</h2>
+            {detail.media.length > 0 ? (
+              <>
+                <p className="mt-2 mb-5 text-gray-600">{t(M.fromTheFieldLead)}</p>
+                <FieldGallery items={detail.media} />
+              </>
+            ) : (
+              <p className="mt-3 rounded-2xl border border-dashed border-sand-300 bg-sand-50 p-6 text-gray-700">{t(M.noMedia)}</p>
+            )}
+          </section>
+
+          <GiftJourney variant="compact" headingId="journey-mobile" className="lg:hidden" />
+        </div>
       </div>
-    </div>
+
+      {related.length > 0 && (
+        <section className="section-alt" aria-labelledby="others-title">
+          <div className="section-container">
+            <div className="section-head">
+              <div>
+                <h2 id="others-title" className="section-title">{t(M.others)}</h2>
+                <p className="section-lead">{t(M.othersLead)}</p>
+              </div>
+              <Link to="/projects" className="link shrink-0">{t(M.seeAll)}</Link>
+            </div>
+            <ProjectItemGrid items={related} />
+          </div>
+        </section>
+      )}
+    </>
   )
 }
 

@@ -1,81 +1,77 @@
 /**
- * /zakat-education — the overview page, and the last place the old hardcoded
- * nisab survived.
+ * /zakat-education ("Zakat explained"): the overview page, and the parent of
+ * the zakat tools and guides in their breadcrumbs (Home › Zakat › …).
  *
- * This page is in the sitemap, in the llms files and in the header nav, and it
- * used to publish "Current Nisab (Gold Standard): ~$4,000 USD — *Based on 85g
- * of gold": an undated figure roughly half the real threshold, resting on a
- * mass that contradicted the one /nisab and the calculator use. It now takes
- * the same treatment as those pages — the figure and the mass both come from
- * /api/nisab, and no dollar amount is printed unless `hasUsableFigure` says we
- * hold a price we can vouch for.
+ * It used to publish an undated "~$4,000 USD" nisab resting on 85 g of gold.
+ * It now takes the same treatment as /nisab and the calculator: the figure and
+ * the mass both come from /api/nisab, and no dollar amount is printed unless
+ * `hasUsableFigure` says we hold a price we can vouch for.
  *
- * It also carries what used to be /charity-in-islam (zakat versus sadaqa), and
- * the eight groups who receive zakat, both folded until asked for.
+ * It also carries what used to be /charity-in-islam (zakat and sadaqah) and the
+ * eight groups who receive zakat, both folded until asked for.
  */
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { Calculator, CheckCircle, ArrowRight } from 'lucide-react'
+import { Calculator, CheckCircle2, ArrowRight, Coins, Scale, Wheat, Wallet } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import Disclosure from '../components/ui/Disclosure'
-import {
-  fetchNisab,
-  hasUsableFigure,
-  formatNisabDate,
-  formatUsd,
-  type Nisab as NisabData,
-} from '../utils/nisabApi'
-import { defineMessages, useFormat, useLocale, useT } from '../i18n'
+import { fetchNisab, hasUsableFigure, type Nisab as NisabData } from '../utils/nisabApi'
+import { getBreadcrumbJsonLd } from '../utils/seo'
+import { defineMessages, useFormat, useLocale, useT, LOCALES } from '../i18n'
+import { C } from '../i18n/common'
+
+const HEADING = 'text-3xl font-heading font-semibold text-primary-950'
 
 const M = defineMessages({
-  seoTitle: { en: 'Zakat Education', ar: 'تعلّم الزكاة' },
+  seoTitle: { en: 'Zakat explained: who pays, on what, and how much', ar: 'دليل الزكاة: على من تجب، وفي أي مال، وما مقدارها' },
   seoDescription: {
-    en: 'Learn about Zakat – the third pillar of Islam. Understand who must pay Zakat, eligible recipients, calculation methods, and the spiritual significance of charitable giving.',
-    ar: 'تعرّف على الزكاة، الركن الثالث من أركان الإسلام: على من تجب، ومن يستحقها، وكيف تُحسب، وما معنى العطاء في حياة المسلم.',
+    en: 'Zakat is the third pillar of Islam. Learn who must pay it, on what wealth, how much is due, and who is entitled to receive it.',
+    ar: 'الزكاة الركن الثالث من أركان الإسلام. تعرّف على من تجب عليه، وفي أي الأموال تجب، وما مقدارها، ومن يستحقها.',
   },
   eyebrow: { en: 'Zakat guide', ar: 'دليل الزكاة' },
-  title: { en: 'Understanding Zakat', ar: 'فهم الزكاة' },
   lead: { en: 'What zakat is, who owes it, on what, and how much.', ar: 'ما الزكاة، وعلى من تجب، وفي أي الأموال، وما مقدارها.' },
   calculateYourZakat: { en: 'Calculate your zakat', ar: 'احسب زكاتك' },
+  tocTitle: { en: 'On this page', ar: 'في هذه الصفحة' },
 
-  whatIsTitle: { en: 'What is Zakat?', ar: 'ما الزكاة؟' },
+  whatIsTitle: { en: 'What is zakat?', ar: 'ما الزكاة؟' },
   whatIsBody: {
-    en: 'Zakat is one of the Five Pillars of Islam, making it a fundamental religious obligation for every eligible Muslim. The word "Zakat" comes from the Arabic root meaning "to purify" and "to grow," signifying both the purification of wealth and the spiritual growth that comes from giving to those in need.',
-    ar: 'الزكاة ركن من أركان الإسلام الخمسة، فهي فريضة أساسية على كل مسلم تحققت فيه شروط وجوبها. وأصل الكلمة في اللغة يدل على الطهارة والنماء، ففيها تطهير للمال، ونماء للنفس وتزكية لها بالإحسان إلى المحتاجين.',
+    en: 'Zakat is one of the five pillars of Islam: a duty on every Muslim who meets the conditions below. The Arabic word comes from a root meaning both “to purify” and “to grow”: giving purifies wealth, and the giver grows by helping people in need.',
+    ar: 'الزكاة ركن من أركان الإسلام الخمسة، فهي فريضة على كل مسلم تحققت فيه شروط وجوبها. وأصل الكلمة في اللغة يدل على الطهارة والنماء، ففيها تطهير للمال، ونماء للنفس وتزكية لها بالإحسان إلى المحتاجين.',
   },
 
-  whoMustPayTitle: { en: 'Who Must Pay Zakat?', ar: 'على من تجب الزكاة؟' },
-  conditionsTitle: { en: 'Eligibility conditions', ar: 'شروط الوجوب' },
+  whoMustPayTitle: { en: 'Who must pay zakat?', ar: 'على من تجب الزكاة؟' },
+  conditionsTitle: { en: 'The conditions', ar: 'شروط الوجوب' },
   condMuslim: { en: 'A Muslim', ar: 'أن يكون مسلمًا' },
   condAdult: { en: 'An adult of sound mind', ar: 'أن يكون بالغًا عاقلًا' },
-  condNisab: { en: 'Owns wealth above the nisab threshold', ar: 'أن يملك مالًا يبلغ النصاب' },
-  condHawl: { en: 'Has held that wealth for one lunar year', ar: 'أن يحول على هذا المال حول قمري كامل' },
+  condNisab: { en: 'Who owns wealth at or above the nisab', ar: 'أن يملك مالًا يبلغ النصاب' },
+  condHawl: { en: 'And has held it for a full lunar year', ar: 'أن يحول على هذا المال حول قمري كامل' },
 
-  nisabTitle: { en: 'Nisab threshold', ar: 'حدّ النصاب' },
+  nisabTitle: { en: 'The nisab', ar: 'النصاب' },
   nisabBody: {
-    en: 'Nisab is the minimum amount of wealth a Muslim must possess before Zakat becomes obligatory.',
+    en: 'The nisab is the minimum wealth a Muslim must own before zakat is due.',
     ar: 'النصاب هو الحدّ الأدنى من المال الذي إذا ملكه المسلم وجبت عليه الزكاة.',
   },
-  currentNisabGold: { en: 'Current Nisab (gold):', ar: 'النصاب الحالي (بالذهب):' },
-  gramsAsOf: { en: '{grams} g of gold, as of {date}', ar: '{grams} غرام من الذهب، بتاريخ {date}' },
+  currentNisabGold: { en: 'Current nisab (gold)', ar: 'النصاب الحالي (بالذهب)' },
+  gramsAsOf: { en: '{grams} g of gold, at the price of {date}', ar: '{grams} غرام من الذهب، بسعر {date}' },
   gramsOfGold: { en: '{grams} g of gold', ar: '{grams} غرام من الذهب' },
   setWeight: { en: 'a set weight of gold', ar: 'وزن محدد من الذهب' },
   noFigure: {
-    en: 'We show a dollar figure only while we hold a price we can vouch for. Multiply the weight by today’s price per gram.',
+    en: 'We show a dollar figure only while we have a price we can stand behind. Multiply the weight by today’s price per gram.',
     ar: 'لا نعرض مبلغًا بالدولار إلا ونحن نملك سعرًا موثوقًا. اضرب الوزن في سعر الغرام اليوم.',
   },
   nisabLink: { en: 'The current nisab, and how it is worked out', ar: 'النصاب الحالي وطريقة حسابه' },
 
   dueOnTitle: { en: 'What zakat is due on', ar: 'الأموال التي تجب فيها الزكاة' },
   dueOnBody: {
-    en: 'Zakat is 2.5% of cash and savings, gold and silver, investments, and business stock, once their total has stayed above the nisab for a lunar year. Your home, car and personal belongings are not counted.',
+    en: 'Zakat is 2.5% of cash and savings, gold and silver, investments, and business stock, once their total has stayed at or above the nisab for a lunar year. Your home, car and personal belongings are not counted.',
     ar: 'الزكاة ربع العشر (2.5%) من النقود والمدخرات، والذهب والفضة، والاستثمارات، وعروض التجارة، متى بلغ مجموعها النصاب وحال عليه الحول القمري. ولا يُحتسب فيها البيت الذي تسكنه، ولا سيارتك، ولا متاعك الشخصي.',
   },
 
+  moreTitle: { en: 'Who receives it, and how it differs from sadaqah', ar: 'مستحقوها، والفرق بينها وبين الصدقة' },
   recipientsTitle: { en: 'Who receives zakat', ar: 'مستحقو الزكاة' },
-  recipientsSummary: { en: 'Eight groups named in the Qur\'an (9:60)', ar: 'ثمانية أصناف ذكرها القرآن الكريم (التوبة: 60)' },
-  recipientsIntro: { en: 'The Qur\'an (9:60) names eight groups:', ar: 'ذكر القرآن الكريم (سورة التوبة، الآية 60) ثمانية أصناف:' },
+  recipientsSummary: { en: 'Eight groups named in the Qur’an (9:60)', ar: 'ثمانية أصناف ذكرها القرآن الكريم (التوبة: 60)' },
+  recipientsIntro: { en: 'The Qur’an (9:60) names eight groups:', ar: 'ذكر القرآن الكريم (سورة التوبة، الآية 60) ثمانية أصناف:' },
   rPoor: { en: 'The poor', ar: 'الفقراء' },
   rNeedy: { en: 'The needy', ar: 'المساكين' },
   rAdmin: { en: 'Those who administer zakat', ar: 'العاملون على الزكاة' },
@@ -83,38 +79,81 @@ const M = defineMessages({
   rCaptives: { en: 'Freeing captives', ar: 'في الرقاب (تحرير الرقاب)' },
   rDebt: { en: 'People in debt', ar: 'الغارمون (المدينون)' },
   rCause: { en: 'In the cause of God', ar: 'في سبيل الله' },
-  rTravellers: { en: 'Stranded travellers', ar: 'ابن السبيل (المسافر المنقطع)' },
+  rTravelers: { en: 'Stranded travelers', ar: 'ابن السبيل (المسافر المنقطع)' },
 
-  zakatSadaqaTitle: { en: 'Zakat and sadaqa', ar: 'الزكاة والصدقة' },
-  zakatSadaqaSummary: { en: 'One is obligatory, the other voluntary', ar: 'الأولى فريضة، والثانية تطوّع' },
+  zakatSadaqahTitle: { en: 'Zakat and sadaqah', ar: 'الزكاة والصدقة' },
+  zakatSadaqahSummary: { en: 'One is obligatory, the other voluntary', ar: 'الأولى فريضة، والثانية تطوّع' },
   zakatObligatory: { en: 'Zakat is obligatory:', ar: 'الزكاة فريضة:' },
   zakatObligatoryBody: {
     en: '2.5% of qualifying wealth, given to the eight groups above.',
     ar: 'ربع العشر (2.5%) من المال الذي تجب فيه، تُدفع إلى الأصناف الثمانية المذكورة أعلاه.',
   },
-  sadaqaVoluntary: { en: 'Sadaqa is voluntary:', ar: 'الصدقة تطوّع:' },
-  sadaqaVoluntaryBody: {
-    en: 'any amount, any time, to anyone in need, including your time and good deeds.',
+  sadaqahVoluntary: { en: 'Sadaqah is voluntary:', ar: 'الصدقة تطوّع:' },
+  sadaqahVoluntaryBody: {
+    en: 'any amount, at any time, to anyone in need, and it includes your time and good deeds.',
     ar: 'بأي مقدار، وفي أي وقت، لكل محتاج، ويدخل فيها بذل الوقت وفعل الخير.',
   },
 
-  ctaTitle: { en: 'Ready to Calculate Your Zakat?', ar: 'هل أنت مستعد لحساب زكاتك؟' },
-  calculateZakat: { en: 'Calculate Zakat', ar: 'احسب الزكاة' },
-  payZakatNow: { en: 'Pay Zakat Now', ar: 'أخرج زكاتك الآن' },
+  toolsTitle: { en: 'Work out what you owe', ar: 'احسب ما عليك' },
+  toolsLead: { en: 'Calculators and guides for each kind of giving.', ar: 'حاسبات وأدلة لكل نوع من أنواع العطاء.' },
+  calcBlurb: {
+    en: 'Add up what you own and owe, and compare it with today’s nisab.',
+    ar: 'اجمع ما تملكه وما عليك، وقارنه بنصاب اليوم.',
+  },
+  nisabBlurb: { en: 'The current threshold, dated, and how it is set.', ar: 'النصاب الحالي مؤرّخًا، وكيف يُقدَّر.' },
+  goldBlurb: { en: 'Weighing and valuing gold, and worn jewelry.', ar: 'وزن الذهب وتقويمه، وحكم الحُليّ الملبوس.' },
+  fitrBlurb: { en: 'The amount due for each person before Eid.', ar: 'المقدار الواجب عن كل فرد قبل العيد.' },
+  kaffarahBlurb: { en: 'For a fast or an oath broken on purpose.', ar: 'لمن أفطر عمدًا أو حنث في يمينه.' },
 })
 
 const CONDITIONS = [M.condMuslim, M.condAdult, M.condNisab, M.condHawl]
 
-const RECIPIENTS = [
-  M.rPoor,
-  M.rNeedy,
-  M.rAdmin,
-  M.rHearts,
-  M.rCaptives,
-  M.rDebt,
-  M.rCause,
-  M.rTravellers,
+const RECIPIENTS = [M.rPoor, M.rNeedy, M.rAdmin, M.rHearts, M.rCaptives, M.rDebt, M.rCause, M.rTravelers]
+
+const TOOLS = [
+  { path: '/zakat-calculator', name: C.zakatCalculator, blurb: M.calcBlurb, icon: Calculator },
+  { path: '/nisab', name: C.nisab, blurb: M.nisabBlurb, icon: Scale },
+  { path: '/zakat-on-gold', name: C.zakatOnGold, blurb: M.goldBlurb, icon: Coins },
+  { path: '/zakat-al-fitr-calculator', name: C.zakatAlFitrCalculator, blurb: M.fitrBlurb, icon: Wheat },
+  { path: '/kaffarah-calculator', name: C.kaffarahCalculator, blurb: M.kaffarahBlurb, icon: Wallet },
 ]
+
+type TocItem = { id: string; label: string }
+
+/** "On this page": a sticky column on desktop, a collapsed list on a phone. */
+const Toc = ({ label, items, mobile = false }: { label: string; items: TocItem[]; mobile?: boolean }) =>
+  mobile ? (
+    <details className="disclosure lg:hidden">
+      <summary>
+        <span className="disclosure-title">{label}</span>
+      </summary>
+      <ol className="space-y-1 text-sm">
+        {items.map((item) => (
+          <li key={item.id}>
+            <a href={`#${item.id}`} className="link inline-block py-1.5">{item.label}</a>
+          </li>
+        ))}
+      </ol>
+    </details>
+  ) : (
+    <nav aria-label={label} className="hidden lg:block">
+      <div className="sticky top-28">
+        <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-gray-500">{label}</p>
+        <ol className="space-y-1 border-s border-sand-300 text-sm">
+          {items.map((item) => (
+            <li key={item.id}>
+              <a
+                href={`#${item.id}`}
+                className="-ms-px block border-s-2 border-transparent py-1.5 ps-4 text-gray-600 hover:border-primary-700 hover:text-primary-900"
+              >
+                {item.label}
+              </a>
+            </li>
+          ))}
+        </ol>
+      </div>
+    </nav>
+  )
 
 const ZakatEducation = () => {
   const t = useT()
@@ -141,135 +180,150 @@ const ZakatEducation = () => {
   // into the markup. It survives staleness: the method never expires.
   const goldGrams = nisab?.gold_grams ?? null
 
-  // English keeps the shared nisab formatters exactly; Arabic goes through Intl.
-  const usd = (amount: number) => (locale === 'en' ? formatUsd(amount) : fmt.money(Math.round(amount) * 100))
-  const asOf = (iso: string | null) => (locale === 'en' ? formatNisabDate(iso) : fmt.date(iso, 'long'))
-  const grams = (g: number) => (locale === 'en' ? String(g) : fmt.number(g))
+  const usd = (amount: number) => fmt.money(Math.round(amount) * 100)
+  const grams = (g: number) => fmt.number(g)
+
+  const prefix = LOCALES[locale].prefix
+  const jsonLd = [
+    getBreadcrumbJsonLd([
+      { name: t(C.home), path: prefix || '/' },
+      { name: t(C.zakatEducation), path: `${prefix}/zakat-education` },
+    ]),
+  ]
+
+  const toc: TocItem[] = [
+    { id: 'what-is-zakat', label: t(M.whatIsTitle) },
+    { id: 'who-must-pay', label: t(M.whoMustPayTitle) },
+    { id: 'due-on', label: t(M.dueOnTitle) },
+    { id: 'receives', label: t(M.moreTitle) },
+    { id: 'zakat-tools', label: t(M.toolsTitle) },
+  ]
 
   return (
-    <div className="min-h-screen bg-white">
-      <SEOHead
-        title={t(M.seoTitle)}
-        description={t(M.seoDescription)}
-        canonicalPath="/zakat-education"
-      />
+    <div className="bg-white">
+      <SEOHead title={t(M.seoTitle)} description={t(M.seoDescription)} canonicalPath="/zakat-education" jsonLd={jsonLd} />
       <PageHeader
         eyebrow={t(M.eyebrow)}
-        title={t(M.title)}
+        title={t(C.zakatEducation)}
         description={t(M.lead)}
         actions={
-          <Link to="/zakat-calculator" className="btn-primary gap-2">
-            <Calculator className="w-5 h-5" aria-hidden="true" />
+          <Link to="/zakat-calculator" className="btn-secondary gap-2">
+            <Calculator className="h-5 w-5" aria-hidden="true" />
             {t(M.calculateYourZakat)}
           </Link>
         }
       />
 
-      <div className="section-container py-10 sm:py-12">
-        <div className="max-w-3xl space-y-10">
-          {/* What is Zakat */}
-          <section aria-labelledby="what-is-zakat">
-            <h2 id="what-is-zakat" className="section-title mb-4">{t(M.whatIsTitle)}</h2>
-            <p className="text-gray-700 leading-relaxed">
-              {t(M.whatIsBody)}
-            </p>
-          </section>
+      <div className="section-container py-10 sm:py-14">
+        <div className="lg:grid lg:grid-cols-[12rem_minmax(0,1fr)] lg:gap-12 xl:gap-16">
+          <Toc label={t(M.tocTitle)} items={toc} />
 
-          {/* Who Must Pay Zakat */}
-          <section aria-labelledby="who-must-pay">
-            <h2 id="who-must-pay" className="section-title mb-4">{t(M.whoMustPayTitle)}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="card">
-                <h3 className="card-title mb-4">{t(M.conditionsTitle)}</h3>
-                <ul className="space-y-3">
-                  {CONDITIONS.map((condition) => (
-                    <li key={condition.en} className="flex items-start gap-2">
-                      <CheckCircle className="w-5 h-5 text-accent-600 shrink-0 mt-0.5" aria-hidden="true" />
-                      <span className="text-gray-700">{t(condition)}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
+          <div className="min-w-0 max-w-3xl">
+            <div className="mb-10 lg:hidden">
+              <Toc label={t(M.tocTitle)} items={toc} mobile />
+            </div>
+            <div className="space-y-12 sm:space-y-14">
 
-              <div className="card">
-                <h3 className="card-title mb-2">{t(M.nisabTitle)}</h3>
-                <p className="text-gray-700 mb-4">
-                  {t(M.nisabBody)}
-                </p>
-                <div className="bg-primary-50 p-4 rounded-lg">
-                  {showFigure && nisab ? (
-                    <>
-                      <div className="text-sm text-gray-600 mb-1">{t(M.currentNisabGold)}</div>
-                      <div className="text-2xl font-bold text-primary-700">
-                        {usd(nisab.nisab_gold_usd as number)}
-                      </div>
-                      <div className="text-xs text-gray-600 mt-1">
-                        {t(M.gramsAsOf, { grams: goldGrams === null ? null : grams(goldGrams), date: asOf(nisab.as_of) })}
-                      </div>
-                    </>
-                  ) : (
-                    <>
-                      <div className="text-sm text-gray-600 mb-1">{t(M.currentNisabGold)}</div>
-                      <div className="text-lg font-bold text-primary-700">
-                        {goldGrams !== null ? t(M.gramsOfGold, { grams: grams(goldGrams) }) : t(M.setWeight)}
-                      </div>
-                      <div className="text-xs text-gray-600 mt-1">
-                        {t(M.noFigure)}
-                      </div>
-                    </>
-                  )}
+            <section id="what-is-zakat" className="scroll-mt-28" aria-labelledby="what-is-zakat-title">
+              <h2 id="what-is-zakat-title" className={HEADING}>{t(M.whatIsTitle)}</h2>
+              <p className="prose mt-4 text-lg">{t(M.whatIsBody)}</p>
+            </section>
+
+            <section id="who-must-pay" className="scroll-mt-28" aria-labelledby="who-must-pay-title">
+              <h2 id="who-must-pay-title" className={HEADING}>{t(M.whoMustPayTitle)}</h2>
+              <div className="mt-6 grid grid-cols-1 gap-5 md:grid-cols-2">
+                <div className="card">
+                  <h3 className="card-title mb-4">{t(M.conditionsTitle)}</h3>
+                  <ul className="space-y-3">
+                    {CONDITIONS.map((condition) => (
+                      <li key={condition.en} className="flex items-start gap-2.5">
+                        <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-primary-700" aria-hidden="true" />
+                        <span className="text-gray-700">{t(condition)}</span>
+                      </li>
+                    ))}
+                  </ul>
                 </div>
-                <Link to="/nisab" className="link inline-flex items-center mt-4">
-                  {t(M.nisabLink)}
-                  <ArrowRight className="w-4 h-4 ms-2" aria-hidden="true" />
-                </Link>
+
+                <div className="card-tinted flex flex-col">
+                  <h3 className="card-title mb-2">{t(M.nisabTitle)}</h3>
+                  <p className="mb-4 text-gray-700">{t(M.nisabBody)}</p>
+                  <div className="rounded-xl bg-white p-4 ring-1 ring-sand-200">
+                    <p className="text-sm text-gray-600">{t(M.currentNisabGold)}</p>
+                    {showFigure && nisab ? (
+                      <>
+                        <p className="mt-0.5 font-heading text-3xl font-semibold text-primary-950 tabular-nums">
+                          {usd(nisab.nisab_gold_usd as number)}
+                        </p>
+                        <p className="mt-1 text-xs text-gray-600">
+                          {t(M.gramsAsOf, { grams: goldGrams === null ? null : grams(goldGrams), date: fmt.date(nisab.as_of, 'long') })}
+                        </p>
+                      </>
+                    ) : (
+                      <>
+                        <p className="mt-0.5 text-lg font-semibold text-gray-900">
+                          {goldGrams !== null ? t(M.gramsOfGold, { grams: grams(goldGrams) }) : t(M.setWeight)}
+                        </p>
+                        {loaded && <p className="mt-1 text-xs text-gray-600">{t(M.noFigure)}</p>}
+                      </>
+                    )}
+                  </div>
+                  <Link to="/nisab" className="link mt-4 inline-flex items-center gap-1.5">
+                    {t(M.nisabLink)}
+                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                  </Link>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
 
-          {/* What it is due on */}
-          <section aria-labelledby="due-on">
-            <h2 id="due-on" className="section-title mb-4">{t(M.dueOnTitle)}</h2>
-            <p className="text-gray-700 leading-relaxed">
-              {t(M.dueOnBody)}
-            </p>
-          </section>
+            <section id="due-on" className="scroll-mt-28" aria-labelledby="due-on-title">
+              <h2 id="due-on-title" className={HEADING}>{t(M.dueOnTitle)}</h2>
+              <p className="prose mt-4 text-lg">{t(M.dueOnBody)}</p>
+            </section>
 
-          {/* Longer reference, folded */}
-          <div className="space-y-3">
-            <Disclosure title={t(M.recipientsTitle)} summary={t(M.recipientsSummary)}>
-              <p className="text-gray-700">{t(M.recipientsIntro)}</p>
-              <ul className="list-disc ps-6 space-y-1 text-gray-700">
-                {RECIPIENTS.map((group) => (
-                  <li key={group.en}>{t(group)}</li>
+            {/* Longer reference, folded */}
+            <section id="receives" className="scroll-mt-28 space-y-3" aria-labelledby="receives-title">
+              <h2 id="receives-title" className={`${HEADING} mb-5`}>{t(M.moreTitle)}</h2>
+              <Disclosure title={t(M.recipientsTitle)} summary={t(M.recipientsSummary)}>
+                <p className="text-gray-700">{t(M.recipientsIntro)}</p>
+                <ol className="list-decimal space-y-1 ps-6 text-gray-700">
+                  {RECIPIENTS.map((group) => (
+                    <li key={group.en}>{t(group)}</li>
+                  ))}
+                </ol>
+              </Disclosure>
+
+              <Disclosure title={t(M.zakatSadaqahTitle)} summary={t(M.zakatSadaqahSummary)}>
+                <p className="leading-relaxed text-gray-700">
+                  <strong className="text-gray-900">{t(M.zakatObligatory)}</strong> {t(M.zakatObligatoryBody)}
+                </p>
+                <p className="leading-relaxed text-gray-700">
+                  <strong className="text-gray-900">{t(M.sadaqahVoluntary)}</strong> {t(M.sadaqahVoluntaryBody)}
+                </p>
+              </Disclosure>
+            </section>
+
+            <section id="zakat-tools" className="scroll-mt-28" aria-labelledby="zakat-tools-title">
+              <h2 id="zakat-tools-title" className={HEADING}>{t(M.toolsTitle)}</h2>
+              <p className="mt-2 text-gray-600">{t(M.toolsLead)}</p>
+              <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+                {TOOLS.map((tool) => (
+                  <Link key={tool.path} to={tool.path} className="card-media group flex-row items-start gap-4 p-5">
+                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50">
+                      <tool.icon className="h-5 w-5 text-primary-700" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-1.5 font-semibold text-gray-900 group-hover:text-primary-800">
+                        {t(tool.name)}
+                        <ArrowRight className="h-4 w-4 text-primary-700" aria-hidden="true" />
+                      </span>
+                      <span className="mt-1 block text-sm text-gray-600">{t(tool.blurb)}</span>
+                    </span>
+                  </Link>
                 ))}
-              </ul>
-            </Disclosure>
-
-            <Disclosure title={t(M.zakatSadaqaTitle)} summary={t(M.zakatSadaqaSummary)}>
-              <p className="text-gray-700 leading-relaxed">
-                <strong className="text-gray-900">{t(M.zakatObligatory)}</strong> {t(M.zakatObligatoryBody)}
-              </p>
-              <p className="text-gray-700 leading-relaxed">
-                <strong className="text-gray-900">{t(M.sadaqaVoluntary)}</strong> {t(M.sadaqaVoluntaryBody)}
-              </p>
-            </Disclosure>
-          </div>
-
-          {/* Call to Action */}
-          <section aria-labelledby="calculate-cta" className="card-tinted">
-            <h2 id="calculate-cta" className="section-title mb-4">{t(M.ctaTitle)}</h2>
-            <div className="flex flex-col sm:flex-row gap-3">
-              <Link to="/zakat-calculator" className="btn-primary gap-2">
-                <Calculator className="w-5 h-5" aria-hidden="true" />
-                {t(M.calculateZakat)}
-              </Link>
-              <Link to="/donate?purpose=Zakat" className="btn-secondary gap-2">
-                {t(M.payZakatNow)}
-                <ArrowRight className="w-5 h-5" aria-hidden="true" />
-              </Link>
+              </div>
+            </section>
             </div>
-          </section>
+          </div>
         </div>
       </div>
     </div>

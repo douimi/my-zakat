@@ -29,7 +29,7 @@ import { C } from '../../i18n/common'
 export const PROPOSAL_FORM_MESSAGES = defineMessages({
   stepDone: { en: 'Step {n} done', ar: 'اكتملت الخطوة {n}' },
   step: { en: 'Step {n}', ar: 'الخطوة {n}' },
-  stepPersonal: { en: 'Personal', ar: 'بياناتك' },
+  stepPersonal: { en: 'About you', ar: 'بياناتك' },
   stepProject: { en: 'Project', ar: 'المشروع' },
   stepPlan: { en: 'Plan', ar: 'الخطة' },
   stepBudget: { en: 'Budget', ar: 'الميزانية' },
@@ -40,15 +40,15 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
   submitting: { en: 'Submitting…', ar: 'جارٍ الإرسال…' },
   // Step 1
   personalTitle: { en: 'Personal information', ar: 'المعلومات الشخصية' },
-  personalLead: { en: 'Tell us about you — the applicant responsible for this project.', ar: 'عرّفنا بنفسك، فأنت مقدّم الطلب والمسؤول عن هذا المشروع.' },
+  personalLead: { en: 'Tell us about yourself: you are the person responsible for this project.', ar: 'عرّفنا بنفسك، فأنت مقدّم الطلب والمسؤول عن هذا المشروع.' },
   fullName: { en: 'Full name', ar: 'الاسم الكامل' },
   nationalId: { en: 'National ID number', ar: 'رقم بطاقة الهوية الوطنية' },
-  birthYear: { en: 'Date of birth (year)', ar: 'سنة الميلاد' },
+  birthYear: { en: 'Year of birth', ar: 'سنة الميلاد' },
   birthYearPlaceholder: { en: 'e.g. 1992', ar: 'مثال: 1992' },
   residence: { en: 'Place of residence', ar: 'مكان الإقامة' },
   residencePlaceholder: { en: 'City / Governorate', ar: 'المدينة / المحافظة' },
   mobile: { en: 'Mobile number', ar: 'رقم الجوال' },
-  mobilePlaceholder: { en: 'With country code', ar: 'مع رمز الدولة' },
+  mobilePlaceholder: { en: 'Include the country code', ar: 'مع رمز الدولة' },
   smsConsent: { en: 'SMS consent', ar: 'الموافقة على الرسائل النصية' },
   optional: { en: 'Optional', ar: 'اختياري' },
   /**
@@ -58,7 +58,7 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
    */
   smsConsentAr: {
     en: '',
-    ar: 'بتحديد هذا المربع، أوافق على تلقي رسائل نصية (SMS) من ماي زكاة بخصوص خدمة العملاء على رقم الجوال المذكور أعلاه. قد يختلف عدد الرسائل، وقد تُطبَّق رسوم الرسائل والبيانات. أرسل HELP إلى الرقم 1-833-699-2528 للحصول على المساعدة، وأرسل STOP لإيقاف الرسائل.',
+    ar: 'بتحديد هذا المربع، أوافق على تلقي رسائل نصية (SMS) من MyZakat بخصوص خدمة العملاء على رقم الجوال المذكور أعلاه. قد يختلف عدد الرسائل، وقد تُطبَّق رسوم الرسائل والبيانات. أرسل HELP إلى الرقم 1-833-699-2528 للحصول على المساعدة، وأرسل STOP لإيقاف الرسائل.',
   },
   smsConsentOfficial: { en: '', ar: 'النص الرسمي للموافقة (بالإنجليزية):' },
   pleaseReview: { en: 'Please review our', ar: 'يُرجى الاطلاع على' },
@@ -79,24 +79,24 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
   projectTitle: { en: 'Project information', ar: 'معلومات المشروع' },
   projectLead: { en: 'Describe what the project does and who it helps.', ar: 'صِف ما يقدّمه المشروع ومن يستفيد منه.' },
   projectName: { en: 'Project name', ar: 'اسم المشروع' },
-  projectNamePlaceholder: { en: 'e.g. Fresh Chicken Food Parcels Project', ar: 'مثال: مشروع سلال غذائية من الدجاج الطازج' },
+  projectNamePlaceholder: { en: 'e.g. Fresh chicken food parcels', ar: 'مثال: سلال غذائية من الدجاج الطازج' },
   projectDescription: { en: 'Project idea description', ar: 'وصف فكرة المشروع' },
-  projectDescriptionHint: { en: 'A short paragraph summarizing what the project does.', ar: 'فقرة قصيرة تلخّص ما يقدّمه المشروع.' },
+  projectDescriptionHint: { en: 'A short paragraph: what the project does, and for whom.', ar: 'فقرة قصيرة: ماذا يقدّم المشروع، ولمن.' },
   problemSolved: { en: 'What problem does the project solve?', ar: 'ما المشكلة التي يحلّها المشروع؟' },
   targetBeneficiaries: { en: 'Target beneficiaries', ar: 'الفئة المستفيدة' },
   targetBeneficiariesHint: {
-    en: 'Include number and description of who benefits (e.g. 250 displaced families).',
+    en: 'How many people benefit, and who they are (e.g. 250 displaced families).',
     ar: 'اذكر عدد المستفيدين ووصفهم (مثال: 250 أسرة نازحة).',
   },
   communityImpact: { en: 'How will the project serve the community?', ar: 'كيف سيخدم المشروع المجتمع؟' },
   expectedImpact: { en: 'Expected economic or social impact', ar: 'الأثر الاقتصادي أو الاجتماعي المتوقع' },
   // Step 3
   planTitle: { en: 'Project plan', ar: 'خطة المشروع' },
-  planLead: { en: "How you'll run it.", ar: 'كيف ستنفّذ المشروع.' },
+  planLead: { en: 'How you will carry it out, and how it will last.', ar: 'كيف ستنفّذ المشروع، وكيف سيستمر بعد ذلك.' },
   steps: { en: 'Implementation steps', ar: 'خطوات التنفيذ' },
   stepsHint: {
-    en: 'One step per line. The PDF will render these as a bulleted list.',
-    ar: 'اكتب كل خطوة في سطر مستقل. ستظهر في ملف PDF على شكل قائمة نقطية.',
+    en: 'One step per line, in the order you will do them.',
+    ar: 'اكتب كل خطوة في سطر مستقل، بترتيب تنفيذها.',
   },
   stepsPlaceholder: {
     en: 'Planning and identifying target families\nPurchasing supplies\nDistributing parcels\nDocumenting the project',
@@ -109,7 +109,7 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
     en: 'Fresh chicken\nPackaging bags\nTransportation\nAdministrative materials',
     ar: 'دجاج طازج\nأكياس تغليف\nنقل\nمستلزمات إدارية',
   },
-  duration: { en: 'Expected duration to start implementation', ar: 'المدة المتوقعة لبدء التنفيذ' },
+  duration: { en: 'How soon can implementation start?', ar: 'متى يمكن أن يبدأ التنفيذ؟' },
   durationPlaceholder: { en: 'e.g. Within one day after procurement is complete', ar: 'مثال: خلال يوم واحد بعد إتمام الشراء' },
   continuity: { en: 'How will the project continue after funding?', ar: 'كيف سيستمر المشروع بعد انتهاء التمويل؟' },
   feasibility: { en: 'Why is it feasible under current conditions?', ar: 'لماذا يمكن تنفيذه في الظروف الحالية؟' },
@@ -121,15 +121,15 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
   },
   // Step 4
   budgetTitle: { en: 'Required budget', ar: 'الميزانية المطلوبة' },
-  budgetLead: { en: "We'll calculate the total for you as you fill in the breakdown.", ar: 'سنحسب المبلغ الإجمالي تلقائيًا أثناء إدخالك للتفاصيل.' },
+  budgetLead: { en: 'The total is calculated for you as you fill in the breakdown.', ar: 'يُحسب المبلغ الإجمالي تلقائيًا أثناء إدخالك للتفاصيل.' },
   beneficiariesCount: { en: 'Beneficiaries (count)', ar: 'عدد المستفيدين' },
   costPerUnit: { en: 'Cost per unit (USD)', ar: 'تكلفة الوحدة (بالدولار الأمريكي)' },
   unitType: { en: 'Unit type', ar: 'نوع الوحدة' },
-  unitTypeHint: { en: "What you're counting: family, parcel, person, etc.", ar: 'ما الذي تَعُدّه: أسرة، سلة، شخص، إلخ.' },
+  unitTypeHint: { en: 'What you are counting: a family, a parcel, a person…', ar: 'ما الذي تَعُدّه: أسرة، سلة، شخص…' },
   additionalExpenses: { en: 'Additional expenses (USD)', ar: 'مصاريف إضافية (بالدولار الأمريكي)' },
-  additionalExpensesHint: { en: 'Transportation, packaging, admin costs, etc.', ar: 'النقل، التغليف، المصاريف الإدارية، إلخ.' },
+  additionalExpensesHint: { en: 'Transportation, packaging, administration…', ar: 'النقل، التغليف، المصاريف الإدارية…' },
   additionalWhat: { en: 'What are those additional expenses?', ar: 'ما هذه المصاريف الإضافية؟' },
-  additionalWhatPlaceholder: { en: 'e.g. Transportation & packaging', ar: 'مثال: النقل والتغليف' },
+  additionalWhatPlaceholder: { en: 'e.g. Transportation and packaging', ar: 'مثال: النقل والتغليف' },
   /** Arabic only: the English line pluralises the unit by adding "s". */
   breakdown: { en: '', ar: '{count} {unit} × {cost}' },
   unit: { en: 'unit', ar: 'وحدة' },
@@ -137,8 +137,8 @@ export const PROPOSAL_FORM_MESSAGES = defineMessages({
   totalRequired: { en: 'Total required amount', ar: 'المبلغ الإجمالي المطلوب' },
   stepLabel: { en: 'Step {n} · {label}:', ar: 'الخطوة {n} · {label}:' },
   confirmAccurate: {
-    en: 'By submitting you confirm the information is accurate. Our team will review your proposal and reach out via {email}.',
-    ar: 'بإرسال الطلب، تؤكد أن المعلومات صحيحة. سيدرس فريقنا مقترحك ويتواصل معك عبر {email}.',
+    en: 'By submitting, you confirm that this information is accurate. Our team will review your proposal and reply to {email}.',
+    ar: 'بإرسال الطلب، تؤكد أن هذه المعلومات صحيحة. سيدرس فريقنا مقترحك ويردّ عليك عبر {email}.',
   },
   theEmailAbove: { en: 'the email above', ar: 'البريد الإلكتروني المذكور أعلاه' },
   // Character counter (Arabic only; English keeps its template literal)
@@ -165,7 +165,7 @@ const FIELD_LABELS_AR: Record<string, string> = {
   implementation_steps: 'خطوات التنفيذ',
   implementation_location: 'مكان التنفيذ',
   required_materials: 'المواد المطلوبة',
-  expected_duration: 'المدة المتوقعة',
+  expected_duration: 'موعد بدء التنفيذ',
   continuity_plan: 'خطة الاستمرارية',
   feasibility: 'إمكانية التنفيذ',
   expected_challenges: 'التحديات المتوقعة',
@@ -276,7 +276,7 @@ const MIN_LEN: Partial<Record<keyof ProposalFormValues, number>> = {
 const FIELD_INFO: Record<string, { label: string; step: 1 | 2 | 3 | 4 }> = {
   full_name:              { label: 'Full name',              step: 1 },
   national_id:            { label: 'National ID',            step: 1 },
-  date_of_birth_year:     { label: 'Date of birth',          step: 1 },
+  date_of_birth_year:     { label: 'Year of birth',          step: 1 },
   place_of_residence:     { label: 'Place of residence',     step: 1 },
   mobile_number:          { label: 'Mobile number',          step: 1 },
   email:                  { label: 'Email',                  step: 1 },
@@ -290,7 +290,7 @@ const FIELD_INFO: Record<string, { label: string; step: 1 | 2 | 3 | 4 }> = {
   implementation_steps:   { label: 'Implementation steps',   step: 3 },
   implementation_location:{ label: 'Location',               step: 3 },
   required_materials:     { label: 'Required materials',     step: 3 },
-  expected_duration:      { label: 'Expected duration',      step: 3 },
+  expected_duration:      { label: 'Start of implementation', step: 3 },
   continuity_plan:        { label: 'Continuity plan',        step: 3 },
   feasibility:            { label: 'Feasibility',            step: 3 },
   expected_challenges:    { label: 'Expected challenges',    step: 3 },
@@ -365,11 +365,11 @@ export function buildProposalPayload(form: ProposalFormValues, smsConsent: boole
 
 const Field = ({ label, required, children, hint, htmlFor }: { label: string; required?: boolean; children: React.ReactNode; hint?: string; htmlFor?: string }) => (
   <div>
-    <label htmlFor={htmlFor} className="block text-sm font-medium text-gray-700 mb-1">
-      {label}{required && <span className="text-red-500 ms-1">*</span>}
+    <label htmlFor={htmlFor} className="label">
+      {label}{required && <span className="text-red-700 ms-1">*</span>}
     </label>
     {children}
-    {hint && <p className="text-xs text-gray-500 mt-1">{hint}</p>}
+    {hint && <p className="help-text">{hint}</p>}
   </div>
 )
 
@@ -397,7 +397,7 @@ const CharCount = ({ current, min }: { current: number; min: number | undefined 
         }),
       })
   return (
-    <p className={`text-xs mt-1 ${ok ? 'text-green-700' : 'text-amber-700'}`}>
+    <p className={`text-xs mt-1.5 ${ok ? 'text-accent-800' : 'text-amber-800'}`}>
       {isAr
         ? arText
         : ok
@@ -502,14 +502,14 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
             const done = step > n
             return (
               <li key={n} aria-current={active ? 'step' : undefined}
-                className={`items-center gap-2 rounded-lg p-2 sm:p-3 border flex ${
+                className={`items-center gap-2.5 rounded-xl p-2 sm:p-3 border flex ${
                   active ? 'flex-1 min-w-0' : 'flex-none sm:flex-1'} ${
-                  active ? 'border-primary-500 bg-primary-50 text-primary-800'
-                  : done ? 'border-green-300 bg-green-50 text-green-800'
+                  active ? 'border-primary-300 bg-primary-50 text-primary-900'
+                  : done ? 'border-accent-200 bg-accent-50 text-accent-800'
                   : 'border-gray-200 bg-white text-gray-600'
               }`}>
-                <span className={`w-7 h-7 shrink-0 rounded-full flex items-center justify-center font-semibold ${
-                  active ? 'bg-primary-600 text-white' : done ? 'bg-green-600 text-white' : 'bg-gray-200 text-gray-600'
+                <span className={`w-8 h-8 shrink-0 rounded-full flex items-center justify-center font-semibold ${
+                  active ? 'bg-primary-800 text-white' : done ? 'bg-accent-700 text-white' : 'bg-gray-100 text-gray-600'
                 }`}>{done ? <><Check className="w-4 h-4" aria-hidden="true" /><span className="sr-only">{t(PM.stepDone, { n })}</span></> : n}</span>
                 <span className={`flex-col leading-tight min-w-0 ${active ? 'flex' : 'hidden sm:flex'}`}>
                   <span className="font-semibold flex items-center gap-1"><Icon className="w-3.5 h-3.5" aria-hidden="true" /> {t(PM.step, { n })}</span>
@@ -524,18 +524,18 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
             step panels because the parent can raise one (an expired portal
             token, a network failure) while the applicant is on any step. */}
         {genericError && (
-          <div className="bg-red-50 border border-red-200 rounded-lg p-3 text-sm text-red-800 flex items-start gap-2">
-            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+          <div className="alert-error">
+            <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
             <span>{genericError}</span>
           </div>
         )}
 
         {/* ── STEP 1 — Personal ────────────────────────────── */}
         {step === 1 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-4">
+          <div className="card sm:p-8 space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">{t(PM.personalTitle)}</h2>
-              <p className="text-sm text-gray-500 mt-1">{t(PM.personalLead)}</p>
+              <h2 className="text-xl sm:text-2xl font-semibold text-primary-950">{t(PM.personalTitle)}</h2>
+              <p className="text-gray-600 mt-1">{t(PM.personalLead)}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <Field htmlFor="proposal-full_name" label={t(PM.fullName)} required>
@@ -558,12 +558,12 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
                   Must be unchecked by default, must never block form
                   submission (see canContinue1 / canSubmit), and the
                   disclosure must be presented alongside the checkbox. */}
-              <div className="rounded-lg border border-gray-200 bg-gray-50 p-4">
+              <div className="sm:col-span-2 rounded-xl border border-sand-200 bg-sand-50 p-4">
                 <div className="flex items-baseline justify-between mb-2">
-                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
                     {t(PM.smsConsent)}
                   </p>
-                  <span className="text-xs font-semibold uppercase tracking-wide text-gray-500 bg-gray-200 px-2 py-0.5 rounded-full">
+                  <span className="badge-neutral">
                     {t(PM.optional)}
                   </span>
                 </div>
@@ -577,11 +577,11 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
                   />
                   <span id="proposal-sms-consent" className="text-sm text-gray-700 leading-relaxed">
                     {isAr ? t(PM.smsConsentAr) : PROPOSAL_SMS_CONSENT_TEXT} {t(PM.pleaseReview)}{' '}
-                    <Link to="/privacy-policy" className="text-primary-700 font-medium hover:underline">
+                    <Link to="/privacy-policy" className="link">
                       {t(C.privacyPolicy)}
                     </Link>{' '}
                     {t(PM.and)}{isAr ? '' : ' '}
-                    <Link to="/terms-of-service" className="text-primary-700 font-medium hover:underline">
+                    <Link to="/terms-of-service" className="link">
                       {t(C.termsOfService)}
                     </Link>.
                     {/* The record of consent is the English text: show it verbatim too. */}
@@ -616,25 +616,26 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
                   value={form.email}
                   disabled={emailLocked}
                   onChange={(e) => set('email')(e.target.value)}
-                  className={`input-field ${emailLocked ? 'bg-gray-100 text-gray-500 cursor-not-allowed' : ''}`}
+                  dir="auto"
+                  className={`input-field ${emailLocked ? 'bg-gray-100 text-gray-600 cursor-not-allowed' : ''}`}
                 />
               </Field>
               <Field htmlFor="proposal-educational_level" label={t(PM.education)} required>
                 <input id="proposal-educational_level" required value={form.educational_level} onChange={(e) => set('educational_level')(e.target.value)} className="input-field" placeholder={t(PM.educationPlaceholder)} />
               </Field>
             </div>
-            <div className="flex justify-end pt-4 border-t border-gray-100">
-              <button onClick={() => setStep(2)} disabled={!canContinue1} className="px-6 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" /></button>
+            <div className="flex justify-end pt-5 border-t border-gray-100">
+              <button onClick={() => setStep(2)} disabled={!canContinue1} className="btn-primary gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
         {/* ── STEP 2 — Project ─────────────────────────────── */}
         {step === 2 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-4">
+          <div className="card sm:p-8 space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">{t(PM.projectTitle)}</h2>
-              <p className="text-sm text-gray-500 mt-1">{t(PM.projectLead)}</p>
+              <h2 className="text-xl sm:text-2xl font-semibold text-primary-950">{t(PM.projectTitle)}</h2>
+              <p className="text-gray-600 mt-1">{t(PM.projectLead)}</p>
             </div>
             <Field htmlFor="proposal-project_name" label={t(PM.projectName)} required>
               <input id="proposal-project_name" required value={form.project_name} onChange={(e) => set('project_name')(e.target.value)} className="input-field" placeholder={t(PM.projectNamePlaceholder)} />
@@ -659,19 +660,19 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
               <textarea id="proposal-expected_impact" required rows={3} value={form.expected_impact} onChange={(e) => set('expected_impact')(e.target.value)} className="input-field" />
               <CharCount current={form.expected_impact.trim().length} min={MIN_LEN.expected_impact} />
             </Field>
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <button onClick={() => setStep(1)} className="px-4 py-2 text-gray-600 inline-flex items-center gap-1"><ArrowLeft className="w-4 h-4" /> {t(PM.back)}</button>
-              <button onClick={() => setStep(3)} disabled={!canContinue2} className="px-6 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" /></button>
+            <div className="flex items-center justify-between gap-3 pt-5 border-t border-gray-100">
+              <button onClick={() => setStep(1)} className="btn-ghost gap-1.5 px-4"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t(PM.back)}</button>
+              <button onClick={() => setStep(3)} disabled={!canContinue2} className="btn-primary gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
         {/* ── STEP 3 — Plan ────────────────────────────────── */}
         {step === 3 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-4">
+          <div className="card sm:p-8 space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">{t(PM.planTitle)}</h2>
-              <p className="text-sm text-gray-500 mt-1">{t(PM.planLead)}</p>
+              <h2 className="text-xl sm:text-2xl font-semibold text-primary-950">{t(PM.planTitle)}</h2>
+              <p className="text-gray-600 mt-1">{t(PM.planLead)}</p>
             </div>
             <Field htmlFor="proposal-implementation_steps" label={t(PM.steps)} required hint={t(PM.stepsHint)}>
               <textarea id="proposal-implementation_steps" required rows={5} value={form.implementation_steps} onChange={(e) => set('implementation_steps')(e.target.value)} className="input-field" placeholder={t(PM.stepsPlaceholder)} />
@@ -700,19 +701,19 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
               <textarea id="proposal-expected_challenges" required rows={4} value={form.expected_challenges} onChange={(e) => set('expected_challenges')(e.target.value)} className="input-field" placeholder={t(PM.challengesPlaceholder)} />
               <CharCount current={form.expected_challenges.trim().length} min={MIN_LEN.expected_challenges} />
             </Field>
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <button onClick={() => setStep(2)} className="px-4 py-2 text-gray-600 inline-flex items-center gap-1"><ArrowLeft className="w-4 h-4" /> {t(PM.back)}</button>
-              <button onClick={() => setStep(4)} disabled={!canContinue3} className="px-6 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" /></button>
+            <div className="flex items-center justify-between gap-3 pt-5 border-t border-gray-100">
+              <button onClick={() => setStep(2)} className="btn-ghost gap-1.5 px-4"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t(PM.back)}</button>
+              <button onClick={() => setStep(4)} disabled={!canContinue3} className="btn-primary gap-2">{t(PM.continue)} <ArrowRight className="w-4 h-4" aria-hidden="true" /></button>
             </div>
           </div>
         )}
 
         {/* ── STEP 4 — Budget + review ─────────────────────── */}
         {step === 4 && (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-4">
+          <div className="card sm:p-8 space-y-5">
             <div>
-              <h2 className="text-lg font-bold text-gray-900">{t(PM.budgetTitle)}</h2>
-              <p className="text-sm text-gray-500 mt-1">{t(PM.budgetLead)}</p>
+              <h2 className="text-xl sm:text-2xl font-semibold text-primary-950">{t(PM.budgetTitle)}</h2>
+              <p className="text-gray-600 mt-1">{t(PM.budgetLead)}</p>
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <Field htmlFor="proposal-number_of_beneficiaries" label={t(PM.beneficiariesCount)} required>
@@ -735,9 +736,9 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
             </div>
 
             {/* Live total */}
-            <div className="bg-primary-50 border border-primary-200 rounded-lg p-4">
+            <div className="rounded-xl border border-sand-200 bg-sand-50 p-4 sm:p-5">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-primary-800">
+                <span className="text-gray-700">
                   {isAr
                     ? t(PM.breakdown, {
                         count: form.number_of_beneficiaries || 0,
@@ -746,26 +747,26 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
                       })
                     : <>{form.number_of_beneficiaries || 0} {form.unit_type || 'unit'}s × ${parseFloat(form.cost_per_unit_usd || '0').toLocaleString(undefined, { maximumFractionDigits: 2 })}</>}
                 </span>
-                <span className="font-semibold text-primary-800">{usd(subtotal)}</span>
+                <span className="font-semibold text-gray-900">{usd(subtotal)}</span>
               </div>
               {additional > 0 && (
                 <div className="flex items-center justify-between text-sm mt-1">
-                  <span className="text-primary-800">{t(PM.additionalLine)}</span>
-                  <span className="font-semibold text-primary-800">{usd(additional)}</span>
+                  <span className="text-gray-700">{t(PM.additionalLine)}</span>
+                  <span className="font-semibold text-gray-900">{usd(additional)}</span>
                 </div>
               )}
-              <div className="border-t border-primary-300 my-2" />
+              <div className="border-t border-sand-300 my-3" />
               <div className="flex items-center justify-between">
-                <span className="text-primary-900 font-semibold">{t(PM.totalRequired)}</span>
+                <span className="text-primary-950 font-semibold">{t(PM.totalRequired)}</span>
                 {/* The Arabic amount already names the currency (US$). */}
-                <span className="text-2xl font-bold text-primary-900">{usd(total)}{!isAr && <> <span className="text-sm font-normal">USD</span></>}</span>
+                <span className="font-heading text-2xl font-semibold text-primary-950">{usd(total)}{!isAr && <> <span className="text-sm font-normal">USD</span></>}</span>
               </div>
             </div>
 
             {fieldErrors.length > 0 && (
-              <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm space-y-2">
+              <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm space-y-2">
                 <div className="font-semibold text-red-900 flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4" />
+                  <AlertCircle className="w-4 h-4" aria-hidden="true" />
                   {isAr
                     ? fmt.plural(fieldErrors.length, {
                         one: 'يُرجى تصحيح هذا البند قبل الإرسال:',
@@ -796,16 +797,16 @@ const ProposalForm = ({ mode, initialValues, initialSmsConsent = false, onSubmit
               {confirmBefore}<strong>{form.email || t(PM.theEmailAbove)}</strong>{confirmAfter}
             </p>
 
-            <div className="flex items-center justify-between pt-4 border-t border-gray-100">
-              <button onClick={() => setStep(3)} className="px-4 py-2 text-gray-600 inline-flex items-center gap-1"><ArrowLeft className="w-4 h-4" /> {t(PM.back)}</button>
+            <div className="flex items-center justify-between gap-3 pt-5 border-t border-gray-100">
+              <button onClick={() => setStep(3)} className="btn-ghost gap-1.5 px-4"><ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t(PM.back)}</button>
               <button
                 onClick={() => onSubmit(buildProposalPayload(form, smsConsent))}
                 disabled={!canSubmit || submitting}
-                className="px-8 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center gap-2"
+                className="btn-primary gap-2"
               >
                 {submitting
-                  ? <><Loader2 className="w-4 h-4 animate-spin" /> {t(PM.submitting)}</>
-                  : <><Send className="w-4 h-4" /> {submitLabel}</>}
+                  ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t(PM.submitting)}</>
+                  : <><Send className="w-4 h-4" aria-hidden="true" /> {submitLabel}</>}
               </button>
             </div>
           </div>

@@ -5,32 +5,32 @@ import { defineMessages, useLocale, useT } from '../../i18n'
 import { requestPortalCode, verifyPortalCode } from '../../utils/sponsorshipApi'
 
 const M = defineMessages({
-  addressLabel: { en: 'The address you used', ar: 'البريد الإلكتروني الذي استخدمته' },
+  addressLabel: { en: 'The email address you used', ar: 'البريد الإلكتروني الذي استخدمته' },
   sendCode: { en: 'Send me a sign-in code', ar: 'أرسل لي رمز الدخول' },
   sending: { en: 'Sending…', ar: 'جارٍ الإرسال…' },
   noAccount: {
-    en: 'No account or password: we email you a six-digit code.',
-    ar: 'لا حاجة إلى حساب أو كلمة مرور: نرسل إليك رمزًا من ستة أرقام.',
+    en: 'No account or password needed: we email you a six-digit code.',
+    ar: 'لا حاجة إلى حساب ولا كلمة مرور، فنحن نرسل إليك رمزًا من ستة أرقام.',
   },
   codeSent: { en: 'We sent a six-digit code to {email}. It is valid for 10 minutes.', ar: 'أرسلنا رمزًا من ستة أرقام إلى {email}، وهو صالح لمدة 10 دقائق.' },
   codeLabel: { en: 'Six-digit code', ar: 'الرمز المكوّن من ستة أرقام' },
-  verify: { en: 'Sign in', ar: 'دخول' },
+  verify: { en: 'Sign in', ar: 'الدخول' },
   verifying: { en: 'Checking…', ar: 'جارٍ التحقق…' },
-  otherAddress: { en: 'Use another address', ar: 'استخدام بريد آخر' },
-  resend: { en: 'Send a new code', ar: 'إرسال رمز جديد' },
+  otherAddress: { en: 'Use another email address', ar: 'استخدم بريدًا آخر' },
+  resend: { en: 'Send a new code', ar: 'أرسل رمزًا جديدًا' },
   noRequest: {
-    en: 'We have no request filed under this address. Check it for a typo, or try the address of the association that filed it.',
-    ar: 'لا يوجد طلب مسجّل بهذا البريد. تحقّق من صحة كتابته، أو جرّب بريد الجمعية التي قدّمت الطلب.',
+    en: 'No request has been filed with this email address. Check it for typos, or try the address of the association that filed it.',
+    ar: 'لا يوجد طلب مقدَّم بهذا البريد. تأكّد من كتابته، أو جرّب بريد الجمعية التي قدّمت الطلب.',
   },
   noSponsorship: {
-    en: 'We have no sponsorship under this address. Use the email you gave at checkout.',
-    ar: 'لا توجد كفالة مسجّلة بهذا البريد. استخدم البريد الذي أدخلته عند الدفع.',
+    en: 'No sponsorship is linked to this email address. Use the one you entered at checkout.',
+    ar: 'لا توجد كفالة مرتبطة بهذا البريد. استخدم البريد الذي أدخلته عند الدفع.',
   },
-  fileOne: { en: 'Request sponsorship', ar: 'تقديم طلب كفالة' },
+  fileOne: { en: 'Request sponsorship', ar: 'اطلب كفالة' },
   sponsorOne: { en: 'Find someone to sponsor', ar: 'اختر من تكفله' },
   tooMany: {
-    en: 'Too many codes were requested. Please wait a few minutes and try again.',
-    ar: 'تم طلب عدد كبير من الرموز. يُرجى الانتظار بضع دقائق ثم المحاولة مجددًا.',
+    en: 'Too many codes have been requested. Please wait a few minutes and try again.',
+    ar: 'طُلب عدد كبير من الرموز. يُرجى الانتظار بضع دقائق ثم المحاولة مجددًا.',
   },
   badCode: { en: 'That code is not valid. Request a new one and try again.', ar: 'الرمز غير صحيح. اطلب رمزًا جديدًا وحاول مرة أخرى.' },
   failed: { en: 'Something went wrong. Please try again.', ar: 'حدث خطأ ما. يُرجى المحاولة مرة أخرى.' },
@@ -85,7 +85,7 @@ const PortalSignIn = ({ audience, onSignedIn, initialEmail = '' }: Props) => {
   }
 
   return (
-    <div className="card mx-auto max-w-md sm:p-8">
+    <div className="card max-w-md sm:p-8">
       {step === 'email' ? (
         <form onSubmit={sendCode} className="space-y-4" noValidate>
           <div>

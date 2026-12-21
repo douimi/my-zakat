@@ -125,9 +125,9 @@ describe('Zakat calculator page', () => {
 
   it('offers exactly one way to pay when zakat is due', async () => {
     // e2e (donation-flow.spec.ts) looks up getByText(/total zakat/i) and
-    // getByRole('link', /pay.*zakat/) in strict mode. The result card and the
-    // result dialog must not both answer either query, and the one link must
-    // carry the amount through to /donate.
+    // getByRole('link', /give.*zakat/) in strict mode. Only one element may
+    // answer either query, and the one link must carry the amount through to
+    // /donate.
     const user = userEvent.setup()
     vi.mocked(fetchNisab).mockResolvedValue(freshNisab())
     vi.mocked(donationsAPI.calculateZakat).mockResolvedValue({
@@ -141,9 +141,36 @@ describe('Zakat calculator page', () => {
     await user.click(screen.getByRole('button', { name: /calculate/i }))
 
     expect(await screen.findAllByText(/total zakat/i)).toHaveLength(1)
-    const payLinks = screen.getAllByRole('link', { name: /pay.*zakat|donate.*zakat/i })
+    const payLinks = screen.getAllByRole('link', { name: /give.*zakat|pay.*zakat|donate.*zakat/i })
     expect(payLinks).toHaveLength(1)
     expect(payLinks[0]).toHaveAttribute('href', '/donate?zakat_amount=250.00')
+  })
+
+  it('offers sadaqah, not a zakat payment, below the nisab', async () => {
+    const user = userEvent.setup()
+    vi.mocked(fetchNisab).mockResolvedValue(freshNisab())
+    vi.mocked(donationsAPI.calculateZakat).mockResolvedValue({
+      wealth: 0, gold: 0, silver: 0, business_goods: 0, agriculture: 0, total: 0,
+      total_assets: 2000, net_zakatable: 2000,
+      nisab_threshold: 8321.1, meets_nisab: false,
+    })
+    renderPage()
+    await screen.findByDisplayValue('95.12')
+
+    await user.click(screen.getByRole('button', { name: /calculate/i }))
+
+    expect(await screen.findByText('Below the nisab: no zakat is due')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: /give sadaqah/i })).toHaveAttribute('href', '/donate')
+    expect(screen.queryByRole('link', { name: /give.*zakat|pay.*zakat|donate.*zakat/i })).not.toBeInTheDocument()
+    // The total is still stated, at $0, so the result never leaves the donor guessing (e2e relies on it too).
+    expect(screen.getByText(/total zakat due/i).closest('div')).toHaveTextContent('$0')
+  })
+
+  it('names the source of the live price beside its date', async () => {
+    vi.mocked(fetchNisab).mockResolvedValue({ ...freshNisab(), source: 'https://api.metals.dev/v1/latest' })
+    renderPage()
+
+    expect(await screen.findByText(/source: metals\.dev/i)).toBeInTheDocument()
   })
 
   it('titles itself with the current year', async () => {

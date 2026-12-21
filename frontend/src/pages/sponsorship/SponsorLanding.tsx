@@ -2,140 +2,214 @@
  * /sponsor — what sponsorship is, why it can be trusted, and the two doors.
  *
  * The page answers, in order, the questions a hesitating donor actually has:
- * who would I be helping, how do I know it is real, what happens to my money,
- * and can I stop. Long answers are folded (FAQ) so the page stays light.
+ * who would I be helping and what does it pay for, who is waiting now, how does
+ * it work, how do I know it is real, and can I stop. Long answers are folded
+ * (FAQ) so the page stays light.
+ *
+ * Figures are shown only when they mean something: a "0 children waiting" or
+ * "$0 distributed" tile reads as an empty charity, so a zero figure is hidden
+ * and the row disappears when fewer than two figures are left.
  */
 import { Link } from 'react-router-dom'
 import { useQuery } from 'react-query'
-import { BadgeCheck, EyeOff, Coins, Home, ListChecks, RefreshCw, Search, User } from 'lucide-react'
+import { ArrowRight, BadgeCheck, Check, EyeOff, Home, ListChecks, RefreshCw, User, Users } from 'lucide-react'
 import SEOHead from '../../components/SEOHead'
+import PageHeader from '../../components/ui/PageHeader'
 import Disclosure from '../../components/ui/Disclosure'
-import { defineMessages, useFormat, useT } from '../../i18n'
-import { fetchStats } from '../../utils/sponsorshipApi'
+import CaseCard from '../../components/sponsorship/CaseCard'
+import { useCounts } from '../../components/sponsorship/useCounts'
+import { defineMessages, useFormat, useT, type Message } from '../../i18n'
+import { C } from '../../i18n/common'
+import { ORG } from '../../utils/org'
+import { programCategoriesAPI } from '../../utils/api'
+import { fetchCases, fetchStats } from '../../utils/sponsorshipApi'
+
+/** The smallest monthly share the profile page accepts (SponsorProfile MIN_CENTS). */
+const MIN_SHARE_CENTS = 1000
 
 const M = defineMessages({
   seoTitle: { en: 'Sponsor an orphan or a family', ar: 'اكفل يتيمًا أو أسرة' },
   seoDescription: {
-    en: 'Sponsor a verified orphan or family in need every month, anonymously, and see exactly how your support is used.',
-    ar: 'اكفل يتيمًا أو أسرة محتاجة موثّقة شهريًا، دون الكشف عن هويتك، واطّلع على أوجه صرف دعمك بكل شفافية.',
+    en: 'Sponsor a verified orphan or family in need every month. Your name stays private, and you see how every distribution is used.',
+    ar: 'اكفل يتيمًا أو أسرة محتاجة تحقّق فريقنا من وضعها، بمبلغ شهري. اسمك يبقى مستورًا، وتطّلع على كل ما يُصرف من كفالتك.',
   },
-  eyebrow: { en: 'Kafala · Sponsorship', ar: 'الكفالة' },
+  eyebrow: { en: 'Kafala', ar: 'كفالة الأيتام والأسر' },
   title: { en: 'Sponsor an orphan or a family in need', ar: 'اكفل يتيمًا أو أسرة محتاجة' },
   lead: {
-    en: 'Choose a child or a family our team has verified, give every month, and see exactly what your support pays for — while both of you stay anonymous.',
-    ar: 'اختر طفلًا أو أسرة تحقّق فريقنا من وضعها، وقدّم دعمك كل شهر، واطّلع بدقة على ما يغطيه عطاؤك — مع بقاء هويتكما سرية.',
+    en: 'Choose a child or a family our team has verified, give a set amount every month, and see exactly what it pays for. Your name stays private, and so does theirs.',
+    ar: 'اختر طفلًا أو أسرة تحقّق فريقنا من وضعها، وخصّص لها مبلغًا كل شهر، واطّلع على ما يُصرف فيه بالتفصيل. اسمك يبقى مستورًا، وكذلك أسماؤهم.',
   },
-  sponsorOrphan: { en: 'Sponsor an orphan', ar: 'اكفل يتيمًا' },
-  sponsorFamily: { en: 'Sponsor a family', ar: 'اكفل أسرة' },
-  childrenWaiting: { en: 'children waiting', ar: 'أطفال بانتظار كفيل' },
-  familiesWaiting: { en: 'families waiting', ar: 'أسر بانتظار كفيل' },
-  activeSponsorships: { en: 'active sponsorships', ar: 'كفالات قائمة' },
-  distributed: { en: 'distributed so far', ar: 'صُرف حتى الآن' },
+  alreadySponsor: { en: 'Already a sponsor? Open My sponsorships', ar: 'أنت كافل؟ افتح صفحة «كفالاتي»' },
+  photoAlt: { en: 'From our field work with families', ar: 'من عملنا الميداني مع الأسر' },
+  figures: { en: 'Sponsorship in figures', ar: 'الكفالة بالأرقام' },
+  childrenWaiting: { en: 'children waiting for a sponsor', ar: 'أطفال ينتظرون كفيلًا' },
+  familiesWaiting: { en: 'families waiting for a sponsor', ar: 'أسر تنتظر كفيلًا' },
+  activeSponsorships: { en: 'sponsorships under way', ar: 'كفالات جارية' },
+  distributed: { en: 'distributed to date', ar: 'صُرفت حتى اليوم' },
+
+  doorsTitle: { en: 'Two ways to sponsor', ar: 'طريقتان للكفالة' },
+  doorsLead: {
+    en: 'Each profile shows its own monthly need. You can cover all of it or a share.',
+    ar: 'لكل ملف احتياجه الشهري المحدد، ولك أن تغطيه كاملًا أو أن تساهم بجزء منه.',
+  },
+  orphanBody: {
+    en: 'A child under 18 who has lost their father, their mother or both. The sponsorship covers what is the child’s own:',
+    ar: 'طفل دون الثامنة عشرة فقد أباه أو أمه أو كليهما. وتغطي الكفالة ما يخصّه هو:',
+  },
+  orphanCovers1: { en: 'School costs', ar: 'مصاريف الدراسة' },
+  orphanCovers2: { en: 'Clothing', ar: 'الملابس' },
+  orphanCovers3: { en: 'Health care', ar: 'الرعاية الصحية' },
+  orphanCovers4: { en: 'Their share of the family’s food', ar: 'نصيبه من طعام الأسرة' },
+  familyBody: {
+    en: 'A household that cannot meet its basic needs on its own. The sponsorship covers the home:',
+    ar: 'أسرة لا تقدر وحدها على تأمين حاجاتها الأساسية. وتغطي الكفالة حاجات البيت:',
+  },
+  familyCovers1: { en: 'Rent', ar: 'الإيجار' },
+  familyCovers2: { en: 'Food', ar: 'الطعام' },
+  familyCovers3: { en: 'Water and electricity', ar: 'الماء والكهرباء' },
+  noOverlap: {
+    en: 'A child can be sponsored inside a family that is sponsored too. The two needs are kept apart, so nothing is paid twice.',
+    ar: 'يمكن كفالة طفل من أسرة مكفولة هي أيضًا، فالاحتياجان منفصلان ولا يُدفع شيء مرتين.',
+  },
 
   hadith: {
-    en: '“I and the one who sponsors an orphan will be in Paradise like this,” and he gestured with his index and middle fingers.',
+    en: '“The one who looks after an orphan and I will be like this in Paradise,” and he pointed with his index and middle fingers.',
     ar: '«أنا وكافل اليتيم في الجنة هكذا»، وأشار بالسبابة والوسطى.',
   },
-  hadithSource: { en: 'The Prophet ﷺ — Sahih al-Bukhari', ar: 'النبي ﷺ — صحيح البخاري' },
+  hadithSource: { en: 'The Prophet ﷺ, Sahih al-Bukhari', ar: 'النبي ﷺ، صحيح البخاري' },
 
-  howTitle: { en: 'How it works', ar: 'كيف تعمل الكفالة' },
-  step1Title: { en: 'Choose', ar: 'اختر' },
+  waitingTitle: { en: 'Waiting for a sponsor', ar: 'ينتظرون كفيلًا' },
+  waitingLead: { en: 'Verified profiles. Those who have waited longest come first.', ar: 'ملفات موثّقة، يتقدّمها الأطول انتظارًا.' },
+  seeAllFamilies: { en: 'See all families', ar: 'عرض كل الأسر' },
+  seeAllOrphans: { en: 'See all orphans', ar: 'عرض كل الأيتام' },
+
+  howTitle: { en: 'How sponsorship works', ar: 'كيف تتم الكفالة' },
+  step1Title: { en: 'Choose a child or a family', ar: 'اختر طفلًا أو أسرة' },
   step1Body: {
-    en: 'Browse children and families whose situation and documents our team has verified. Those who have waited longest are shown first.',
-    ar: 'تصفّح الأطفال والأسر الذين تحقّق فريقنا من أوضاعهم ووثائقهم. يظهر أولًا من طال انتظاره.',
+    en: 'Read the profiles our team has verified. Those who have waited longest are shown first.',
+    ar: 'تصفّح الملفات التي تحقّق منها فريقنا، ويظهر أولًا من طال انتظاره.',
   },
-  step2Title: { en: 'Give monthly', ar: 'تبرّع شهريًا' },
+  step2Title: { en: 'Give every month', ar: 'ادفع كل شهر' },
   step2Body: {
-    en: 'Cover the whole monthly need or a share of it. You are charged once a month and can stop at any time.',
-    ar: 'غطِّ الاحتياج الشهري كاملًا أو جزءًا منه. يُخصم المبلغ مرة كل شهر، ويمكنك التوقف في أي وقت.',
+    en: 'Cover the whole monthly need or a share of it, from {min} a month. Your card is charged once a month, and you can stop at any time.',
+    ar: 'غطِّ الاحتياج الشهري كاملًا أو ساهم بجزء منه، ابتداءً من {min} شهريًا. تُخصم الكفالة من بطاقتك مرة في الشهر، ولك أن توقفها متى شئت.',
   },
-  step3Title: { en: 'Follow your impact', ar: 'تابع أثر عطائك' },
+  step3Title: { en: 'See where it goes', ar: 'تابع أين يذهب عطاؤك' },
   step3Body: {
-    en: 'In your space you see every payment, every distribution made with the money, and news from our team.',
-    ar: 'في صفحتك الخاصة تجد كل دفعة، وكل عملية صرف تمت من المال، وأخبار فريقنا.',
+    en: 'In My sponsorships you see each payment, each distribution made for them, and news from our team.',
+    ar: 'في صفحة «كفالاتي» تجد كل دفعة، وكل ما صُرف لمن تكفله، وأخبار فريقنا عنه.',
   },
 
-  promiseTitle: { en: 'Our promise to you, and to them', ar: 'التزامنا تجاهك وتجاههم' },
-  verifiedTitle: { en: 'Verified', ar: 'موثّق' },
+  promiseTitle: { en: 'Our promises to you, and to them', ar: 'عهدنا إليك وإليهم' },
+  verifiedTitle: { en: 'Verified', ar: 'ملفات موثّقة' },
   verifiedBody: {
-    en: 'Every profile is checked against identity papers, death and birth certificates and proof of need before it is published.',
-    ar: 'تتم مراجعة كل ملف بالاستناد إلى وثائق الهوية وشهادات الوفاة والميلاد وإثبات الحاجة قبل نشره.',
+    en: 'Before a profile is published, our team checks identity papers, birth and death certificates and proof of need.',
+    ar: 'قبل نشر أي ملف، يراجع فريقنا وثائق الهوية وشهادات الميلاد والوفاة وما يثبت الحاجة.',
   },
-  anonymousTitle: { en: 'Anonymous both ways', ar: 'سرية من الطرفين' },
+  anonymousTitle: { en: 'Anonymous both ways', ar: 'سرّية من الطرفين' },
   anonymousBody: {
-    en: 'Profiles show a first name or pseudonym, an age and a region — never a full name, an address or a face without consent. The family never learns who you are.',
-    ar: 'لا تُظهر الملفات إلا اسمًا أول أو اسمًا مستعارًا والعمر والمنطقة — دون اسم كامل أو عنوان أو صورة وجه إلا بموافقة. ولا تعرف الأسرة هويتك أبدًا.',
+    en: 'Profiles show a first name or a pseudonym, an age and a region. Never a full name or an address, and never a face without consent. The family never learns your name.',
+    ar: 'لا يظهر في الملف إلا اسم أول أو اسم مستعار، والعمر، والمنطقة. لا اسم كامل ولا عنوان، ولا صورة وجه دون موافقة. ولا تعرف الأسرة اسمك أبدًا.',
   },
-  transparentTitle: { en: 'Transparent', ar: 'شفافية تامة' },
+  transparentTitle: { en: 'Transparent', ar: 'شفافية كاملة' },
   transparentBody: {
-    en: 'Each distribution — food, rent, school fees, care — is recorded with its amount and date, and shown to you.',
-    ar: 'تُسجَّل كل عملية صرف — غذاء، إيجار، رسوم دراسية، علاج — بمبلغها وتاريخها، وتُعرض عليك.',
+    en: 'Every distribution (food, rent, school fees, care) is recorded with its amount and date, and you can see it.',
+    ar: 'يُسجَّل كل صرف، من طعام وإيجار ورسوم دراسية وعلاج، بمبلغه وتاريخه، وتطّلع عليه بنفسك.',
   },
   flexibleTitle: { en: 'Free to stop', ar: 'حرية التوقف' },
   flexibleBody: {
-    en: 'No commitment period. Stop from your space in two clicks; you are never charged again.',
-    ar: 'لا توجد مدة التزام. يمكنك التوقف من صفحتك بنقرتين، ولن يُخصم منك أي مبلغ بعدها.',
-  },
-
-  whichTitle: { en: 'An orphan, or a family?', ar: 'يتيم أم أسرة؟' },
-  orphanCovers: {
-    en: 'An orphan’s sponsorship covers what is the child’s own: schooling, clothing, health care and their share of food.',
-    ar: 'تغطي كفالة اليتيم ما يخص الطفل نفسه: التعليم والملابس والرعاية الصحية ونصيبه من الغذاء.',
-  },
-  familyCovers: {
-    en: 'A family’s sponsorship covers the household: rent, food, water and power.',
-    ar: 'تغطي كفالة الأسرة احتياجات البيت: الإيجار والغذاء والماء والكهرباء.',
-  },
-  noOverlap: {
-    en: 'A child can be sponsored inside a family that is sponsored too: the two needs are kept apart, so nothing is paid twice.',
-    ar: 'يمكن كفالة طفل ينتمي إلى أسرة مكفولة أيضًا: يُفصل بين الاحتياجين حتى لا يُدفع أي شيء مرتين.',
+    en: 'No minimum period. Stop in two clicks from My sponsorships, and you will not be charged again.',
+    ar: 'لا مدة التزام دنيا. أوقف الكفالة بنقرتين من صفحة «كفالاتي»، ولن يُخصم منك شيء بعدها.',
   },
 
   faqTitle: { en: 'Questions donors ask', ar: 'أسئلة يطرحها المتبرعون' },
+  q0: { en: 'How much does a sponsorship cost?', ar: 'كم تبلغ الكفالة؟' },
+  a0: {
+    en: 'Each profile shows its own monthly need, set by our team after review. You can cover all of it or give a share, from {min} a month.',
+    ar: 'يعرض كل ملف احتياجه الشهري الذي يحدده فريقنا بعد الدراسة. ولك أن تغطيه كاملًا أو أن تساهم بجزء منه، ابتداءً من {min} شهريًا.',
+  },
   q1: { en: 'Can I write to or meet the child?', ar: 'هل يمكنني مراسلة الطفل أو لقاؤه؟' },
   a1: {
-    en: 'Not at present. To protect the children and the families, all contact goes through our team, who send you news. You can reach us any time if there is something you would like to pass on.',
-    ar: 'ليس حاليًا. حمايةً للأطفال والأسر، يمر كل تواصل عبر فريقنا الذي يوافيك بالأخبار. ويمكنك مراسلتنا في أي وقت إن أردت إيصال شيء.',
+    en: 'Not for now. To protect the children and the families, all contact goes through our team, who send you news. If there is something you would like to pass on, write to us.',
+    ar: 'ليس في الوقت الحالي. حمايةً للأطفال والأسر، يمرّ كل تواصل عبر فريقنا الذي يوافيك بأخبارهم. وإن أردت إيصال شيء إليهم، فراسلنا.',
   },
-  q2: { en: 'Can my sponsorship count as zakat?', ar: 'هل يمكن احتساب الكفالة من الزكاة؟' },
+  q2: { en: 'Can my sponsorship count as zakat?', ar: 'هل يمكن أن تُحتسب الكفالة من الزكاة؟' },
   a2: {
-    en: 'Sponsorships are recorded as sadaqah. If you would like yours to be given as zakat, contact us before you start so we direct it to beneficiaries who are eligible for zakat.',
-    ar: 'تُسجَّل الكفالات صدقةً. إن رغبت في أن تكون كفالتك من الزكاة، فتواصل معنا قبل البدء لنوجّهها إلى مستحقي الزكاة.',
+    en: 'Sponsorships are recorded as sadaqah. If you want yours to count as zakat, contact us before you start, so that we direct it only to people eligible for zakat.',
+    ar: 'تُسجَّل الكفالات صدقةً. فإن أردت أن تكون كفالتك من زكاتك، فتواصل معنا قبل البدء لنوجّهها إلى مستحقي الزكاة دون غيرهم.',
   },
-  q3: { en: 'What happens when the child turns 18, or the family no longer needs help?', ar: 'ماذا يحدث عندما يبلغ الطفل 18 عامًا أو تستغني الأسرة عن المساعدة؟' },
+  q3: { en: 'What happens when the child turns 18, or the family no longer needs help?', ar: 'ماذا يحدث إذا بلغ الطفل الثامنة عشرة أو استغنت الأسرة عن المساعدة؟' },
   a3: {
-    en: 'We close the case, stop your payments automatically and tell you. You can then choose someone else who is still waiting.',
-    ar: 'نُغلق الملف ونوقف دفعاتك تلقائيًا ونُعلمك بذلك، ثم يمكنك اختيار شخص آخر ما زال ينتظر.',
+    en: 'We close the profile, stop your payments automatically and let you know. You can then choose someone who is still waiting.',
+    ar: 'نُغلق الملف ونوقف دفعاتك تلقائيًا ونُعلمك بذلك، ثم يمكنك أن تختار من لا يزال ينتظر كفيلًا.',
   },
   q4: { en: 'Do I get a receipt?', ar: 'هل أحصل على إيصال؟' },
   a4: {
-    en: 'Yes, by email for every monthly payment, and downloadable from your space. MyZakat is a US 501(c)(3) nonprofit.',
-    ar: 'نعم، يصلك إيصال بالبريد الإلكتروني عن كل دفعة شهرية، ويمكنك تنزيله من صفحتك. ماي زكاة مؤسسة غير ربحية مسجّلة في الولايات المتحدة بموجب المادة 501(c)(3).',
+    en: 'Yes. A receipt arrives by email for every monthly payment, and you can download it from My sponsorships. {legalName} (MyZakat) is a US 501(c)(3) nonprofit, EIN {ein}.',
+    ar: 'نعم، يصلك إيصال بالبريد الإلكتروني عن كل دفعة شهرية، ويمكنك تنزيله من صفحة «كفالاتي». ومؤسسة توزيع الزكاة (MyZakat) مؤسسة أمريكية غير ربحية وفق البند 501(c)(3)، رقمها الضريبي {ein}.',
   },
-  q5: { en: 'Can several people sponsor the same family?', ar: 'هل يمكن لعدة أشخاص كفالة الأسرة نفسها؟' },
+  q5: { en: 'Can several people sponsor the same family?', ar: 'هل يمكن أن يشترك عدة أشخاص في كفالة الأسرة نفسها؟' },
   a5: {
-    en: 'Yes. You can cover the whole need or part of it; we never accept more than what is still needed.',
-    ar: 'نعم. يمكنك تغطية الاحتياج كاملًا أو جزء منه، ولا نقبل أبدًا أكثر مما تبقّى من الاحتياج.',
+    en: 'Yes. Several sponsors can share one profile’s need. We never accept more than what is still needed.',
+    ar: 'نعم، يمكن أن يتقاسم عدة كفلاء احتياج الملف الواحد، ولا نقبل أبدًا أكثر مما بقي منه.',
   },
 
-  needHelpTitle: { en: 'Is your family in need, or do you accompany one?', ar: 'هل أسرتك محتاجة، أو ترافق أسرة محتاجة؟' },
-  needHelpBody: {
-    en: 'Families, guardians and associations can request sponsorship. We review every request in confidence.',
-    ar: 'يمكن للأسر والأوصياء والجمعيات تقديم طلب كفالة، ونحن ندرس كل طلب بسرية تامة.',
+  requestTitle: { en: 'Is your family in need, or do you support one?', ar: 'هل أسرتك محتاجة، أو ترعى أسرة محتاجة؟' },
+  requestBody: {
+    en: 'Families, guardians and associations can request sponsorship for a family or an orphan. Every request is reviewed in confidence.',
+    ar: 'يمكن للأسر والأوصياء والجمعيات طلب كفالة لأسرة أو ليتيم، وندرس كل طلب بسرية تامة.',
   },
-  requestSponsorship: { en: 'Request sponsorship', ar: 'قدّم طلب كفالة' },
-  mySponsorships: { en: 'Already a sponsor? Open my sponsorships', ar: 'هل أنت كفيل؟ افتح صفحة كفالاتي' },
+  requestSponsorship: { en: 'Request sponsorship', ar: 'اطلب كفالة' },
+  followRequest: { en: 'Follow a request you have filed', ar: 'تابع طلبًا قدّمته' },
 })
+
+interface Category { slug: string; image_url?: string | null }
 
 const SponsorLanding = () => {
   const t = useT()
   const { money, number } = useFormat()
+  const counts = useCounts()
   const { data: stats } = useQuery('sponsorship-stats', fetchStats, { retry: false, staleTime: 60_000 })
+  const { data: waiting } = useQuery(
+    ['sponsorship-cases', 'landing'],
+    () => fetchCases({ needs_sponsor: true, sort: 'waiting', limit: 3 }),
+    { retry: false, staleTime: 60_000 },
+  )
+  // Same key and call as the home and programs pages, so the cache is shared.
+  const { data: categories } = useQuery<Category[]>('program-categories', () => programCategoriesAPI.getAll(true), {
+    retry: false, staleTime: 5 * 60_000,
+  })
+  // A real field photo of families (adults, aid being handed over). Never a child's face here.
+  const photo = categories?.find((c) => c.slug === 'helping-families')?.image_url || null
+
+  const min = money(MIN_SHARE_CENTS)
+
+  const figures: { value: string; label: Message }[] = stats ? [
+    stats.orphan.waiting > 0 && { value: number(stats.orphan.waiting), label: M.childrenWaiting },
+    stats.family.waiting > 0 && { value: number(stats.family.waiting), label: M.familiesWaiting },
+    stats.active_sponsorships > 0 && { value: number(stats.active_sponsorships), label: M.activeSponsorships },
+    stats.distributed_cents > 0 && { value: money(stats.distributed_cents), label: M.distributed },
+  ].filter(Boolean) as { value: string; label: Message }[] : []
+
+  const doors = [
+    {
+      kind: 'orphan' as const, Icon: User, title: C.sponsorAnOrphan, body: M.orphanBody,
+      covers: [M.orphanCovers1, M.orphanCovers2, M.orphanCovers3, M.orphanCovers4],
+      waiting: stats && stats.orphan.waiting > 0 ? counts.waitingChildren(stats.orphan.waiting) : null,
+      to: '/sponsor/orphans',
+    },
+    {
+      kind: 'family' as const, Icon: Home, title: C.sponsorAFamily, body: M.familyBody,
+      covers: [M.familyCovers1, M.familyCovers2, M.familyCovers3],
+      waiting: stats && stats.family.waiting > 0 ? counts.waitingFamilies(stats.family.waiting) : null,
+      to: '/sponsor/families',
+    },
+  ]
 
   const steps = [
-    { Icon: Search, title: M.step1Title, body: M.step1Body },
-    { Icon: Coins, title: M.step2Title, body: M.step2Body },
-    { Icon: ListChecks, title: M.step3Title, body: M.step3Body },
+    { title: M.step1Title, body: t(M.step1Body) },
+    { title: M.step2Title, body: t(M.step2Body, { min }) },
+    { title: M.step3Title, body: t(M.step3Body) },
   ]
   const promises = [
     { Icon: BadgeCheck, title: M.verifiedTitle, body: M.verifiedBody },
@@ -143,124 +217,191 @@ const SponsorLanding = () => {
     { Icon: ListChecks, title: M.transparentTitle, body: M.transparentBody },
     { Icon: RefreshCw, title: M.flexibleTitle, body: M.flexibleBody },
   ]
-  const faq = [[M.q1, M.a1], [M.q2, M.a2], [M.q3, M.a3], [M.q4, M.a4], [M.q5, M.a5]] as const
+  const faq = [
+    [M.q0, t(M.a0, { min })],
+    [M.q1, t(M.a1)],
+    [M.q2, t(M.a2)],
+    [M.q3, t(M.a3)],
+    [M.q4, t(M.a4, { legalName: ORG.legalName, ein: ORG.ein })],
+    [M.q5, t(M.a5)],
+  ] as const
+
+  const cases = waiting?.items || []
+  const kindsWaiting = {
+    family: stats ? stats.family.waiting > 0 : cases.some((c) => c.kind === 'family'),
+    orphan: stats ? stats.orphan.waiting > 0 : cases.some((c) => c.kind === 'orphan'),
+  }
+  // Sections alternate white and sand; the optional "waiting" section shifts the ones after it.
+  const ground = (i: number) => ((cases.length > 0 ? i : i + 1) % 2 === 0 ? 'section' : 'section-alt')
 
   return (
     <div>
       <SEOHead title={t(M.seoTitle)} description={t(M.seoDescription)} canonicalPath="/sponsor" />
 
-      <section className="page-header">
-        <div className="section-container">
-          <p className="eyebrow mb-2">{t(M.eyebrow)}</p>
-          <h1 className="page-title max-w-3xl">{t(M.title)}</h1>
-          <p className="page-lead">{t(M.lead)}</p>
-          <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/sponsor/orphans" className="btn-primary gap-2">
-              <User aria-hidden="true" className="h-5 w-5" />
-              {t(M.sponsorOrphan)}
+      <PageHeader
+        eyebrow={t(M.eyebrow)}
+        title={t(M.title)}
+        crumbLabel={t(C.sponsor)}
+        description={t(M.lead)}
+        image={photo ? { src: photo, alt: t(M.photoAlt) } : null}
+        actions={(
+          <>
+            <Link to="/sponsor/orphans" className="btn-primary btn-lg gap-2">
+              <User aria-hidden="true" className="h-5 w-5" />{t(C.sponsorAnOrphan)}
             </Link>
-            <Link to="/sponsor/families" className="btn-secondary gap-2">
-              <Home aria-hidden="true" className="h-5 w-5" />
-              {t(M.sponsorFamily)}
+            <Link to="/sponsor/families" className="btn-secondary btn-lg gap-2">
+              <Home aria-hidden="true" className="h-5 w-5" />{t(C.sponsorAFamily)}
             </Link>
-          </div>
+          </>
+        )}
+      >
+        {figures.length >= 2 && (
+          <dl aria-label={t(M.figures)} className="mt-8 flex max-w-2xl flex-wrap gap-x-10 gap-y-4">
+            {figures.map(({ value, label }) => (
+              <div key={label.en} className="flex flex-col-reverse">
+                <dt className="text-sm text-gray-600">{t(label)}</dt>
+                <dd className="font-heading text-3xl font-semibold text-primary-950">{value}</dd>
+              </div>
+            ))}
+          </dl>
+        )}
+      </PageHeader>
 
-          {stats && (
-            <dl className="mt-10 grid max-w-3xl grid-cols-2 gap-4 sm:grid-cols-4">
-              {[
-                [number(stats.orphan.waiting), M.childrenWaiting],
-                [number(stats.family.waiting), M.familiesWaiting],
-                [number(stats.active_sponsorships), M.activeSponsorships],
-                [money(stats.distributed_cents), M.distributed],
-              ].map(([value, label]) => (
-                <div key={(label as { en: string }).en} className="rounded-xl border border-gray-200 bg-white p-4">
-                  <dt className="text-sm text-gray-600">{t(label as { en: string; ar: string })}</dt>
-                  <dd className="ltr-nums mt-1 font-heading text-2xl font-bold text-gray-900">{value as string}</dd>
+      {/* The two doors */}
+      <section className="section" aria-labelledby="doors-title">
+        <div className="section-container">
+          <h2 id="doors-title" className="section-title">{t(M.doorsTitle)}</h2>
+          <p className="section-lead">{t(M.doorsLead)}</p>
+          <div className="mt-10 grid gap-6 lg:grid-cols-2">
+            {doors.map(({ kind, Icon, title, body, covers, waiting: waitingLine, to }) => (
+              <article key={kind} className="card flex flex-col p-7 sm:p-9">
+                <div className="flex items-center gap-4">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-sand-100 text-primary-800">
+                    <Icon aria-hidden="true" className="h-7 w-7" />
+                  </span>
+                  <h3 className="font-heading text-2xl font-semibold text-primary-950 sm:text-3xl">{t(title)}</h3>
                 </div>
-              ))}
-            </dl>
-          )}
+                <p className="mt-5 text-gray-700">{t(body)}</p>
+                <ul className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                  {covers.map((c) => (
+                    <li key={c.en} className="flex items-start gap-2.5 text-gray-800">
+                      <Check aria-hidden="true" className="mt-0.5 h-5 w-5 shrink-0 text-accent-700" />
+                      <span>{t(c)}</span>
+                    </li>
+                  ))}
+                </ul>
+                <div className="mt-auto flex flex-wrap items-center gap-x-5 gap-y-3 pt-8">
+                  <Link to={to} className="btn-primary gap-2">
+                    {t(title)}<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                  {waitingLine && <p className="text-sm font-medium text-gray-700">{waitingLine}</p>}
+                </div>
+              </article>
+            ))}
+          </div>
+          <p className="mt-6 flex max-w-3xl items-start gap-2.5 text-sm text-gray-600">
+            <Users aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0 text-primary-700" />
+            {t(M.noOverlap)}
+          </p>
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-container">
-          <figure className="mx-auto mb-14 max-w-2xl text-center">
-            <blockquote className="font-heading text-xl text-gray-800 sm:text-2xl">{t(M.hadith)}</blockquote>
-            <figcaption className="mt-3 text-sm text-gray-600">{t(M.hadithSource)}</figcaption>
-          </figure>
+      {/* The hadith: the reason behind kafala, kept short and quiet. */}
+      <section className="band-navy py-14 sm:py-16">
+        <figure className="section-container max-w-3xl text-center">
+          <blockquote className="font-heading text-2xl leading-snug text-white sm:text-3xl">{t(M.hadith)}</blockquote>
+          <figcaption className="mt-4 text-sm text-primary-100">{t(M.hadithSource)}</figcaption>
+        </figure>
+      </section>
 
-          <h2 className="section-title">{t(M.howTitle)}</h2>
-          <ol className="mt-6 grid gap-6 md:grid-cols-3">
-            {steps.map(({ Icon, title, body }, i) => (
-              <li key={title.en} className="card">
-                <div className="mb-3 flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-50 text-primary-700">
-                    <Icon aria-hidden="true" className="h-5 w-5" />
-                  </span>
-                  <h3 className="card-title"><span className="text-gray-500">{i + 1}. </span>{t(title)}</h3>
-                </div>
-                <p className="text-gray-600">{t(body)}</p>
+      {cases.length > 0 && (
+        <section className={ground(0)} aria-labelledby="waiting-title">
+          <div className="section-container">
+            <div className="section-head">
+              <div>
+                <h2 id="waiting-title" className="section-title">{t(M.waitingTitle)}</h2>
+                <p className="section-lead">{t(M.waitingLead)}</p>
+              </div>
+              <div className="flex flex-wrap gap-x-6 gap-y-2">
+                {kindsWaiting.family && (
+                  <Link to="/sponsor/families" className="link inline-flex items-center gap-1.5 font-semibold">
+                    {t(M.seeAllFamilies)}<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                )}
+                {kindsWaiting.orphan && (
+                  <Link to="/sponsor/orphans" className="link inline-flex items-center gap-1.5 font-semibold">
+                    {t(M.seeAllOrphans)}<ArrowRight aria-hidden="true" className="h-4 w-4" />
+                  </Link>
+                )}
+              </div>
+            </div>
+            <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+              {cases.map((card) => <CaseCard key={card.reference} card={card} />)}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <section className={ground(1)} aria-labelledby="how-title">
+        <div className="section-container">
+          <h2 id="how-title" className="section-title">{t(M.howTitle)}</h2>
+          <ol className="mt-10 grid gap-8 md:grid-cols-3">
+            {steps.map(({ title, body }, i) => (
+              <li key={title.en} className="border-t-2 border-primary-800 pt-5">
+                <span aria-hidden="true" className="font-heading text-4xl font-semibold text-accent-700">{number(i + 1)}</span>
+                <h3 className="mt-2 text-xl font-heading font-semibold text-primary-950">{t(title)}</h3>
+                <p className="mt-2 text-gray-700">{body}</p>
               </li>
             ))}
           </ol>
         </div>
       </section>
 
-      <section className="section-alt">
+      <section className={ground(2)} aria-labelledby="promise-title">
         <div className="section-container">
-          <h2 className="section-title">{t(M.promiseTitle)}</h2>
-          <div className="mt-6 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+          <h2 id="promise-title" className="section-title">{t(M.promiseTitle)}</h2>
+          <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
             {promises.map(({ Icon, title, body }) => (
               <div key={title.en} className="card">
-                <Icon aria-hidden="true" className="mb-3 h-6 w-6 text-accent-600" />
+                <span className="mb-4 flex h-11 w-11 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+                  <Icon aria-hidden="true" className="h-5 w-5" />
+                </span>
                 <h3 className="card-title">{t(title)}</h3>
-                <p className="mt-2 text-sm text-gray-600">{t(body)}</p>
+                <p className="mt-2 text-sm leading-relaxed text-gray-700">{t(body)}</p>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      <section className="section">
-        <div className="section-container grid gap-10 lg:grid-cols-2">
-          <div>
-            <h2 className="section-title">{t(M.whichTitle)}</h2>
-            <ul className="mt-5 space-y-4 text-gray-700">
-              <li className="flex gap-3">
-                <User aria-hidden="true" className="mt-1 h-5 w-5 flex-shrink-0 text-accent-600" />
-                <span>{t(M.orphanCovers)}</span>
-              </li>
-              <li className="flex gap-3">
-                <Home aria-hidden="true" className="mt-1 h-5 w-5 flex-shrink-0 text-primary-600" />
-                <span>{t(M.familyCovers)}</span>
-              </li>
-            </ul>
-            <p className="mt-4 rounded-lg bg-gray-50 p-4 text-sm text-gray-700">{t(M.noOverlap)}</p>
-          </div>
-          <div>
-            <h2 className="section-title">{t(M.faqTitle)}</h2>
-            <div className="mt-5 space-y-3">
-              {faq.map(([q, a]) => (
-                <Disclosure key={q.en} title={t(q)}>
-                  <p>{t(a)}</p>
-                </Disclosure>
-              ))}
-            </div>
+      <section className={ground(3)} aria-labelledby="faq-title">
+        <div className="section-container">
+          <h2 id="faq-title" className="section-title">{t(M.faqTitle)}</h2>
+          <div className="mt-8 max-w-3xl space-y-3">
+            {faq.map(([q, a]) => (
+              <Disclosure key={q.en} title={t(q)}>
+                <p>{a}</p>
+              </Disclosure>
+            ))}
           </div>
         </div>
       </section>
 
-      <section className="section-alt">
-        <div className="section-container flex flex-col items-start gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 className="text-xl font-heading font-bold text-gray-900">{t(M.needHelpTitle)}</h2>
-            <p className="mt-1 text-gray-600">{t(M.needHelpBody)}</p>
+      <section className={ground(4)} aria-labelledby="request-title">
+        <div className="section-container">
+          <div className={`${ground(4) === 'section' ? 'card-tinted' : 'card'} flex flex-col gap-6 p-7 sm:p-10 lg:flex-row lg:items-center lg:justify-between`}>
+            <div className="max-w-2xl">
+              <h2 id="request-title" className="font-heading text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.requestTitle)}</h2>
+              <p className="mt-2 text-gray-700">{t(M.requestBody)}</p>
+            </div>
+            <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
+              <Link to="/sponsor/apply" className="btn-secondary">{t(M.requestSponsorship)}</Link>
+              <Link to="/my-requests" className="link text-sm">{t(M.followRequest)}</Link>
+            </div>
           </div>
-          <div className="flex flex-wrap gap-3">
-            <Link to="/sponsor/apply" className="btn-secondary">{t(M.requestSponsorship)}</Link>
-            <Link to="/my-sponsorships" className="btn-ghost">{t(M.mySponsorships)}</Link>
-          </div>
+          <p className="mt-6 text-sm text-gray-700">
+            <Link to="/my-sponsorships" className="link">{t(M.alreadySponsor)}</Link>
+          </p>
         </div>
       </section>
     </div>

@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from 'react-query'
 import { HelmetProvider } from 'react-helmet-async'
@@ -9,7 +9,15 @@ vi.mock('../../utils/api', () => ({
   eventsAPI: { getAll: vi.fn(), getById: vi.fn() },
   testimonialsAPI: { getAll: vi.fn() },
   storiesAPI: { getAll: vi.fn(), getById: vi.fn() },
+  galleryAPI: { getAll: vi.fn() },
+  programCategoriesAPI: { getAll: vi.fn() },
+  settingsAPI: { getAll: vi.fn().mockResolvedValue([]) },
   getStaticFileUrl: (path: string) => `http://localhost:8000${path}`,
+}))
+
+vi.mock('../../utils/fieldProjectsApi', () => ({
+  fetchProjects: vi.fn(),
+  hasMedia: (p: { photos: number; videos: number }) => p.photos + p.videos > 0,
 }))
 
 vi.mock('../../utils/mediaHelpers', () => ({
@@ -20,7 +28,12 @@ vi.mock('../../utils/mediaHelpers', () => ({
 import Events from '../Events'
 import Testimonials from '../Testimonials'
 import StoryDetail from '../StoryDetail'
-import { eventsAPI, testimonialsAPI, storiesAPI } from '../../utils/api'
+import About from '../About'
+import Faq from '../Faq'
+import HowWeWork from '../HowWeWork'
+import NotFound from '../NotFound'
+import { eventsAPI, testimonialsAPI, storiesAPI, galleryAPI, programCategoriesAPI } from '../../utils/api'
+import { fetchProjects } from '../../utils/fieldProjectsApi'
 
 const renderAt = (ui: ReactNode, path = '/', routePath = '*') => {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
@@ -58,7 +71,7 @@ describe('Events page', () => {
     ])
     renderAt(<Events />)
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Our Events' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'Events' })).toBeInTheDocument()
 
     // Upcoming: soonest first
     const upcoming = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent)
@@ -92,7 +105,7 @@ describe('Testimonials page', () => {
     vi.mocked(testimonialsAPI.getAll).mockResolvedValue([])
     renderAt(<Testimonials />)
 
-    expect(await screen.findByText('No testimonials published yet.')).toBeInTheDocument()
+    expect(await screen.findByText('We haven’t published any testimonials yet.')).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /share your experience/i })).toHaveAttribute('href', '/contact')
     expect(screen.queryByRole('link', { name: /make a donation/i })).toBeNull()
   })
@@ -133,5 +146,93 @@ describe('Story detail page', () => {
     )
     expect(screen.getAllByRole('link', { name: /all stories/i })[0]).toHaveAttribute('href', '/stories')
     expect(screen.queryByText(/published recently/i)).toBeNull()
+  })
+})
+
+const project = (over: Record<string, unknown>) => ({
+  kind: 'proposal', key: 'p1', id: 1, title: 'Food parcels', location: null, beneficiaries: null,
+  beneficiaries_label: null, amount_usd: null, completed: false, completed_at: null, photos: 0, videos: 0,
+  cover_url: null, page: '/completed-projects/1', fundraising: null, ...over,
+})
+
+describe('About page', () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+  })
+
+  it('lists only the places named in real project records, and the programs from the API', async () => {
+    vi.mocked(galleryAPI.getAll).mockResolvedValue([])
+    vi.mocked(programCategoriesAPI.getAll).mockResolvedValue([
+      { id: 1, name: 'water', slug: 'water', title: 'Clean Water Initiative', short_description: 'Wells', display_order: 1, is_active: true, created_at: '' },
+    ])
+    vi.mocked(fetchProjects).mockResolvedValue({
+      total: 3,
+      items: [
+        project({ key: 'p1', location: 'A camp in Gaza strip in Almawasi-Khan yunis' }),
+        project({ key: 'p2', title: 'Winter blankets', location: 'Khan Yunis, Gaza Strip, Palestine.' }),
+        project({ key: 'p3', title: 'TARGETED ZAKAT ASSISTANCE IN AFGHANISTAN' }),
+      ],
+    } as never)
+    renderAt(<About />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'About MyZakat' })).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 3, name: 'Gaza, Palestine' })).toBeInTheDocument()
+    expect(screen.getByText('2 projects')).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 3, name: 'Afghanistan' })).toBeInTheDocument()
+    expect(screen.queryByText('Yemen')).toBeNull()
+    expect(await screen.findByText('Clean Water Initiative')).toBeInTheDocument()
+    expect(screen.getByText('33-2494058')).toBeInTheDocument()
+  })
+
+  it('leaves out "Where we work" when no project names a place', async () => {
+    vi.mocked(galleryAPI.getAll).mockResolvedValue([])
+    vi.mocked(programCategoriesAPI.getAll).mockResolvedValue([])
+    vi.mocked(fetchProjects).mockResolvedValue({ total: 1, items: [project({})] } as never)
+    renderAt(<About />)
+
+    expect(await screen.findByRole('heading', { level: 2, name: 'Who we are' })).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { level: 2, name: 'Where we work' })).toBeNull()
+  })
+})
+
+describe('FAQ page', () => {
+  it('groups the questions and keeps every answer folded', () => {
+    renderAt(<Faq />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'Questions and answers' })).toBeInTheDocument()
+    const groups = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)
+    expect(groups).toEqual(expect.arrayContaining([
+      'Giving and receipts', 'Zakat', 'Sponsorship', 'Projects and transparency', 'Applying for help',
+    ]))
+    const details = document.querySelectorAll('details')
+    expect(details.length).toBeGreaterThan(15)
+    details.forEach((d) => expect(d).not.toHaveAttribute('open'))
+    // Facts come from ORG, not retyped.
+    expect(screen.getByText(/EIN 33-2494058/)).toBeInTheDocument()
+  })
+})
+
+describe('How we work page', () => {
+  it('shows the legal facts and hides the results section until a project is completed', async () => {
+    vi.mocked(fetchProjects).mockResolvedValue({ total: 1, items: [project({ photos: 3 })] } as never)
+    renderAt(<HowWeWork />)
+
+    expect(screen.getByRole('heading', { level: 1, name: 'How we work' })).toBeInTheDocument()
+    expect(screen.getByRole('heading', { level: 2, name: 'How we choose and check projects' })).toBeInTheDocument()
+    expect(screen.getByText('33-2494058')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'Donation policy' })).toHaveAttribute('href', '/donation-policy')
+    await waitFor(() => expect(fetchProjects).toHaveBeenCalled())
+    expect(screen.queryByRole('heading', { level: 2, name: 'See the results' })).toBeNull()
+  })
+})
+
+describe('Not found page', () => {
+  it('says the page is missing and offers the main destinations', () => {
+    renderAt(<NotFound />, '/no-such-page')
+
+    expect(screen.getByRole('heading', { level: 1, name: /can’t find that page/ })).toBeInTheDocument()
+    for (const href of ['/', '/projects', '/donate', '/zakat-calculator', '/contact']) {
+      expect(document.querySelector(`a[href="${href}"]`)).not.toBeNull()
+    }
   })
 })

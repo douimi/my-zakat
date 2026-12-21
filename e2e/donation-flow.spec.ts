@@ -30,7 +30,7 @@ async function fillDonationForm(
     quickAmount?: number
     name?: string
     email?: string
-    /** Tick "This donation is my Zakat". Where the money goes stays "where most needed". */
+    /** Tick "This is my zakat". Where the money goes stays "where most needed". */
     zakat?: boolean
     frequency?: 'one-time' | 'monthly' | 'annually'
   } = {},
@@ -136,15 +136,21 @@ test.describe('Donate Page — Rendering', () => {
     await expect(page.getByTestId('donate-submit')).toBeEnabled()
   })
 
-  test('shows impact preview when amount is entered', async ({ page }) => {
+  test('starts with an empty amount, then names it on the pay button', async ({ page }) => {
+    await expect(page.getByTestId('donate-amount-input')).toHaveValue('')
     await page.getByTestId('donate-amount-100').click()
-    await expect(page.getByText('Your Impact')).toBeVisible()
-    await expect(page.getByText('Meals provided:')).toBeVisible()
+    await expect(page.getByTestId('donate-submit')).toContainText('Donate $100')
+  })
+
+  test('shows no other donor and no made-up impact estimate', async ({ page }) => {
+    await page.getByTestId('donate-amount-100').click()
+    await expect(page.getByText(/recent donations/i)).toHaveCount(0)
+    await expect(page.getByText(/meals provided/i)).toHaveCount(0)
   })
 
   test('shows recurring payment info when Monthly is selected', async ({ page }) => {
     await page.getByTestId('donate-freq-monthly').check()
-    await expect(page.getByText(/recurring payment/i)).toBeVisible()
+    await expect(page.getByText(/on the same date each month until you cancel/i)).toBeVisible()
   })
 
   test('asks where the money goes, defaulting to where it is most needed', async ({ page }) => {
@@ -294,7 +300,7 @@ test.describe('Subscription Payment Flow', () => {
       frequency: 'monthly',
     })
 
-    await expect(page.getByTestId('donate-submit')).toContainText('Set up Recurring Donation')
+    await expect(page.getByTestId('donate-submit')).toContainText('Donate $25 a month')
 
     const apiPromise = page.waitForResponse(
       resp => resp.url().includes('/api/donations/create-subscription'),
@@ -356,7 +362,7 @@ test.describe('Zakat Calculator to Donation Flow', () => {
 
     await expect(page.getByText(/total zakat/i)).toBeVisible({ timeout: 10000 })
 
-    const donateLink = page.getByRole('link', { name: /pay.*zakat|donate.*zakat/i })
+    const donateLink = page.getByRole('link', { name: /give.*zakat|pay.*zakat|donate.*zakat/i })
     if (await donateLink.isVisible({ timeout: 3000 }).catch(() => false)) {
       await donateLink.click()
       await expect(page).toHaveURL(/\/donate/)
@@ -381,8 +387,8 @@ test.describe('Donation Page — Navigation', () => {
 
   test('success page renders correctly', async ({ page }) => {
     await page.goto('/donation-success')
-    await expect(page.getByText(/thank you/i)).toBeVisible()
-    await expect(page.getByRole('link', { name: 'Return to Home' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: /thank you/i })).toBeVisible()
+    await expect(page.getByRole('link', { name: 'Back to home' })).toBeVisible()
   })
 })
 

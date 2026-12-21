@@ -1,56 +1,71 @@
 /**
- * /book-of-duas — the route stays, but the page no longer promises a
- * collection it does not hold. It used to announce "a comprehensive collection
- * of authentic supplications" above five title-only cards.
+ * /book-of-duas: the route stays, but the page does not promise a collection
+ * it does not hold. It used to announce "a comprehensive collection of
+ * authentic supplications" above five title-only cards.
  *
  * Owner decision pending: supply real duas (Arabic, transliteration,
  * translation, source), or drop the route from the sitemap and noindex it.
  * When duas arrive, the Arabic text is the primary content on /ar and the
- * transliteration belongs to the English site only.
+ * transliteration belongs to the English site only. Never write the Arabic of
+ * a dua from memory: it must come, with its source, from the foundation.
  */
 import { Link } from 'react-router-dom'
+import { ArrowRight } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
 import { defineMessages, useT } from '../i18n'
+import { C } from '../i18n/common'
 
 const M = defineMessages({
-  title: { en: 'Book of Duas', ar: 'كتاب الأدعية' },
+  title: { en: 'Book of duas', ar: 'كتاب الأدعية' },
+  guidesCrumb: { en: 'Guides to giving', ar: 'أدلة العطاء' },
   seoDescription: {
-    en: 'A curated collection of Islamic duas (supplications) for daily life, prayer, and special occasions. Find authentic duas with translations and guidance.',
-    ar: 'مجموعة مختارة من الأدعية للحياة اليومية والصلاة والمناسبات الخاصة، مع بيان معانيها وإرشادات حولها.',
+    en: 'A collection of duas (supplications) from MyZakat is in preparation. In the meantime, read our guides to zakat and charity.',
+    ar: 'نُعِدّ في MyZakat مجموعة من الأدعية. وإلى حين اكتمالها، اطّلع على أدلتنا في الزكاة والعطاء.',
   },
   lead: { en: 'This collection is not ready yet.', ar: 'هذه المجموعة لم تكتمل بعد.' },
   meantime: {
-    en: 'In the meantime, our zakat guide explains what zakat is, who owes it and who receives it.',
-    ar: 'وإلى حين اكتمالها، يشرح دليل الزكاة لدينا ما الزكاة، ومن تجب عليه، ومن يستحقها.',
+    en: 'We will publish it only with each dua’s source. In the meantime, these guides explain zakat and charity:',
+    ar: 'لن ننشرها إلا مقرونةً بمصدر كل دعاء. وإلى حين ذلك، تشرح هذه الأدلة الزكاة والعطاء:',
   },
-  readGuide: { en: 'Read the zakat guide', ar: 'اقرأ دليل الزكاة' },
-  goHome: { en: 'Go to the home page', ar: 'الانتقال إلى الصفحة الرئيسية' },
+  charity: { en: 'Charity in Islam', ar: 'العطاء في الإسلام' },
+  allGuides: { en: 'All guides', ar: 'جميع الأدلة' },
 })
 
 const BookOfDuas = () => {
   const t = useT()
+  const links = [
+    { to: '/zakat-education', label: t(C.zakatEducation) },
+    { to: '/charity-in-islam', label: t(M.charity) },
+    { to: '/zakat-calculator', label: t(C.zakatCalculator) },
+    { to: '/islamic-knowledge', label: t(M.allGuides) },
+  ]
   return (
-    <div className="min-h-screen bg-white">
-      <SEOHead
+    <div className="bg-white">
+      <SEOHead title={t(M.title)} description={t(M.seoDescription)} canonicalPath="/book-of-duas" />
+      <PageHeader
         title={t(M.title)}
-        description={t(M.seoDescription)}
-        canonicalPath="/book-of-duas"
+        crumbs={[{ to: '/islamic-knowledge', label: t(M.guidesCrumb) }]}
+        description={t(M.lead)}
       />
-      <PageHeader title={t(M.title)} description={t(M.lead)} />
 
-      <div className="section-container py-10 sm:py-12">
-        <div className="max-w-3xl">
-          <p className="text-gray-700 leading-relaxed">
-            {t(M.meantime)}
-          </p>
-          <div className="mt-6 flex flex-col sm:flex-row gap-3">
-            <Link to="/zakat-education" className="btn-primary">
-              {t(M.readGuide)}
-            </Link>
-            <Link to="/" className="btn-secondary">
-              {t(M.goHome)}
-            </Link>
+      <div className="section">
+        <div className="section-container">
+          <div className="max-w-2xl">
+            <p className="text-lg leading-relaxed text-gray-700">{t(M.meantime)}</p>
+            <ul className="mt-6 divide-y divide-gray-200 rounded-2xl border border-gray-200">
+              {links.map((link) => (
+                <li key={link.to}>
+                  <Link
+                    to={link.to}
+                    className="flex min-h-[44px] items-center justify-between gap-4 px-5 py-4 font-medium text-gray-900 transition-colors hover:bg-sand-50"
+                  >
+                    {link.label}
+                    <ArrowRight className="h-4 w-4 shrink-0 text-primary-700" aria-hidden="true" />
+                  </Link>
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </div>

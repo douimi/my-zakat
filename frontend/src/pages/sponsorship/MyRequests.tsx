@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { clsx } from 'clsx'
 import SEOHead from '../../components/SEOHead'
+import PageHeader from '../../components/ui/PageHeader'
 import Disclosure from '../../components/ui/Disclosure'
 import PortalSignIn from '../../components/sponsorship/PortalSignIn'
 import { APPLICANT_STATUS, DOC_LABELS, FUNDING_LABELS, NEED_LABELS, TIMELINE_LABELS } from '../../components/sponsorship/labels'
@@ -30,48 +31,49 @@ const M = defineMessages({
   title: { en: 'Follow my request', ar: 'متابعة طلبي' },
   lead: {
     en: 'See where your sponsorship requests stand, answer our questions and send documents.',
-    ar: 'اطّلع على حالة طلبات الكفالة، وأجب عن أسئلتنا، وأرسل الوثائق.',
+    ar: 'اطّلع على حالة طلبات الكفالة التي قدّمتها، وأجب عن أسئلتنا، وأرسل الوثائق.',
   },
   signedInAs: { en: 'Requests filed with {email}', ar: 'الطلبات المقدّمة بالبريد {email}' },
-  signOut: { en: 'Sign out', ar: 'خروج' },
-  none: { en: 'No request is filed under this address yet.', ar: 'لا يوجد طلب مقدّم بهذا البريد بعد.' },
+  signOut: { en: 'Sign out', ar: 'تسجيل الخروج' },
+  none: { en: 'No request has been filed with this email address yet.', ar: 'لم يُقدَّم أي طلب بهذا البريد بعد.' },
   newRequest: { en: 'File a new request', ar: 'تقديم طلب جديد' },
   family: { en: 'Family', ar: 'أسرة' },
   orphan: { en: 'Orphan', ar: 'يتيم' },
-  filedOn: { en: 'Filed {date}', ar: 'قُدّم بتاريخ {date}' },
-  newSince: { en: '{count} new', ar: 'جديد: {count}' },
+  filedOn: { en: 'Filed on {date}', ar: 'قُدّم في {date}' },
+  newSince: { en: '{count} new', ar: 'مستجدات: {count}' },
   ourMessage: { en: 'Message from our team', ar: 'رسالة من فريقنا' },
   update: { en: 'Update my request', ar: 'تحديث طلبي' },
-  missingTitle: { en: 'Documents we still need', ar: 'وثائق ما زلنا نحتاجها' },
+  missingTitle: { en: 'Documents we still need', ar: 'وثائق ما زلنا نحتاج إليها' },
   refused: { en: 'Not accepted: {reason}', ar: 'لم تُقبل: {reason}' },
   verified: { en: 'Verified', ar: 'تم التحقق' },
-  refusedBadge: { en: 'Refused', ar: 'مرفوضة' },
+  refusedBadge: { en: 'Not accepted', ar: 'لم تُقبل' },
   pending: { en: 'Waiting to be checked', ar: 'بانتظار المراجعة' },
   documents: { en: 'Documents', ar: 'الوثائق' },
-  documentsSummary: { en: '{count} sent', ar: 'تم إرسال {count}' },
+  documentsSummary: { en: 'Sent so far: {count}', ar: 'المرسَل حتى الآن: {count}' },
   open: { en: 'Open', ar: 'فتح' },
   sendDocument: { en: 'Send a document', ar: 'إرسال وثيقة' },
   documentType: { en: 'Type of document', ar: 'نوع الوثيقة' },
   chooseFile: { en: 'Choose a file', ar: 'اختر ملفًا' },
   uploading: { en: 'Sending… {percent}%', ar: 'جارٍ الإرسال… {percent}%' },
-  uploaded: { en: 'Received — thank you.', ar: 'تم الاستلام — شكرًا لك.' },
-  uploadFailed: { en: 'The file could not be sent. Check it is a PDF or a photo under 15 MB, then try again.', ar: 'تعذّر إرسال الملف. تأكد أنه بصيغة PDF أو صورة وحجمه أقل من 15 ميغابايت، ثم حاول مجددًا.' },
+  uploaded: { en: 'Received. Thank you.', ar: 'وصلتنا الوثيقة، شكرًا لك.' },
+  uploadFailed: { en: 'The file could not be sent. Check that it is a PDF or a photo under 15 MB, then try again.', ar: 'تعذّر إرسال الملف. تأكّد من أنه ملف PDF أو صورة لا يتجاوز حجمها 15 ميغابايت، ثم حاول مجددًا.' },
   history: { en: 'History', ar: 'السجل' },
   historySummary: { en: 'Last update {date}', ar: 'آخر تحديث {date}' },
   byYou: { en: 'you', ar: 'أنت' },
   byTeam: { en: 'our team', ar: 'فريقنا' },
   sponsorship: { en: 'Sponsorship', ar: 'الكفالة' },
-  monthlyCovered: { en: '{committed} of {need} per month is covered', ar: 'تمت تغطية {committed} من أصل {need} شهريًا' },
-  sponsorPrivacy: { en: 'Sponsors stay anonymous to you, as you stay anonymous to them.', ar: 'يبقى الكفلاء مجهولي الهوية بالنسبة لك، كما تبقى هويتك مجهولة بالنسبة لهم.' },
-  received: { en: 'What you have received', ar: 'ما استلمتموه' },
-  receivedTotal: { en: '{amount} in total', ar: 'المجموع {amount}' },
+  monthlyCovered: { en: '{committed} of {need} a month is covered', ar: 'غُطّي {committed} من أصل {need} شهريًا' },
+  sponsorPrivacy: { en: 'You do not learn who the sponsors are, and they do not learn who you are.', ar: 'لا تعرفون هوية الكفلاء، ولا يعرفون هويتكم.' },
+  received: { en: 'What you have received', ar: 'ما وصلكم' },
+  receivedTotal: { en: '{amount} in total', ar: 'المجموع: {amount}' },
   linkedOrphans: { en: 'Orphan requests linked to this family', ar: 'طلبات كفالة الأيتام المرتبطة بهذه الأسرة' },
-  addOrphan: { en: 'File an orphan request for a child of this family', ar: 'قدّم طلب كفالة يتيم لطفل من هذه الأسرة' },
+  addOrphan: { en: 'Request orphan sponsorship for a child of this family', ar: 'اطلب كفالة يتيم لطفل من هذه الأسرة' },
   linkedFamily: { en: 'Linked to family request {reference}', ar: 'مرتبط بطلب الأسرة {reference}' },
-  sessionExpired: { en: 'Your session has ended. Sign in again to continue.', ar: 'انتهت الجلسة. سجّل الدخول من جديد للمتابعة.' },
+  sessionExpired: { en: 'Your session has ended. Sign in again to continue.', ar: 'انتهت جلستك. سجّل الدخول من جديد للمتابعة.' },
   loadFailed: { en: 'We could not load your requests.', ar: 'تعذّر تحميل طلباتك.' },
-  updateSent: { en: 'Thank you — your updated request is back with our team.', ar: 'شكرًا لك — عاد طلبك المحدّث إلى فريقنا.' },
-  needs: { en: 'Monthly needs you listed', ar: 'الاحتياجات الشهرية التي ذكرتها' },
+  updateSent: { en: 'Thank you. Your updated request is back with our team.', ar: 'شكرًا لك، فقد وصل طلبك المحدَّث إلى فريقنا.' },
+  docsPrivate: { en: 'Documents open in a new tab and are seen only by you and our team.', ar: 'تُفتح الوثائق في نافذة جديدة، ولا يطّلع عليها سواك وفريقنا.' },
+  needs: { en: 'Monthly needs you listed', ar: 'الاحتياجات الشهرية التي ذكرتموها' },
 })
 
 const STATUS_ICON = { neutral: Clock, info: Clock, warning: AlertTriangle, success: CheckCircle2, danger: XCircle } as const
@@ -252,7 +254,7 @@ const RequestCard = ({ request, onChange, onEdit, email }: {
           <ul className="text-sm text-gray-700">
             {(request.dossier.needs || []).map((n: { category: keyof typeof NEED_LABELS; monthly_cents: number }) => (
               <li key={n.category} className="flex justify-between py-1">
-                <span>{t(NEED_LABELS[n.category])}</span><span className="ltr-nums">{money(n.monthly_cents)}</span>
+                <span>{t(NEED_LABELS[n.category])}</span><span>{money(n.monthly_cents)}</span>
               </li>
             ))}
           </ul>
@@ -267,7 +269,7 @@ const RequestCard = ({ request, onChange, onEdit, email }: {
                     <span className="font-medium text-gray-900">{t(NEED_LABELS[d.category])}</span>
                     <span className="block text-gray-600">{pick(d.description, d.description_ar)} · {date(d.disbursed_at)}</span>
                   </span>
-                  <span className="ltr-nums font-semibold">{money(d.amount_cents)}</span>
+                  <span className="font-semibold">{money(d.amount_cents)}</span>
                 </li>
               ))}
             </ul>
@@ -385,19 +387,15 @@ const MyRequests = () => {
   }
 
   return (
-    <div className="bg-gray-50 pb-16">
+    <div className="pb-16">
       <SEOHead title={t(M.title)} description={t(M.lead)} canonicalPath="/my-requests" noindex />
-      <div className="page-header bg-white">
-        <div className="section-container">
-          <h1 className="page-title">{t(M.title)}</h1>
-          <p className="page-lead">{t(M.lead)}</p>
-        </div>
-      </div>
+      <PageHeader title={t(M.title)} crumbs={[{ to: '/sponsor', label: t(C.sponsor) }]} description={t(M.lead)} />
 
-      <div className="section-container mt-8 max-w-4xl">
+      <div className="section-container mt-10">
+        <div className="max-w-4xl">
         {!signedIn ? (
           <>
-            {error === 'expired' && <p className="alert-warning mx-auto mb-4 max-w-md">{t(M.sessionExpired)}</p>}
+            {error === 'expired' && <p className="alert-warning mb-4 max-w-md">{t(M.sessionExpired)}</p>}
             <PortalSignIn audience="applicant" initialEmail={email} onSignedIn={(e) => { setEmail(e); setSignedIn(true) }} />
           </>
         ) : (
@@ -424,11 +422,12 @@ const MyRequests = () => {
             {items && items.length > 0 && (
               <p className="flex items-center gap-2 text-xs text-gray-500">
                 <Lock aria-hidden="true" className="h-3.5 w-3.5" />
-                {t({ en: 'Documents open in a new tab and are only visible to you and our team.', ar: 'تُفتح الوثائق في نافذة جديدة، ولا يطّلع عليها سواك وفريقنا.' })}
+                {t(M.docsPrivate)}
               </p>
             )}
           </div>
         )}
+        </div>
       </div>
     </div>
   )

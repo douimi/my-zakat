@@ -9,7 +9,7 @@ import type { CaseStatus, DocType, FundingState, NeedCategory } from '../../util
 export const NEED_LABELS: Record<NeedCategory, Message> = defineMessages({
   food: { en: 'Food', ar: 'الغذاء' },
   rent: { en: 'Rent', ar: 'الإيجار' },
-  utilities: { en: 'Water, power & gas', ar: 'الماء والكهرباء والغاز' },
+  utilities: { en: 'Water, electricity and gas', ar: 'الماء والكهرباء والغاز' },
   education: { en: 'Education', ar: 'التعليم' },
   health: { en: 'Health care', ar: 'الرعاية الصحية' },
   clothing: { en: 'Clothing', ar: 'الملابس' },
@@ -23,14 +23,14 @@ export const NEED_CATEGORIES = (Object.keys(NEED_LABELS) as NeedCategory[]).filt
 
 export const DOC_LABELS: Record<DocType, Message> = defineMessages({
   id_document: { en: 'Identity document', ar: 'وثيقة الهوية' },
-  death_certificate: { en: 'Death certificate of the parent', ar: 'شهادة وفاة الوالد/الوالدة' },
+  death_certificate: { en: 'Parent’s death certificate', ar: 'شهادة وفاة الأب أو الأم' },
   birth_certificate: { en: 'Child’s birth certificate', ar: 'شهادة ميلاد الطفل' },
   guardianship: { en: 'Guardianship document', ar: 'وثيقة الوصاية أو الكفالة' },
   school_certificate: { en: 'School certificate', ar: 'الشهادة المدرسية' },
   medical_report: { en: 'Medical report', ar: 'تقرير طبي' },
   income_proof: { en: 'Proof of income or need', ar: 'إثبات الدخل أو الحاجة' },
   residence_proof: { en: 'Proof of residence', ar: 'إثبات السكن' },
-  association_mandate: { en: 'Association mandate', ar: 'تفويض الجمعية' },
+  association_mandate: { en: 'Letter of authorization from the association', ar: 'تفويض من الجمعية' },
   photo: { en: 'Photo', ar: 'صورة' },
   receipt: { en: 'Receipt', ar: 'إيصال' },
   other: { en: 'Other document', ar: 'وثيقة أخرى' },
@@ -62,37 +62,37 @@ export const SUGGESTED_DOCS: Record<'family' | 'orphan', { type: DocType; requir
 export const APPLICANT_STATUS: Record<CaseStatus, { label: Message; explain: Message; tone: 'neutral' | 'info' | 'warning' | 'success' | 'danger' }> = {
   submitted: {
     label: { en: 'Received', ar: 'تم الاستلام' },
-    explain: { en: 'We have your request. A reviewer will pick it up shortly.', ar: 'وصلنا طلبك، وسيتولى أحد أعضاء فريقنا دراسته قريبًا.' },
+    explain: { en: 'We have your request. A member of our team will start reviewing it soon.', ar: 'وصلنا طلبك، وسيبدأ أحد أعضاء فريقنا دراسته قريبًا.' },
     tone: 'neutral',
   },
   under_review: {
     label: { en: 'Being reviewed', ar: 'قيد الدراسة' },
-    explain: { en: 'Our team is verifying the information and the documents.', ar: 'يتحقق فريقنا من المعلومات والوثائق.' },
+    explain: { en: 'Our team is checking the information and the documents.', ar: 'يتحقق فريقنا الآن من المعلومات والوثائق.' },
     tone: 'info',
   },
   info_requested: {
     label: { en: 'Information needed', ar: 'مطلوب معلومات إضافية' },
-    explain: { en: 'We need something from you before we can continue. See the message below.', ar: 'نحتاج منك إلى بعض المعلومات قبل المتابعة. اطّلع على الرسالة أدناه.' },
+    explain: { en: 'We need something from you before we can continue. Our message is below.', ar: 'نحتاج منك إلى أمر قبل أن نتابع، وستجد رسالتنا أدناه.' },
     tone: 'warning',
   },
   approved: {
     label: { en: 'Approved', ar: 'تمت الموافقة' },
-    explain: { en: 'Verified and approved. We are preparing the anonymous profile donors will see.', ar: 'تم التحقق والموافقة. نُعدّ الآن صفحة التعريف المجهولة الهوية التي سيطّلع عليها المتبرعون.' },
+    explain: { en: 'Checked and approved. We are now preparing the anonymous profile that donors will see.', ar: 'تحققنا من الطلب ووافقنا عليه، ونُعدّ الآن الصفحة التي سيراها المتبرعون دون ما يكشف هويتكم.' },
     tone: 'success',
   },
   published: {
     label: { en: 'Open to sponsors', ar: 'متاح للكفلاء' },
-    explain: { en: 'Donors can now see the anonymous profile and sponsor it.', ar: 'أصبح بإمكان المتبرعين الاطلاع على الصفحة المجهولة الهوية وكفالتها.' },
+    explain: { en: 'Donors can now see the anonymous profile and become sponsors.', ar: 'صار بإمكان المتبرعين الاطلاع على الصفحة، دون ما يكشف هويتكم، والتكفّل بها.' },
     tone: 'success',
   },
   paused: {
     label: { en: 'Temporarily paused', ar: 'متوقف مؤقتًا' },
-    explain: { en: 'The profile is hidden from new donors for now. Existing sponsorships continue.', ar: 'الصفحة مخفية عن المتبرعين الجدد مؤقتًا، وتستمر الكفالات القائمة.' },
+    explain: { en: 'The profile is hidden from new donors for now. Existing sponsorships continue.', ar: 'الصفحة محجوبة عن المتبرعين الجدد مؤقتًا، والكفالات القائمة مستمرة.' },
     tone: 'warning',
   },
   rejected: {
     label: { en: 'Not accepted', ar: 'لم يُقبل' },
-    explain: { en: 'We were not able to accept this request. The reason is below.', ar: 'لم نتمكن من قبول هذا الطلب، والسبب مذكور أدناه.' },
+    explain: { en: 'We could not accept this request. The reason is below.', ar: 'تعذّر علينا قبول هذا الطلب، وتجد السبب أدناه.' },
     tone: 'danger',
   },
   closed: {
@@ -116,13 +116,13 @@ export const TIMELINE_LABELS: Record<string, Message> = defineMessages({
   request_info: { en: 'We asked for more information', ar: 'طلبنا معلومات إضافية' },
   approve: { en: 'Request approved', ar: 'تمت الموافقة على الطلب' },
   reject: { en: 'Request not accepted', ar: 'لم يُقبل الطلب' },
-  publish: { en: 'Profile opened to sponsors', ar: 'أصبحت الصفحة متاحة للكفلاء' },
+  publish: { en: 'Profile opened to sponsors', ar: 'فُتحت الصفحة للكفلاء' },
   pause: { en: 'Profile paused', ar: 'تم إيقاف الصفحة مؤقتًا' },
   close: { en: 'Request closed', ar: 'تم إغلاق الطلب' },
   reopen: { en: 'Request reopened', ar: 'أُعيد فتح الطلب' },
   document_uploaded: { en: 'Document received', ar: 'تم استلام وثيقة' },
   document_reviewed: { en: 'Document checked', ar: 'تمت مراجعة وثيقة' },
-  sponsorship_started: { en: 'A sponsor committed', ar: 'التزم كفيل بالكفالة' },
+  sponsorship_started: { en: 'A sponsor signed up', ar: 'بدأ كافل جديد كفالته' },
 })
 
 export const GENDER_LABELS = defineMessages({

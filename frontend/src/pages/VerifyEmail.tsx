@@ -1,35 +1,40 @@
 import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate, Link } from 'react-router-dom'
-import { Mail, CheckCircle, XCircle, Loader } from 'lucide-react'
+import { AlertCircle, CheckCircle, Loader2, Mail, XCircle } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
+import AuthShell, { AuthHeading } from '../components/auth/AuthShell'
 import { defineMessages, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
-  noToken: { en: 'Invalid verification link. No token provided.', ar: 'رابط التحقق غير صالح: الرابط غير مكتمل.' },
-  verificationFailed: { en: 'Verification failed', ar: 'تعذّر التحقق من بريدك الإلكتروني. قد يكون الرابط غير صالح أو منتهي الصلاحية.' },
-  verifiedShort: { en: 'Email verified successfully!', ar: 'تم التحقق من بريدك الإلكتروني بنجاح!' },
-  verifiedCanLogin: { en: 'Email verified successfully! You can now log in.', ar: 'تم التحقق من بريدك الإلكتروني بنجاح! يمكنك الآن تسجيل الدخول.' },
-  verifyFailedRetry: { en: 'Failed to verify email. Please try again.', ar: 'تعذّر التحقق من بريدك الإلكتروني. يُرجى المحاولة مرة أخرى.' },
-  resendFailed: { en: 'Failed to resend verification email', ar: 'تعذّر إرسال رسالة التحقق من جديد' },
+  noToken: { en: 'This verification link is incomplete.', ar: 'رابط التحقق هذا غير مكتمل.' },
+  verificationFailed: {
+    en: 'We could not verify your email address. The link may be invalid or expired.',
+    ar: 'تعذّر التحقق من بريدك الإلكتروني. قد يكون الرابط غير صالح أو منتهي الصلاحية.',
+  },
+  verifiedShort: { en: 'Your email address is verified.', ar: 'تم التحقق من بريدك الإلكتروني.' },
+  verifiedCanLogin: { en: 'Your email address is verified. You can sign in now.', ar: 'تم التحقق من بريدك الإلكتروني. يمكنك تسجيل الدخول الآن.' },
+  verifyFailedRetry: { en: 'We could not verify your email address. Please try again.', ar: 'تعذّر التحقق من بريدك الإلكتروني. يُرجى المحاولة مرة أخرى.' },
+  resendFailed: { en: 'We could not resend the verification email.', ar: 'تعذّر إرسال رسالة التحقق من جديد.' },
   resendFailedRetry: {
-    en: 'Failed to resend verification email. Please try again.',
+    en: 'We could not resend the verification email. Please try again.',
     ar: 'تعذّر إرسال رسالة التحقق من جديد. يُرجى المحاولة مرة أخرى.',
   },
-  resentShort: { en: 'Verification email sent successfully!', ar: 'أرسلنا إليك رسالة تحقق جديدة!' },
   seoTitle: { en: 'Verify your email', ar: 'تأكيد البريد الإلكتروني' },
-  verifying: { en: 'Verifying Email...', ar: 'جارٍ التحقق من البريد...' },
-  verified: { en: 'Email Verified!', ar: 'تم التحقق من البريد!' },
-  failedTitle: { en: 'Verification Failed', ar: 'تعذّر التحقق' },
-  pleaseWait: { en: 'Please wait while we verify your email address...', ar: 'يُرجى الانتظار قليلًا ريثما نتحقق من بريدك الإلكتروني...' },
-  redirecting: { en: 'Redirecting to login page...', ar: 'جارٍ نقلك إلى صفحة تسجيل الدخول...' },
-  didntReceive: { en: "Didn't receive the verification email?", ar: 'لم تصلك رسالة التحقق؟' },
-  emailLabel: { en: 'Email Address', ar: 'البريد الإلكتروني' },
+  verifying: { en: 'Verifying your email…', ar: 'جارٍ التحقق من بريدك…' },
+  verified: { en: 'Email verified', ar: 'تم التحقق من بريدك' },
+  failedTitle: { en: 'We could not verify your email', ar: 'تعذّر التحقق من بريدك' },
+  pleaseWait: { en: 'This takes a few seconds.', ar: 'لن يستغرق ذلك سوى بضع ثوانٍ.' },
+  redirecting: { en: 'Taking you to the sign-in page…', ar: 'جارٍ نقلك إلى صفحة تسجيل الدخول…' },
+  signInNow: { en: 'Sign in now', ar: 'سجّل الدخول الآن' },
+  didntReceive: { en: 'Get a new link', ar: 'احصل على رابط جديد' },
+  didntReceiveLead: { en: 'Enter the address you registered with and we will send a fresh link.', ar: 'أدخل البريد الإلكتروني الذي سجّلت به، وسنرسل إليك رابطًا جديدًا.' },
+  emailLabel: { en: 'Email address', ar: 'البريد الإلكتروني' },
   emailPlaceholder: { en: 'Enter your email', ar: 'أدخل بريدك الإلكتروني' },
-  sending: { en: 'Sending...', ar: 'جارٍ الإرسال...' },
-  resend: { en: 'Resend Verification Email', ar: 'أعد إرسال رسالة التحقق' },
-  resentInbox: { en: 'Verification email sent! Please check your inbox.', ar: 'أرسلنا رسالة التحقق! يُرجى تفقّد بريدك الوارد.' },
-  backToLogin: { en: 'Back to Login', ar: 'العودة إلى تسجيل الدخول' },
+  sending: { en: 'Sending…', ar: 'جارٍ الإرسال…' },
+  resend: { en: 'Resend verification email', ar: 'أعد إرسال رسالة التحقق' },
+  resentInbox: { en: 'Sent. Please check your inbox.', ar: 'أرسلناها. يُرجى تفقّد بريدك الوارد.' },
+  backToLogin: { en: 'Back to sign in', ar: 'العودة إلى تسجيل الدخول' },
 })
 
 const VerifyEmail = () => {
@@ -40,6 +45,8 @@ const VerifyEmail = () => {
   const [resending, setResending] = useState(false)
   const [resendEmail, setResendEmail] = useState('')
   const [resendSuccess, setResendSuccess] = useState(false)
+  // Kept apart from `message`, which is the verification error shown above the form.
+  const [resendError, setResendError] = useState('')
   const t = useT()
   // Server messages are English: the Arabic site shows its own instead.
   const isAr = useLocale() === 'ar'
@@ -86,6 +93,7 @@ const VerifyEmail = () => {
     e.preventDefault()
     setResending(true)
     setResendSuccess(false)
+    setResendError('')
 
     try {
       const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
@@ -102,109 +110,122 @@ const VerifyEmail = () => {
         throw new Error((!isAr && errorData.detail) || t(M.resendFailed))
       }
 
-      const data = await response.json()
+      await response.json().catch(() => null)
       setResendSuccess(true)
-      setMessage((!isAr && data.message) || t(M.resentShort))
     } catch (err: any) {
-      setMessage(isAr && err instanceof TypeError ? t(C.networkError) : err.message || t(M.resendFailedRetry))
+      setResendError(isAr && err instanceof TypeError ? t(C.networkError) : err.message || t(M.resendFailedRetry))
     } finally {
       setResending(false)
     }
   }
 
+  const statusIcon = {
+    loading: (
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+        <Loader2 className="h-7 w-7 animate-spin" aria-hidden="true" />
+      </span>
+    ),
+    success: (
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+        <CheckCircle className="h-7 w-7" aria-hidden="true" />
+      </span>
+    ),
+    error: (
+      <span className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-red-50 text-red-700">
+        <XCircle className="h-7 w-7" aria-hidden="true" />
+      </span>
+    ),
+  }[status]
+
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <AuthShell>
       <SEOHead title={t(M.seoTitle)} canonicalPath="/verify-email" noindex />
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center">
-          <Link to="/" className="inline-block mb-6">
-            <img src="/logo.png" alt={t(C.homeLogoAlt)} className="h-12 mx-auto" />
+      <AuthHeading
+        icon={statusIcon}
+        title={status === 'loading' ? t(M.verifying) : status === 'success' ? t(M.verified) : t(M.failedTitle)}
+      />
+
+      {status === 'loading' && (
+        <p className="text-gray-600" role="status">{t(M.pleaseWait)}</p>
+      )}
+
+      {status === 'success' && (
+        <div className="space-y-5" role="status">
+          <p className="text-gray-700">{message}</p>
+          <p className="text-sm text-gray-600">{t(M.redirecting)}</p>
+          <Link to="/login" state={{ message: t(M.verifiedCanLogin) }} className="btn-primary">
+            {t(M.signInNow)}
           </Link>
-          <h1 className="text-3xl font-heading font-bold text-gray-900 inline-flex items-center gap-2">
-            {status === 'loading' && <Loader className="w-7 h-7 text-primary-600 animate-spin" aria-hidden="true" />}
-            {status === 'success' && <CheckCircle className="w-7 h-7 text-green-700" aria-hidden="true" />}
-            {status === 'error' && <XCircle className="w-7 h-7 text-red-700" aria-hidden="true" />}
-            <span>
-              {status === 'loading' && t(M.verifying)}
-              {status === 'success' && t(M.verified)}
-              {status === 'error' && t(M.failedTitle)}
-            </span>
-          </h1>
         </div>
+      )}
 
-        <div className="card sm:p-8">
-          {status === 'loading' && (
-            <div className="text-center" role="status">
-              <p className="text-gray-600">{t(M.pleaseWait)}</p>
-            </div>
-          )}
+      {status === 'error' && (
+        <div className="space-y-6">
+          <div className="alert-error" role="alert">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{message}</span>
+          </div>
 
-          {status === 'success' && (
-            <div className="text-center space-y-4" role="status">
-              <p className="text-green-800 font-medium">{message}</p>
-              <p className="text-sm text-gray-600">{t(M.redirecting)}</p>
-            </div>
-          )}
-
-          {status === 'error' && (
-            <div className="space-y-4">
-              <div className="alert-error" role="alert">
-                {message}
+          <div className="card-tinted">
+            <h2 className="text-lg font-semibold text-primary-950">{t(M.didntReceive)}</h2>
+            <p className="mt-1 text-sm text-gray-600">{t(M.didntReceiveLead)}</p>
+            <form onSubmit={handleResendVerification} className="mt-4 space-y-3">
+              <div>
+                <label htmlFor="verify-resend-email" className="label">
+                  {t(M.emailLabel)}
+                </label>
+                <input
+                  id="verify-resend-email"
+                  type="email"
+                  autoComplete="email"
+                  dir="auto"
+                  value={resendEmail}
+                  onChange={(e) => setResendEmail(e.target.value)}
+                  required
+                  className="input-field"
+                  placeholder={t(M.emailPlaceholder)}
+                />
               </div>
-
-              <div className="border-t pt-4">
-                <p className="text-sm text-gray-600 mb-4">{t(M.didntReceive)}</p>
-                <form onSubmit={handleResendVerification} className="space-y-3">
-                  <div>
-                    <label htmlFor="verify-resend-email" className="label">
-                      {t(M.emailLabel)}
-                    </label>
-                    <input
-                      id="verify-resend-email"
-                      type="email"
-                      autoComplete="email"
-                      value={resendEmail}
-                      onChange={(e) => setResendEmail(e.target.value)}
-                      required
-                      className="input-field"
-                      placeholder={t(M.emailPlaceholder)}
-                    />
-                  </div>
-                  <button
-                    type="submit"
-                    disabled={resending}
-                    className="btn-primary w-full"
-                  >
-                    {resending ? (
-                      <>
-                        <Loader className="w-5 h-5 me-2 animate-spin" aria-hidden="true" />
-                        {t(M.sending)}
-                      </>
-                    ) : (
-                      <>
-                        <Mail className="w-5 h-5 me-2" aria-hidden="true" />
-                        {t(M.resend)}
-                      </>
-                    )}
-                  </button>
-                </form>
-                {resendSuccess && (
-                  <div className="mt-3 alert-success" role="status">
-                    {t(M.resentInbox)}
-                  </div>
+              <button
+                type="submit"
+                disabled={resending}
+                className="btn-secondary w-full gap-2"
+              >
+                {resending ? (
+                  <>
+                    <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+                    {t(M.sending)}
+                  </>
+                ) : (
+                  <>
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                    {t(M.resend)}
+                  </>
                 )}
+              </button>
+            </form>
+            {resendError && (
+              <div className="mt-3 alert-error" role="alert">
+                <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{resendError}</span>
               </div>
+            )}
+            {resendSuccess && (
+              <div className="mt-3 alert-success" role="status">
+                <CheckCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+                <span>{t(M.resentInbox)}</span>
+              </div>
+            )}
+          </div>
 
-              <div className="mt-6 text-center">
-                <Link to="/login" className="link">
-                  {t(M.backToLogin)}
-                </Link>
-              </div>
-            </div>
-          )}
+          <p className="text-sm">
+            <Link to="/login" className="link">
+              {t(M.backToLogin)}
+            </Link>
+          </p>
         </div>
-      </div>
-    </div>
+      )}
+    </AuthShell>
   )
 }
 

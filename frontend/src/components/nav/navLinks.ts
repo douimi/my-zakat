@@ -44,9 +44,12 @@ export const ZAKAT_PATHS = ZAKAT_GROUPS.flatMap((group) => group.items.map((item
 /** The "About" dropdown. */
 export const ABOUT_LINKS: NavLinkItem[] = [
   { to: '/about', label: C.aboutUs },
+  { to: '/how-we-work', label: C.howWeWork },
+  { to: '/completed-projects', label: C.completedProjects },
   { to: '/stories', label: C.stories },
   { to: '/events', label: C.events },
   { to: '/volunteer', label: C.volunteer },
+  { to: '/faq', label: C.faq },
   { to: '/contact', label: C.contact },
 ]
 

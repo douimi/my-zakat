@@ -39,7 +39,7 @@ describe('Layout', () => {
     expect(screen.getByRole('banner')).toBeInTheDocument()
     expect(screen.getByRole('navigation', { name: 'Main' })).toBeInTheDocument()
     expect(screen.getByRole('main')).toContainElement(screen.getByText('Page body'))
-    expect(screen.getByRole('contentinfo')).toHaveTextContent(/MyZakat Distribution Foundation/)
+    expect(screen.getByRole('contentinfo')).toHaveTextContent(/Zakat Distribution Foundation \(MyZakat\)/)
   })
 
   it('starts with a skip link that targets the main landmark', () => {

@@ -2,30 +2,37 @@ import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { CheckCircle2, AlertCircle, Loader2 } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
+import PageHeader from '../components/ui/PageHeader'
+import { ORG } from '../utils/org'
 import { defineMessages, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
   seoTitle: { en: 'Unsubscribe', ar: 'إلغاء الاشتراك' },
-  seoDescription: { en: 'Unsubscribe from MyZakat emails.', ar: 'إلغاء الاشتراك في رسائل ماي زكاة الإلكترونية.' },
-  noToken: { en: 'No unsubscribe token provided.', ar: 'رابط إلغاء الاشتراك غير مكتمل.' },
-  unsubscribed: { en: 'You have been unsubscribed.', ar: 'تم إلغاء اشتراكك، ولن تصلك رسائلنا التسويقية بعد الآن.' },
-  invalidLink: { en: 'This unsubscribe link is invalid or expired.', ar: 'رابط إلغاء الاشتراك هذا غير صالح أو انتهت صلاحيته.' },
+  seoDescription: { en: 'Unsubscribe from MyZakat emails.', ar: 'إلغاء الاشتراك في رسائل MyZakat الإلكترونية.' },
+  crumb: { en: 'Email preferences', ar: 'تفضيلات البريد' },
+  noToken: { en: 'This unsubscribe link is incomplete.', ar: 'رابط إلغاء الاشتراك هذا غير مكتمل.' },
+  unsubscribed: { en: 'You will no longer receive our marketing emails.', ar: 'لن تصلك رسائلنا التسويقية بعد الآن.' },
+  invalidLink: { en: 'This unsubscribe link is invalid or has expired.', ar: 'رابط إلغاء الاشتراك هذا غير صالح أو انتهت صلاحيته.' },
   networkError: {
-    en: 'Network error. Please try again or contact us at info@myzakat.org.',
-    ar: 'تعذّر الاتصال. يُرجى المحاولة مرة أخرى أو مراسلتنا على info@myzakat.org.',
+    en: 'We could not reach our server. Please try again, or write to us at info@myzakat.org.',
+    ar: 'تعذّر الاتصال بخادمنا. يُرجى المحاولة مرة أخرى، أو مراسلتنا على info@myzakat.org.',
   },
-  processing: { en: 'Processing your request…', ar: 'جارٍ تنفيذ طلبك…' },
+  processing: { en: 'Unsubscribing you…', ar: 'جارٍ إلغاء اشتراكك…' },
   successTitle: { en: "You're unsubscribed", ar: 'تم إلغاء اشتراكك' },
+  stillReceipts: {
+    en: 'Donation receipts and account emails will still reach you.',
+    ar: 'ستظل تصلك إيصالات تبرعاتك ورسائل حسابك.',
+  },
   changedMind: {
-    en: 'Changed your mind? You can re-subscribe anytime from our website.',
+    en: 'Changed your mind? You can subscribe again at any time from our website.',
     ar: 'غيّرت رأيك؟ يمكنك الاشتراك من جديد في أي وقت من موقعنا.',
   },
-  errorTitle: { en: 'Something went wrong', ar: 'حدث خطأ ما' },
+  errorTitle: { en: 'We could not unsubscribe you', ar: 'تعذّر إلغاء اشتراكك' },
   /** {email} is replaced by the info@ mail link. */
   stillReceiving: {
-    en: "If you continue to receive emails, email {email} directly and we'll remove you manually.",
-    ar: 'إذا استمرت رسائلنا في الوصول إليك، راسلنا مباشرة على {email} وسنزيل عنوانك يدويًا.',
+    en: 'If our emails keep arriving, write to {email} and we will remove your address by hand.',
+    ar: 'إذا استمرت رسائلنا في الوصول إليك، راسلنا على {email} وسنزيل عنوانك يدويًا.',
   },
 })
 
@@ -72,43 +79,49 @@ const Unsubscribe = () => {
 
   const [mailBefore, mailAfter = ''] = t(M.stillReceiving).split('{email}')
 
+  const title = status === 'pending' ? t(M.processing) : status === 'success' ? t(M.successTitle) : t(M.errorTitle)
+
   return (
-    <div className="min-h-[70vh] bg-gray-50 py-12 sm:py-16">
-      <SEOHead title={t(M.seoTitle)} description={t(M.seoDescription)} canonicalPath="/unsubscribe" />
-      <div className="section-container">
-        <div className="card sm:p-8 max-w-md mx-auto text-center" aria-live="polite">
+    <div className="bg-white">
+      <SEOHead title={t(M.seoTitle)} description={t(M.seoDescription)} canonicalPath="/unsubscribe" noindex />
+      <PageHeader title={title} crumbLabel={t(M.crumb)} description={status === 'pending' ? undefined : message} />
+      <div className="section-container py-10 sm:py-14">
+        <div className="card max-w-xl sm:p-8" aria-live="polite">
           {status === 'pending' && (
-            <>
-              <Loader2 className="w-10 h-10 mx-auto text-primary-600 animate-spin mb-4" aria-hidden="true" />
-              <h1 className="text-xl font-heading font-bold text-gray-900">{t(M.processing)}</h1>
-            </>
+            <p className="flex items-center gap-3 text-gray-700" role="status">
+              <Loader2 className="h-5 w-5 animate-spin text-primary-600" aria-hidden="true" />
+              {t(M.processing)}
+            </p>
           )}
           {status === 'success' && (
-            <>
-              <CheckCircle2 className="w-10 h-10 mx-auto text-accent-600 mb-4" aria-hidden="true" />
-              <h1 className="text-2xl font-heading font-bold text-gray-900 mb-3">{t(M.successTitle)}</h1>
-              {email && <p dir="ltr" className="text-sm text-gray-500 mb-2">{email}</p>}
-              <p className="text-gray-600 leading-relaxed mb-6">{message}</p>
-              <p className="text-sm text-gray-500 mb-6">
-                {t(M.changedMind)}
-              </p>
-              <Link to="/" className="btn-primary">
-                {t(C.backToHome)}
-              </Link>
-            </>
+            <div className="flex items-start gap-4">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-3">
+                {email && <p className="break-all font-semibold text-gray-900"><span dir="ltr">{email}</span></p>}
+                <p className="text-gray-700">{t(M.stillReceipts)}</p>
+                <p className="text-sm text-gray-600">{t(M.changedMind)}</p>
+                <Link to="/" className="btn-secondary mt-2">
+                  {t(C.backToHome)}
+                </Link>
+              </div>
+            </div>
           )}
           {status === 'error' && (
-            <>
-              <AlertCircle className="w-10 h-10 mx-auto text-red-600 mb-4" aria-hidden="true" />
-              <h1 className="text-2xl font-heading font-bold text-gray-900 mb-3">{t(M.errorTitle)}</h1>
-              <p className="text-gray-600 leading-relaxed mb-6">{message}</p>
-              <p className="text-sm text-gray-500 mb-6">
-                {mailBefore}<a href="mailto:info@myzakat.org" dir="ltr" className="link">info@myzakat.org</a>{mailAfter}
-              </p>
-              <Link to="/" className="btn-secondary">
-                {t(C.backToHome)}
-              </Link>
-            </>
+            <div className="flex items-start gap-4">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-red-50 text-red-700">
+                <AlertCircle className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-3">
+                <p className="text-gray-700">
+                  {mailBefore}<a href={`mailto:${ORG.email}`} dir="ltr" className="link">{ORG.email}</a>{mailAfter}
+                </p>
+                <Link to="/" className="btn-secondary mt-2">
+                  {t(C.backToHome)}
+                </Link>
+              </div>
+            </div>
           )}
         </div>
       </div>

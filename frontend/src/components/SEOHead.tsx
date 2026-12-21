@@ -13,10 +13,10 @@ interface SEOHeadProps {
 }
 
 const SITE_NAME = 'MyZakat – Zakat Distribution Foundation'
-const SITE_NAME_AR = 'ماي زكاة – مؤسسة توزيع الزكاة'
+const SITE_NAME_AR = 'MyZakat – مؤسسة توزيع الزكاة'
 const BASE_URL = 'https://myzakat.org'
 const DEFAULT_DESCRIPTION =
-  'MyZakat is a nonprofit Zakat distribution foundation empowering communities through transparent Zakat, Sadaqa, and charitable giving. Calculate your Zakat, donate securely, and support families in need.'
+  'MyZakat is a US 501(c)(3) nonprofit that delivers your zakat and sadaqah to families in need, and publishes photos from the field. Calculate your zakat and donate securely.'
 const DEFAULT_OG_IMAGE = `${BASE_URL}/logo.png`
 
 const SEOHead = ({

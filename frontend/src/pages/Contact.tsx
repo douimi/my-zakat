@@ -1,42 +1,58 @@
 import { useForm } from 'react-hook-form'
-import { Mail, Phone, MapPin } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ArrowRight, Mail, MapPin, Phone } from 'lucide-react'
 import { contactAPI } from '../utils/api'
 import { useToast } from '../contexts/ToastContext'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
-import { defineMessages, useLocale, useT } from '../i18n'
+import SocialLinks from '../components/trust/SocialLinks'
+import { useSocialLinks } from '../hooks/useSiteSettings'
+import { ORG } from '../utils/org'
+import { defineMessages, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
-  title: { en: 'Contact Us', ar: 'اتصل بنا' },
+  title: { en: 'Contact us', ar: 'اتصل بنا' },
   seoDescription: {
-    en: 'Get in touch with MyZakat Zakat Distribution Foundation. Reach out for questions about Zakat, donations, volunteering, or partnership opportunities.',
-    ar: 'تواصل مع مؤسسة ماي زكاة لتوزيع الزكاة لأي استفسار عن الزكاة أو التبرعات أو التطوع أو فرص الشراكة.',
+    en: 'Contact MyZakat by form, email or phone about zakat, a donation, sponsorship, volunteering or a partnership.',
+    ar: 'تواصل مع MyZakat عبر النموذج أو البريد الإلكتروني أو الهاتف بشأن الزكاة أو تبرع أو كفالة أو التطوع أو الشراكة.',
   },
   lead: {
-    en: 'Get in touch with our team about zakat, donations, volunteering or partnerships.',
-    ar: 'تواصل مع فريقنا بشأن الزكاة أو التبرعات أو التطوع أو الشراكات.',
+    en: 'Questions about zakat, a donation, sponsorship or a partnership? Write to us or call, and a member of our team will reply.',
+    ar: 'لديك سؤال عن الزكاة أو عن تبرع أو كفالة أو شراكة؟ راسلنا أو اتصل بنا، وسيردّ عليك أحد أعضاء فريقنا.',
   },
-  sentTitle: { en: 'Message Sent', ar: 'تم إرسال رسالتك' },
+  sentTitle: { en: 'Message sent', ar: 'تم إرسال رسالتك' },
   sentBody: {
-    en: 'Thank you for your message! We will get back to you soon.',
-    ar: 'شكرًا لتواصلك معنا! سنرد عليك قريبًا بإذن الله.',
+    en: 'Thank you. We have emailed you a copy of your message, and we will reply as soon as we can.',
+    ar: 'شكرًا لك. أرسلنا إليك نسخة من رسالتك بالبريد الإلكتروني، وسنردّ عليك في أقرب وقت ممكن بإذن الله.',
   },
-  errorTitle: { en: 'Error', ar: 'خطأ' },
+  errorTitle: { en: 'Message not sent', ar: 'لم تُرسَل الرسالة' },
   errorBody: {
-    en: 'Error sending message. Please try again.',
-    ar: 'تعذّر إرسال الرسالة. يُرجى المحاولة مرة أخرى.',
+    en: 'We could not send your message. Please try again, or email us at {email}.',
+    ar: 'تعذّر إرسال رسالتك. يُرجى المحاولة مرة أخرى، أو مراسلتنا على {email}.',
   },
   formTitle: { en: 'Send us a message', ar: 'راسلنا' },
   name: { en: 'Name', ar: 'الاسم' },
   namePlaceholder: { en: 'Your name', ar: 'اسمك' },
   email: { en: 'Email', ar: 'البريد الإلكتروني' },
-  emailPlaceholder: { en: 'Your email', ar: 'بريدك الإلكتروني' },
+  emailPlaceholder: { en: 'you@example.com', ar: 'you@example.com' },
   message: { en: 'Message', ar: 'الرسالة' },
-  messagePlaceholder: { en: 'Your message', ar: 'رسالتك' },
+  messagePlaceholder: { en: 'How can we help?', ar: 'كيف يمكننا مساعدتك؟' },
   sending: { en: 'Sending…', ar: 'جارٍ الإرسال…' },
-  send: { en: 'Send Message', ar: 'إرسال الرسالة' },
-  getInTouch: { en: 'Get in touch', ar: 'تواصل معنا' },
+  send: { en: 'Send message', ar: 'إرسال الرسالة' },
+  afterSend: {
+    en: 'You will receive an email with a copy of your message. To add anything, simply reply to it.',
+    ar: 'سيصلك بريد إلكتروني فيه نسخة من رسالتك، وإن أردت إضافة شيء فما عليك إلا الرد عليه.',
+  },
+  otherWays: { en: 'Other ways to reach us', ar: 'طرق أخرى للتواصل معنا' },
+  emailLabel: { en: 'Email', ar: 'البريد الإلكتروني' },
+  phoneLabel: { en: 'Phone', ar: 'الهاتف' },
+  mailLabel: { en: 'Mail', ar: 'البريد العادي' },
+  followUs: { en: 'Follow us', ar: 'تابعنا' },
+  quickTitle: { en: 'Looking for a quick answer?', ar: 'تبحث عن إجابة سريعة؟' },
+  faq: { en: 'Questions and answers', ar: 'أسئلة وأجوبة' },
+  myProposals: { en: 'Follow a funding application', ar: 'تابع طلب تمويل' },
+  myRequest: { en: 'Follow a sponsorship request', ar: 'تابع طلب كفالة' },
 })
 
 interface ContactForm {
@@ -49,8 +65,7 @@ const Contact = () => {
   const { register, handleSubmit, reset, formState: { isSubmitting } } = useForm<ContactForm>()
   const { showSuccess, showError } = useToast()
   const t = useT()
-  // Phone numbers read left-to-right inside Arabic text.
-  const ltr = useLocale() === 'ar' ? 'ltr' : undefined
+  const hasSocial = useSocialLinks().length > 0
 
   const onSubmit = async (data: ContactForm) => {
     try {
@@ -58,83 +73,119 @@ const Contact = () => {
       showSuccess(t(M.sentTitle), t(M.sentBody))
       reset()
     } catch (error) {
-      showError(t(M.errorTitle), t(M.errorBody))
+      showError(t(M.errorTitle), t(M.errorBody, { email: ORG.email }))
     }
   }
 
   return (
     <div className="min-h-screen bg-white">
-      <SEOHead
-        title={t(M.title)}
-        description={t(M.seoDescription)}
-        canonicalPath="/contact"
-      />
-      <PageHeader
-        title={t(M.title)}
-        description={t(M.lead)}
-      />
+      <SEOHead title={t(M.title)} description={t(M.seoDescription)} canonicalPath="/contact" />
+      <PageHeader crumbs={[{ to: '/about', label: t(C.about) }]} title={t(M.title)} description={t(M.lead)} />
 
-      <div className="section-container section">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-8 lg:gap-12">
+      <div className="section">
+        <div className="section-container grid grid-cols-1 gap-8 lg:grid-cols-5 lg:gap-12">
           <div className="card sm:p-8 lg:col-span-3">
-            <h2 className="text-xl font-semibold text-gray-900 mb-6">{t(M.formTitle)}</h2>
-            <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-              <div>
-                <label htmlFor="contact-name" className="label">{t(M.name)}</label>
-                <input
-                  id="contact-name"
-                  autoComplete="name"
-                  {...register('name', { required: true })}
-                  className="input-field"
-                  placeholder={t(M.namePlaceholder)}
-                />
-              </div>
-              <div>
-                <label htmlFor="contact-email" className="label">{t(M.email)}</label>
-                <input
-                  id="contact-email"
-                  type="email"
-                  autoComplete="email"
-                  {...register('email', { required: true })}
-                  className="input-field"
-                  placeholder={t(M.emailPlaceholder)}
-                />
+            <h2 className="font-heading text-2xl font-semibold text-primary-950">{t(M.formTitle)}</h2>
+            <form onSubmit={handleSubmit(onSubmit)} className="mt-6 space-y-5">
+              <div className="grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label htmlFor="contact-name" className="label">{t(M.name)}</label>
+                  <input
+                    id="contact-name"
+                    autoComplete="name"
+                    {...register('name', { required: true })}
+                    className="input-field"
+                    placeholder={t(M.namePlaceholder)}
+                  />
+                </div>
+                <div>
+                  <label htmlFor="contact-email" className="label">{t(M.email)}</label>
+                  <input
+                    id="contact-email"
+                    type="email"
+                    autoComplete="email"
+                    {...register('email', { required: true })}
+                    className="input-field"
+                    placeholder={t(M.emailPlaceholder)}
+                  />
+                </div>
               </div>
               <div>
                 <label htmlFor="contact-message" className="label">{t(M.message)}</label>
                 <textarea
                   id="contact-message"
                   {...register('message', { required: true })}
-                  rows={6}
+                  rows={7}
                   className="input-field"
                   placeholder={t(M.messagePlaceholder)}
                 />
               </div>
-              <button type="submit" disabled={isSubmitting} className="btn-primary w-full">
+              <button type="submit" disabled={isSubmitting} className="btn-primary w-full sm:w-auto">
                 {isSubmitting ? t(M.sending) : t(M.send)}
               </button>
+              <p className="help-text">{t(M.afterSend)}</p>
             </form>
           </div>
 
-          <div className="lg:col-span-2">
+          <aside className="space-y-6 lg:col-span-2">
             <div className="card">
-              <h2 className="text-lg font-semibold text-gray-900 mb-4">{t(M.getInTouch)}</h2>
-              <ul className="space-y-4 text-gray-700">
-                <li className="flex items-center gap-3">
-                  <Mail className="w-5 h-5 shrink-0 text-primary-700" aria-hidden="true" />
-                  <a href="mailto:info@myzakat.org" className="link">info@myzakat.org</a>
-                </li>
-                <li className="flex items-center gap-3">
-                  <Phone className="w-5 h-5 shrink-0 text-primary-700" aria-hidden="true" />
-                  <a href="tel:+18336992528" className="link" dir={ltr}>1-833-MYZAKAT</a>
+              <h2 className="card-title">{t(M.otherWays)}</h2>
+              <ul className="mt-4 space-y-4 text-gray-700">
+                <li className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-800">
+                    <Mail className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm text-gray-600">{t(M.emailLabel)}</p>
+                    <a href={`mailto:${ORG.email}`} className="link">{ORG.email}</a>
+                  </div>
                 </li>
                 <li className="flex items-start gap-3">
-                  <MapPin className="w-5 h-5 shrink-0 mt-0.5 text-primary-700" aria-hidden="true" />
-                  <span>{t(C.address)}</span>
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-800">
+                    <Phone className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm text-gray-600">{t(M.phoneLabel)}</p>
+                    <a href={ORG.phoneHref} className="link" dir="ltr">{ORG.phoneDisplay}</a>
+                  </div>
+                </li>
+                <li className="flex items-start gap-3">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-50 text-primary-800">
+                    <MapPin className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <p className="text-sm text-gray-600">{t(M.mailLabel)}</p>
+                    <p>{ORG.legalName}</p>
+                    <p>{t(C.address)}</p>
+                  </div>
                 </li>
               </ul>
             </div>
-          </div>
+
+            {hasSocial && (
+              <div className="card-tinted">
+                <h2 className="card-title mb-4">{t(M.followUs)}</h2>
+                <SocialLinks />
+              </div>
+            )}
+
+            <div className="card-tinted">
+              <h2 className="card-title">{t(M.quickTitle)}</h2>
+              <ul className="mt-3 space-y-2">
+                {[
+                  { to: '/faq', label: M.faq },
+                  { to: '/my-proposals', label: M.myProposals },
+                  { to: '/my-requests', label: M.myRequest },
+                ].map((item) => (
+                  <li key={item.to}>
+                    <Link to={item.to} className="link inline-flex items-center gap-1">
+                      {t(item.label)} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </aside>
         </div>
       </div>
     </div>

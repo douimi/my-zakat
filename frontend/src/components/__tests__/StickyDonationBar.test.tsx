@@ -34,7 +34,7 @@ describe('StickyDonationBar', () => {
   })
 
   it('shows when enabled, with labelled controls', async () => {
-    renderAt('/')
+    renderAt('/projects')
 
     await findBar()
     expect(screen.getByText('Give now')).toBeInTheDocument()
@@ -45,13 +45,13 @@ describe('StickyDonationBar', () => {
 
   it('stays off when the setting is disabled', async () => {
     settings.value = [{ key: 'sticky_donation_bar_enabled', value: 'false' }]
-    renderAt('/')
+    renderAt('/projects')
 
     await new Promise((resolve) => setTimeout(resolve, 1200))
     expect(screen.queryByRole('complementary', { name: /quick donation/i })).toBeNull()
   })
 
-  it.each(['/donate', '/zakat-calculator', '/terms-of-service', '/submit-proposal', '/my-proposals'])(
+  it.each(['/', '/donate', '/donation-success', '/zakat-calculator', '/terms-of-service', '/submit-proposal', '/my-proposals'])(
     'is hidden on %s, where it would compete with the page',
     async (route) => {
       renderAt(route)
@@ -63,7 +63,7 @@ describe('StickyDonationBar', () => {
 
   it('sends the chosen amount and frequency to /donate', async () => {
     const user = userEvent.setup()
-    renderAt('/')
+    renderAt('/projects')
     await findBar()
 
     await user.click(screen.getByRole('button', { name: '$100' }))
@@ -76,7 +76,7 @@ describe('StickyDonationBar', () => {
 
   it('is remembered as dismissed for the session', async () => {
     const user = userEvent.setup()
-    renderAt('/')
+    renderAt('/projects')
     await findBar()
 
     await user.click(screen.getByRole('button', { name: 'Dismiss' }))
@@ -84,5 +84,28 @@ describe('StickyDonationBar', () => {
     expect(screen.queryByRole('complementary', { name: /quick donation/i })).toBeNull()
     expect(sessionStorage.getItem('sticky_donation_bar_dismissed')).toBe('true')
     await waitFor(() => expect(screen.queryAllByLabelText(/email/i)).toHaveLength(0))
+  })
+
+  it('steps aside on phones while the visitor types in a page form, and comes back after', async () => {
+    const user = userEvent.setup()
+    render(
+      <MemoryRouter initialEntries={['/contact']}>
+        <label>Message<textarea /></label>
+        <StickyDonationBar />
+      </MemoryRouter>,
+    )
+    const bar = await findBar()
+    await user.click(screen.getByLabelText('Message'))
+    expect(bar.className).toContain('max-sm:hidden')
+    await user.click(document.body)
+    expect(bar.className).not.toContain('max-sm:hidden')
+  })
+
+  it('keeps showing while the visitor types an amount in the bar itself', async () => {
+    const user = userEvent.setup()
+    renderAt('/projects')
+    const bar = await findBar()
+    await user.type(screen.getByRole('spinbutton', { name: 'Donation amount' }), '75')
+    expect(bar.className).not.toContain('max-sm:hidden')
   })
 })

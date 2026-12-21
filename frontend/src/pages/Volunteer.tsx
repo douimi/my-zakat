@@ -1,87 +1,94 @@
 import { Fragment, useState, type ReactNode } from 'react'
 import { useMutation } from 'react-query'
-import { CheckCircle, ArrowRight } from 'lucide-react'
+import { ArrowRight, CalendarDays, CheckCircle, GraduationCap, Megaphone, Package } from 'lucide-react'
 import { volunteersAPI } from '../utils/api'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
+import { ORG } from '../utils/org'
 import { defineMessages, useT, type Message } from '../i18n'
+import { C } from '../i18n/common'
 
 const M = defineMessages({
-  title: { en: 'Volunteer With Us', ar: 'تطوّع معنا' },
+  title: { en: 'Volunteer with us', ar: 'تطوّع معنا' },
   seoDescription: {
-    en: 'Join MyZakat as a volunteer. Contribute your time and skills to help distribute Zakat, support community programs, and make a difference.',
-    ar: 'انضم إلى ماي زكاة متطوعًا، وساهم بوقتك ومهاراتك في توزيع الزكاة ودعم برامج المجتمع وصنع فرق حقيقي.',
+    en: 'Volunteer with MyZakat: help with food distributions, outreach, children’s education and fundraising events. Tell us what you would like to do.',
+    ar: 'تطوّع مع MyZakat: ساعد في توزيع الطعام، والتواصل مع المجتمع، وتعليم الأطفال، وفعاليات جمع التبرعات. أخبرنا بما تودّ القيام به.',
   },
   lead: {
-    en: "Help pack food, run events, or do outreach in your community. Tell us what you'd like to do and we'll get back to you.",
-    ar: 'ساعد في تجهيز الطرود الغذائية، أو تنظيم الفعاليات، أو التواصل مع مجتمعك. أخبرنا بما تودّ القيام به وسنتواصل معك.',
+    en: 'Give some of your time: pack and hand out food, help at our events, or reach families in your community. Tell us what you would like to do and we will be in touch.',
+    ar: 'امنحنا شيئًا من وقتك: جهّز الطرود الغذائية ووزّعها، أو ساعد في فعالياتنا، أو تواصل مع الأسر في مجتمعك. أخبرنا بما تودّ القيام به، وسنتواصل معك.',
   },
-  thankYou: { en: 'Thank You!', ar: 'جزاك الله خيرًا!' },
+  thankYou: { en: 'Thank you for offering your time', ar: 'جزاك الله خيرًا على وقتك' },
   sent: {
-    en: "Your volunteer application has been sent. We'll be in touch soon.",
-    ar: 'وصلنا طلب التطوع الخاص بك، وسنتواصل معك قريبًا.',
+    en: 'We have received your application and emailed you a confirmation. We will be in touch about next steps.',
+    ar: 'وصلنا طلبك، وأرسلنا إليك تأكيدًا بالبريد الإلكتروني، وسنتواصل معك بشأن الخطوات التالية.',
   },
-  another: { en: 'Submit Another Application', ar: 'إرسال طلب آخر' },
-  formTitle: { en: 'Volunteer application', ar: 'طلب التطوع' },
-  fullName: { en: 'Full Name *', ar: 'الاسم الكامل *' },
-  fullNamePlaceholder: { en: 'Enter your full name', ar: 'أدخل اسمك الكامل' },
-  email: { en: 'Email Address *', ar: 'البريد الإلكتروني *' },
-  emailPlaceholder: { en: 'Enter your email address', ar: 'أدخل بريدك الإلكتروني' },
-  interest: { en: 'Area of Interest *', ar: 'مجال الاهتمام *' },
-  interestPlaceholder: { en: 'Select your area of interest', ar: 'اختر مجال اهتمامك' },
+  another: { en: 'Send another application', ar: 'أرسل طلبًا آخر' },
+  formTitle: { en: 'Your application', ar: 'طلب التطوع' },
+  allRequired: { en: 'All fields are required.', ar: 'جميع الحقول مطلوبة.' },
+  fullName: { en: 'Full name', ar: 'الاسم الكامل' },
+  fullNamePlaceholder: { en: 'Your full name', ar: 'اسمك الكامل' },
+  email: { en: 'Email', ar: 'البريد الإلكتروني' },
+  emailPlaceholder: { en: 'you@example.com', ar: 'you@example.com' },
+  interest: { en: 'How would you like to help?', ar: 'كيف تودّ أن تساعد؟' },
+  interestPlaceholder: { en: 'Choose one', ar: 'اختر مجالًا' },
   error: {
-    en: 'We could not send your application. Please try again, or email us at info@myzakat.org.',
-    ar: 'تعذّر إرسال طلبك. يُرجى المحاولة مرة أخرى، أو مراسلتنا على info@myzakat.org.',
+    en: 'We could not send your application. Please try again, or email us at {email}.',
+    ar: 'تعذّر إرسال طلبك. يُرجى المحاولة مرة أخرى، أو مراسلتنا على {email}.',
   },
-  submitting: { en: 'Submitting...', ar: 'جارٍ الإرسال...' },
-  submit: { en: 'Submit Application', ar: 'إرسال الطلب' },
-  questions: { en: 'Questions? Email {email}.', ar: 'لديك أسئلة؟ راسلنا على {email}.' },
+  submitting: { en: 'Sending…', ar: 'جارٍ الإرسال…' },
+  submit: { en: 'Send my application', ar: 'أرسل طلبي' },
+  questions: { en: 'Questions first? Email {email}.', ar: 'لديك أسئلة أولًا؟ راسلنا على {email}.' },
   waysToHelp: { en: 'Ways to help', ar: 'مجالات المساعدة' },
 
   // Roles and interests
-  foodDistribution: { en: 'Food Distribution', ar: 'توزيع الطعام' },
+  foodDistribution: { en: 'Food distribution', ar: 'توزيع الطعام' },
   foodDistributionDesc: {
-    en: 'Pack and hand out meals and food parcels to families in need.',
+    en: 'Pack meals and food parcels, and hand them out to families in need.',
     ar: 'تجهيز الوجبات والسلال الغذائية وتوزيعها على الأسر المحتاجة.',
   },
-  communityOutreach: { en: 'Community Outreach', ar: 'التواصل المجتمعي' },
+  communityOutreach: { en: 'Community outreach', ar: 'التواصل المجتمعي' },
   communityOutreachDesc: {
-    en: 'Help us find the families and communities who need support.',
-    ar: 'ساعدنا في الوصول إلى الأسر والمجتمعات التي تحتاج إلى الدعم.',
+    en: 'Help us find the families in your area who need support.',
+    ar: 'ساعدنا في الوصول إلى الأسر المحتاجة إلى الدعم في منطقتك.',
   },
-  educationalSupport: { en: 'Educational Support', ar: 'الدعم التعليمي' },
+  educationalSupport: { en: 'Education', ar: 'التعليم' },
   educationalSupportDesc: {
-    en: 'Assist with educational programs and mentoring for children.',
-    ar: 'المساعدة في البرامج التعليمية وتوجيه الأطفال ومرافقتهم.',
+    en: 'Help with educational programs and mentoring for children.',
+    ar: 'المساعدة في البرامج التعليمية ومرافقة الأطفال وتوجيههم.',
   },
-  eventOrganization: { en: 'Event Organization', ar: 'تنظيم الفعاليات' },
+  eventOrganization: { en: 'Events', ar: 'الفعاليات' },
   eventOrganizationDesc: {
     en: 'Help run fundraising events and awareness campaigns.',
-    ar: 'المساعدة في إدارة فعاليات جمع التبرعات وحملات التوعية.',
+    ar: 'المساعدة في تنظيم فعاليات جمع التبرعات وحملات التوعية.',
   },
-  administrativeSupport: { en: 'Administrative Support', ar: 'الدعم الإداري' },
-  socialMedia: { en: 'Social Media & Marketing', ar: 'وسائل التواصل الاجتماعي والتسويق' },
+  administrativeSupport: { en: 'Office and admin support', ar: 'الدعم الإداري' },
+  socialMedia: { en: 'Social media and communications', ar: 'وسائل التواصل الاجتماعي والإعلام' },
   fundraising: { en: 'Fundraising', ar: 'جمع التبرعات' },
-  other: { en: 'Other', ar: 'أخرى' },
+  other: { en: 'Something else', ar: 'مجال آخر' },
 })
 
-const VOLUNTEER_ROLES: { title: Message; description: Message }[] = [
-  { title: M.foodDistribution, description: M.foodDistributionDesc },
-  { title: M.communityOutreach, description: M.communityOutreachDesc },
-  { title: M.educationalSupport, description: M.educationalSupportDesc },
-  { title: M.eventOrganization, description: M.eventOrganizationDesc },
+const VOLUNTEER_ROLES: { Icon: typeof Package; title: Message; description: Message }[] = [
+  { Icon: Package, title: M.foodDistribution, description: M.foodDistributionDesc },
+  { Icon: Megaphone, title: M.communityOutreach, description: M.communityOutreachDesc },
+  { Icon: GraduationCap, title: M.educationalSupport, description: M.educationalSupportDesc },
+  { Icon: CalendarDays, title: M.eventOrganization, description: M.eventOrganizationDesc },
 ]
 
-/** The submitted value stays the English name (it is what the team reads); only the label is translated. */
-const INTEREST_OPTIONS: Message[] = [
-  M.foodDistribution,
-  M.communityOutreach,
-  M.educationalSupport,
-  M.eventOrganization,
-  M.administrativeSupport,
-  M.socialMedia,
-  M.fundraising,
-  M.other,
+/**
+ * The submitted value stays the original English name (it is what the team
+ * reads in the admin list and the acknowledgement email quotes); only the
+ * label shown to the visitor is translated.
+ */
+const INTEREST_OPTIONS: { value: string; label: Message }[] = [
+  { value: 'Food Distribution', label: M.foodDistribution },
+  { value: 'Community Outreach', label: M.communityOutreach },
+  { value: 'Educational Support', label: M.educationalSupport },
+  { value: 'Event Organization', label: M.eventOrganization },
+  { value: 'Administrative Support', label: M.administrativeSupport },
+  { value: 'Social Media & Marketing', label: M.socialMedia },
+  { value: 'Fundraising', label: M.fundraising },
+  { value: 'Other', label: M.other },
 ]
 
 /** Put React nodes into the `{slot}`s of a translated sentence (word order differs per language). */
@@ -89,11 +96,7 @@ const fill = (text: string, slots: Record<string, ReactNode>) =>
   text.split(/\{(\w+)\}/).map((part, i) => (i % 2 ? <Fragment key={i}>{slots[part]}</Fragment> : part))
 
 const Volunteer = () => {
-  const [formData, setFormData] = useState({
-    name: '',
-    email: '',
-    interest: ''
-  })
+  const [formData, setFormData] = useState({ name: '', email: '', interest: '' })
   const [submitted, setSubmitted] = useState(false)
   const t = useT()
 
@@ -101,7 +104,7 @@ const Volunteer = () => {
     onSuccess: () => {
       setSubmitted(true)
       setFormData({ name: '', email: '', interest: '' })
-    }
+    },
   })
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -110,120 +113,72 @@ const Volunteer = () => {
   }
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => {
-    setFormData(prev => ({
-      ...prev,
-      [e.target.name]: e.target.value
-    }))
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }))
   }
+
+  const emailLink = <a href={`mailto:${ORG.email}`} className="link">{ORG.email}</a>
 
   return (
     <div className="min-h-screen bg-white">
-      <SEOHead
-        title={t(M.title)}
-        description={t(M.seoDescription)}
-        canonicalPath="/volunteer"
-      />
-      <PageHeader
-        title={t(M.title)}
-        description={t(M.lead)}
-      />
+      <SEOHead title={t(M.title)} description={t(M.seoDescription)} canonicalPath="/volunteer" />
+      <PageHeader crumbs={[{ to: '/about', label: t(C.about) }]} title={t(M.title)} description={t(M.lead)} />
 
-      <div className="section-container section">
-        <div className="grid grid-cols-1 lg:grid-cols-5 gap-10 lg:gap-14">
+      <div className="section">
+        <div className="section-container grid grid-cols-1 gap-10 lg:grid-cols-5 lg:gap-14">
           {/* The form comes first: it is the one thing to do on this page. */}
           <div className="lg:col-span-3">
             {submitted ? (
-              <div className="card text-center" role="status">
-                <CheckCircle className="w-12 h-12 text-green-700 mx-auto mb-4" aria-hidden="true" />
-                <h2 className="text-2xl font-semibold text-gray-900 mb-2">{t(M.thankYou)}</h2>
-                <p className="text-gray-600 mb-6">
-                  {t(M.sent)}
-                </p>
-                <button
-                  type="button"
-                  onClick={() => setSubmitted(false)}
-                  className="btn-secondary"
-                >
+              <div className="card text-center sm:p-10" role="status">
+                <CheckCircle className="mx-auto mb-4 h-12 w-12 text-accent-700" aria-hidden="true" />
+                <h2 className="font-heading text-2xl font-semibold text-primary-950">{t(M.thankYou)}</h2>
+                <p className="mx-auto mt-2 max-w-md text-gray-600">{t(M.sent)}</p>
+                <button type="button" onClick={() => setSubmitted(false)} className="btn-secondary mt-6">
                   {t(M.another)}
                 </button>
               </div>
             ) : (
               <div className="card sm:p-8">
-                <h2 className="text-xl font-semibold text-gray-900 mb-6">{t(M.formTitle)}</h2>
-                <form onSubmit={handleSubmit} className="space-y-6">
-                  <div>
-                    <label htmlFor="name" className="label">
-                      {t(M.fullName)}
-                    </label>
-                    <input
-                      type="text"
-                      id="name"
-                      name="name"
-                      value={formData.name}
-                      onChange={handleChange}
-                      required
-                      autoComplete="name"
-                      className="input-field"
-                      placeholder={t(M.fullNamePlaceholder)}
-                    />
+                <h2 className="font-heading text-2xl font-semibold text-primary-950">{t(M.formTitle)}</h2>
+                <p className="mt-1 text-sm text-gray-600">{t(M.allRequired)}</p>
+                <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div>
+                      <label htmlFor="name" className="label">{t(M.fullName)}</label>
+                      <input type="text" id="name" name="name" value={formData.name} onChange={handleChange}
+                        required autoComplete="name" className="input-field" placeholder={t(M.fullNamePlaceholder)} />
+                    </div>
+                    <div>
+                      <label htmlFor="email" className="label">{t(M.email)}</label>
+                      <input type="email" id="email" name="email" value={formData.email} onChange={handleChange}
+                        required autoComplete="email" className="input-field" placeholder={t(M.emailPlaceholder)} />
+                    </div>
                   </div>
 
                   <div>
-                    <label htmlFor="email" className="label">
-                      {t(M.email)}
-                    </label>
-                    <input
-                      type="email"
-                      id="email"
-                      name="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      required
-                      autoComplete="email"
-                      className="input-field"
-                      placeholder={t(M.emailPlaceholder)}
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="interest" className="label">
-                      {t(M.interest)}
-                    </label>
-                    <select
-                      id="interest"
-                      name="interest"
-                      value={formData.interest}
-                      onChange={handleChange}
-                      required
-                      className="input-field"
-                    >
+                    <label htmlFor="interest" className="label">{t(M.interest)}</label>
+                    <select id="interest" name="interest" value={formData.interest} onChange={handleChange}
+                      required className="input-field">
                       <option value="">{t(M.interestPlaceholder)}</option>
                       {INTEREST_OPTIONS.map((option) => (
-                        <option key={option.en} value={option.en}>{t(option)}</option>
+                        <option key={option.value} value={option.value}>{t(option.label)}</option>
                       ))}
                     </select>
                   </div>
 
                   {submitMutation.isError && (
-                    <p className="alert-error" role="alert">
-                      {t(M.error)}
-                    </p>
+                    <p className="alert-error" role="alert">{t(M.error, { email: ORG.email })}</p>
                   )}
 
-                  <button
-                    type="submit"
-                    disabled={submitMutation.isLoading}
-                    className="w-full btn-primary gap-2"
-                  >
+                  <button type="submit" disabled={submitMutation.isLoading} className="btn-primary w-full gap-2 sm:w-auto">
                     {submitMutation.isLoading ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white" aria-hidden="true"></div>
+                        <span className="h-4 w-4 animate-spin rounded-full border-b-2 border-white" aria-hidden="true" />
                         {t(M.submitting)}
                       </>
                     ) : (
                       <>
                         {t(M.submit)}
-                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                        <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </>
                     )}
                   </button>
@@ -231,21 +186,21 @@ const Volunteer = () => {
               </div>
             )}
 
-            <p className="mt-6 text-sm text-gray-600">
-              {fill(t(M.questions), {
-                email: <a href="mailto:info@myzakat.org" className="link">info@myzakat.org</a>,
-              })}
-            </p>
+            <p className="mt-6 text-sm text-gray-600">{fill(t(M.questions), { email: emailLink })}</p>
           </div>
 
-          {/* Compact list of roles */}
           <section className="lg:col-span-2" aria-labelledby="volunteer-roles">
-            <h2 id="volunteer-roles" className="text-lg font-semibold text-gray-900 mb-4">{t(M.waysToHelp)}</h2>
-            <ul className="divide-y divide-gray-200 border-y border-gray-200">
-              {VOLUNTEER_ROLES.map((role) => (
-                <li key={role.title.en} className="py-4">
-                  <h3 className="font-medium text-gray-900">{t(role.title)}</h3>
-                  <p className="mt-1 text-sm text-gray-600">{t(role.description)}</p>
+            <h2 id="volunteer-roles" className="font-heading text-2xl font-semibold text-primary-950">{t(M.waysToHelp)}</h2>
+            <ul className="mt-5 space-y-3">
+              {VOLUNTEER_ROLES.map(({ Icon, title, description }) => (
+                <li key={title.en} className="card-tinted flex gap-4 p-5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-primary-800">
+                    <Icon className="h-5 w-5" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold text-gray-900">{t(title)}</h3>
+                    <p className="mt-1 text-sm text-gray-600">{t(description)}</p>
+                  </div>
                 </li>
               ))}
             </ul>

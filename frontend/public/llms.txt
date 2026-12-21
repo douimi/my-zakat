@@ -1,17 +1,26 @@
 # MyZakat – Zakat Distribution Foundation
 
-> MyZakat is a nonprofit 501(c)(3) Zakat distribution foundation based in Winchester, Virginia, USA. We empower communities through transparent and efficient distribution of Zakat, Sadaqa, and other Islamic charitable contributions.
+> MyZakat is the public name of Zakat Distribution Foundation (EIN 33-2494058), a 501(c)(3) tax-exempt nonprofit based in Winchester, Virginia, USA. It collects zakat and sadaqah and turns them into food, clean water, shelter, schooling and care for people in need, carried out by its field teams and reviewed partner organisations.
 
 ## About
 
-MyZakat Zakat Distribution Foundation emerged from a personal commitment to serving humanity. What began as individual efforts to address immediate needs has grown into a dedicated online platform for amplifying charitable impact. We provide secure donation processing, Zakat calculators, community programs, and educational resources rooted in Islamic principles.
+MyZakat began as personal giving: individuals meeting urgent needs with their own money. It became a foundation so that others could give through it too. It provides secure online giving, zakat calculators, programs and projects, and guides on zakat.
+
+## How we work (https://myzakat.org/how-we-work)
+
+- Donors pay by card through Stripe and receive an emailed tax receipt carrying the legal name and EIN.
+- Partner organisations apply through an online proposal form and are reviewed; an approved project gets a written agreement (amount, number of beneficiaries, what each receives, permitted uses of funds) before any money is sent.
+- When the work is done, the team files a completion report with receipts, invoices, photos and videos, which staff check against the agreement. A team cannot apply for new funding until its report is accepted.
+- Field photos and videos are reviewed by staff before they are published on the project's page. Completed projects are listed at https://myzakat.org/completed-projects.
+- Sponsorship profiles (orphans and families) are checked against identity papers, death and birth certificates and proof of need before publication; sponsorships are recorded as sadaqah.
+- Zakat: a donor ticks "This is my zakat" on the donate page, and the gift is then given only to people eligible to receive zakat.
 
 ## Core Services
 
 ### Online Donation Platform
 - Secure one-time and recurring donations via Stripe payment processing
 - Support for Zakat, Sadaqa, and general donations
-- Transparent fund allocation and impact tracking
+- Choose a specific project, or give where the need is greatest
 - Donation receipts and history for donors
 
 ### Zakat Calculators
@@ -35,13 +44,12 @@ MyZakat Zakat Distribution Foundation emerged from a personal commitment to serv
 
 ## Key Features
 
-- **Transparent Impact Tracking**: Real-time statistics showing meals provided, families supported, and orphans assisted
+- **Field photos and videos**: Published on each project's page after staff review
 - **Secure Payments**: PCI-compliant payment processing through Stripe
 - **User Accounts**: Donors can create accounts to track donation history and manage recurring contributions
 - **Mobile-Friendly**: Fully responsive design optimized for all devices
-- **Stories of Impact**: Real stories showcasing how donations make a difference
+- **Stories from the field**: News from the places where the foundation works
 - **Event Management**: Community events with details, dates, and locations
-- **Testimonials**: Verified testimonials from donors and beneficiaries
 - **Newsletter**: Regular updates on programs and impact
 
 ## Who We Serve
@@ -90,6 +98,8 @@ figure it cannot vouch for.
 
 - [Home](https://myzakat.org/)
 - [About](https://myzakat.org/about)
+- [How we work](https://myzakat.org/how-we-work) — how projects are chosen and checked, how zakat is handled, legal and financial facts
+- [Questions and answers](https://myzakat.org/faq) — receipts, tax deductions, zakat, sponsorship, applying for help
 - [Donate](https://myzakat.org/donate)
 - [Zakat Calculator](https://myzakat.org/zakat-calculator)
 - [Nisab](https://myzakat.org/nisab) — the current zakat threshold, with its date and method

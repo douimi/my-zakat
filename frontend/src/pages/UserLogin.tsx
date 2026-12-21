@@ -1,53 +1,58 @@
 import { useState, useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, Navigate, useLocation } from 'react-router-dom'
-import { LogIn } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Loader2, LogIn } from 'lucide-react'
 import { useAuthStore, User } from '../store/authStore'
 import SEOHead from '../components/SEOHead'
+import AuthShell, { AuthHeading } from '../components/auth/AuthShell'
 import { defineMessages, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
   seoTitle: { en: 'Sign in', ar: 'تسجيل الدخول' },
-  welcomeBack: { en: 'Welcome Back', ar: 'أهلًا بعودتك' },
-  lead: { en: 'Sign in to manage your donations', ar: 'سجّل الدخول لإدارة تبرعاتك' },
+  welcomeBack: { en: 'Welcome back', ar: 'أهلًا بعودتك' },
+  lead: {
+    en: 'Sign in to see your donations, get your receipts and manage your recurring gifts.',
+    ar: 'سجّل الدخول لتطّلع على تبرعاتك وتحصل على إيصالاتك وتدير تبرعاتك المتكررة.',
+  },
   needNewEmail: { en: 'Need a new verification email?', ar: 'هل تحتاج إلى رسالة تحقق جديدة؟' },
-  sending: { en: 'Sending...', ar: 'جارٍ الإرسال...' },
-  resend: { en: 'Resend Verification Email', ar: 'أعد إرسال رسالة التحقق' },
-  emailLabel: { en: 'Email Address', ar: 'البريد الإلكتروني' },
-  emailRequired: { en: 'Email is required', ar: 'البريد الإلكتروني مطلوب' },
-  emailInvalid: { en: 'Invalid email address', ar: 'عنوان البريد الإلكتروني غير صحيح' },
+  sending: { en: 'Sending…', ar: 'جارٍ الإرسال…' },
+  resend: { en: 'Resend verification email', ar: 'أعد إرسال رسالة التحقق' },
+  emailLabel: { en: 'Email address', ar: 'البريد الإلكتروني' },
+  emailRequired: { en: 'Enter your email address.', ar: 'يُرجى إدخال بريدك الإلكتروني.' },
+  emailInvalid: { en: 'Enter a valid email address.', ar: 'يُرجى إدخال بريد إلكتروني صحيح.' },
+  // e2e finds this input by its placeholder (/enter your email/i): keep the words.
   emailPlaceholder: { en: 'Enter your email', ar: 'أدخل بريدك الإلكتروني' },
   passwordLabel: { en: 'Password', ar: 'كلمة المرور' },
-  passwordRequired: { en: 'Password is required', ar: 'كلمة المرور مطلوبة' },
+  passwordRequired: { en: 'Enter your password.', ar: 'يُرجى إدخال كلمة المرور.' },
+  // e2e: /enter your password/i.
   passwordPlaceholder: { en: 'Enter your password', ar: 'أدخل كلمة المرور' },
-  signingIn: { en: 'Signing in...', ar: 'جارٍ تسجيل الدخول...' },
-  signIn: { en: 'Sign In', ar: 'تسجيل الدخول' },
-  noAccount: { en: "Don't have an account?", ar: 'ليس لديك حساب؟' },
-  createOne: { en: 'Create one', ar: 'أنشئ حسابًا' },
-  appliedForFunding: { en: 'Applied for project funding?', ar: 'قدّمت طلب تمويل لمشروع؟' },
-  checkProposal: { en: 'Check your proposal', ar: 'تابع مقترح مشروعك' },
-  backToWebsite: { en: 'Back to the website', ar: 'العودة إلى الموقع' },
+  signingIn: { en: 'Signing in…', ar: 'جارٍ تسجيل الدخول…' },
+  signIn: { en: 'Sign in', ar: 'تسجيل الدخول' },
+  noAccount: { en: 'New to MyZakat?', ar: 'جديد على MyZakat؟' },
+  createOne: { en: 'Create an account', ar: 'أنشئ حسابًا' },
+  appliedForFunding: { en: 'Applied for project funding?', ar: 'تقدّمت بطلب لتمويل مشروع؟' },
+  checkProposal: { en: 'Check your application', ar: 'تابع طلبك' },
   resendSuccess: {
-    en: 'Verification email sent successfully! Please check your inbox.',
+    en: 'We sent you a new verification email. Please check your inbox.',
     ar: 'أرسلنا إليك رسالة تحقق جديدة. يُرجى تفقّد بريدك الوارد.',
   },
-  resendFailed: { en: 'Failed to resend verification email', ar: 'تعذّر إرسال رسالة التحقق من جديد' },
+  resendFailed: { en: 'We could not resend the verification email.', ar: 'تعذّر إرسال رسالة التحقق من جديد.' },
   resendFailedRetry: {
-    en: 'Failed to resend verification email. Please try again.',
+    en: 'We could not resend the verification email. Please try again.',
     ar: 'تعذّر إرسال رسالة التحقق من جديد. يُرجى المحاولة مرة أخرى.',
   },
-  validationError: { en: 'Validation error: {details}', ar: 'يُرجى التحقق من صيغة البريد الإلكتروني والمحاولة مرة أخرى.' },
-  checkEmailFormat: { en: 'Please check your email format and try again', ar: 'يُرجى التحقق من صيغة البريد الإلكتروني والمحاولة مرة أخرى.' },
-  incorrect: { en: 'Incorrect email or password', ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة' },
+  validationError: { en: 'Please check your details: {details}', ar: 'يُرجى التحقق من صيغة البريد الإلكتروني والمحاولة مرة أخرى.' },
+  checkEmailFormat: { en: 'Please check your email address and try again.', ar: 'يُرجى التحقق من البريد الإلكتروني والمحاولة مرة أخرى.' },
+  incorrect: { en: 'The email address or password is incorrect.', ar: 'البريد الإلكتروني أو كلمة المرور غير صحيحة.' },
   notVerified: {
-    en: 'Email not verified. Please check your email for the verification link.',
-    ar: 'لم يتم التحقق من بريدك الإلكتروني بعد. يُرجى البحث في بريدك عن رابط التحقق.',
+    en: 'Your email address is not verified yet. Check your inbox for the verification link.',
+    ar: 'لم يُؤكَّد بريدك الإلكتروني بعد. ابحث في بريدك الوارد عن رابط التحقق.',
   },
-  inactive: { en: 'Account is inactive. Please contact support.', ar: 'هذا الحساب غير مفعّل. يُرجى التواصل مع فريق الدعم.' },
-  loginFailed: { en: 'Login failed', ar: 'تعذّر تسجيل الدخول. يُرجى المحاولة مرة أخرى.' },
-  fetchUserFailed: { en: 'Failed to fetch user details', ar: 'تعذّر تحميل بيانات حسابك' },
-  unexpected: { en: 'An unexpected error occurred', ar: 'حدث خطأ غير متوقع' },
+  inactive: { en: 'This account is inactive. Please contact us.', ar: 'هذا الحساب غير مفعّل. يُرجى التواصل معنا.' },
+  loginFailed: { en: 'We could not sign you in. Please try again.', ar: 'تعذّر تسجيل الدخول. يُرجى المحاولة مرة أخرى.' },
+  fetchUserFailed: { en: 'We could not load your account. Please try again.', ar: 'تعذّر تحميل بيانات حسابك. يُرجى المحاولة مرة أخرى.' },
+  unexpected: { en: 'Something went wrong. Please try again.', ar: 'حدث خطأ ما. يُرجى المحاولة مرة أخرى.' },
 })
 
 interface LoginForm {
@@ -152,7 +157,7 @@ const UserLogin = () => {
             throw new Error(t(M.inactive))
           }
         } else {
-          throw new Error(isAr ? t(M.loginFailed) : errorData.detail || 'Login failed')
+          throw new Error(isAr ? t(M.loginFailed) : errorData.detail || t(M.loginFailed))
         }
       }
 
@@ -182,135 +187,118 @@ const UserLogin = () => {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8">
+    <AuthShell>
       <SEOHead title={t(M.seoTitle)} canonicalPath="/login" noindex />
-      <div className="max-w-md w-full space-y-8">
-        <div className="text-center">
-          <Link to="/" className="inline-block mb-6">
-            <img src="/logo.png" alt={t(C.homeLogoAlt)} className="h-12 mx-auto" />
-          </Link>
-          <h1 className="text-3xl font-heading font-bold text-gray-900">{t(M.welcomeBack)}</h1>
-          <p className="mt-2 text-sm text-gray-600">
-            {t(M.lead)}
-          </p>
-        </div>
+      <AuthHeading title={t(M.welcomeBack)} lead={t(M.lead)} />
 
-        <div className="card sm:p-8">
-          <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
-            {successMessage && (
-              <div className="alert-success" role="status">
-                {successMessage}
-              </div>
-            )}
-
-            {error && (
-              <div className="alert-error" role="alert">
-                <div className="flex-1">
-                  {error}
-                  {unverifiedEmail && (
-                    <div className="mt-3 pt-3 border-t border-red-200">
-                      <p className="mb-2">{t(M.needNewEmail)}</p>
-                      <button
-                        type="button"
-                        onClick={handleResendVerification}
-                        disabled={resending}
-                        className="btn-primary btn-sm w-full"
-                      >
-                        {resending ? t(M.sending) : t(M.resend)}
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-
-            <div>
-              <label htmlFor="login-email" className="label">
-                {t(M.emailLabel)}
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                aria-invalid={errors.email ? true : undefined}
-                aria-describedby={errors.email ? 'login-email-error' : undefined}
-                {...register('email', {
-                  required: t(M.emailRequired),
-                  pattern: {
-                    value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
-                    message: t(M.emailInvalid),
-                  },
-                })}
-                className="input-field"
-                placeholder={t(M.emailPlaceholder)}
-              />
-              {errors.email && (
-                <p id="login-email-error" className="field-error">{errors.email.message}</p>
-              )}
-            </div>
-
-            <div>
-              <label htmlFor="login-password" className="label">
-                {t(M.passwordLabel)}
-              </label>
-              <input
-                id="login-password"
-                type="password"
-                autoComplete="current-password"
-                aria-invalid={errors.password ? true : undefined}
-                aria-describedby={errors.password ? 'login-password-error' : undefined}
-                {...register('password', { required: t(M.passwordRequired) })}
-                className="input-field"
-                placeholder={t(M.passwordPlaceholder)}
-              />
-              {errors.password && (
-                <p id="login-password-error" className="field-error">{errors.password.message}</p>
-              )}
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="btn-primary w-full"
-            >
-              {isLoading ? (
-                <>
-                  <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white me-2" aria-hidden="true"></div>
-                  {t(M.signingIn)}
-                </>
-              ) : (
-                <>
-                  <LogIn className="w-5 h-5 me-2" aria-hidden="true" />
-                  {t(M.signIn)}
-                </>
-              )}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <p className="text-sm text-gray-600">
-              {t(M.noAccount)}{' '}
-              <Link to="/register" className="link">
-                {t(M.createOne)}
-              </Link>
-            </p>
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5" noValidate>
+        {successMessage && (
+          <div className="alert-success" role="status">
+            <CheckCircle2 className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <span>{successMessage}</span>
           </div>
+        )}
+
+        {error && (
+          <div className="alert-error" role="alert">
+            <AlertCircle className="h-4 w-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <div className="flex-1">
+              {error}
+              {unverifiedEmail && (
+                <div className="mt-3 pt-3 border-t border-red-200">
+                  <p className="mb-2">{t(M.needNewEmail)}</p>
+                  <button
+                    type="button"
+                    onClick={handleResendVerification}
+                    disabled={resending}
+                    className="btn-secondary btn-sm w-full"
+                  >
+                    {resending ? t(M.sending) : t(M.resend)}
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        <div>
+          <label htmlFor="login-email" className="label">
+            {t(M.emailLabel)}
+          </label>
+          <input
+            id="login-email"
+            type="email"
+            autoComplete="email"
+            dir="auto"
+            aria-invalid={errors.email ? true : undefined}
+            aria-describedby={errors.email ? 'login-email-error' : undefined}
+            {...register('email', {
+              required: t(M.emailRequired),
+              pattern: {
+                value: /^[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}$/i,
+                message: t(M.emailInvalid),
+              },
+            })}
+            className="input-field"
+            placeholder={t(M.emailPlaceholder)}
+          />
+          {errors.email && (
+            <p id="login-email-error" className="field-error">{errors.email.message}</p>
+          )}
         </div>
 
-        {/* Partner teams who applied for funding land here too: point them to their portal. */}
-        <div className="text-center space-y-2 text-sm text-gray-600">
-          <p>
-            {t(M.appliedForFunding)}{' '}
-            <Link to="/my-proposals" className="link">{t(M.checkProposal)}</Link>
-          </p>
-          <p>
-            <Link to="/" className="link">{t(M.backToWebsite)}</Link>
-          </p>
+        <div>
+          <label htmlFor="login-password" className="label">
+            {t(M.passwordLabel)}
+          </label>
+          <input
+            id="login-password"
+            type="password"
+            autoComplete="current-password"
+            aria-invalid={errors.password ? true : undefined}
+            aria-describedby={errors.password ? 'login-password-error' : undefined}
+            {...register('password', { required: t(M.passwordRequired) })}
+            className="input-field"
+            placeholder={t(M.passwordPlaceholder)}
+          />
+          {errors.password && (
+            <p id="login-password-error" className="field-error">{errors.password.message}</p>
+          )}
         </div>
+
+        <button
+          type="submit"
+          disabled={isLoading}
+          className="btn-primary w-full gap-2"
+        >
+          {isLoading ? (
+            <>
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" />
+              {t(M.signingIn)}
+            </>
+          ) : (
+            <>
+              <LogIn className="h-5 w-5" aria-hidden="true" />
+              {t(M.signIn)}
+            </>
+          )}
+        </button>
+      </form>
+
+      <p className="mt-6 text-sm text-gray-600">
+        {t(M.noAccount)}{' '}
+        <Link to="/register" className="link">
+          {t(M.createOne)}
+        </Link>
+      </p>
+
+      {/* Partner teams who applied for funding land here too: point them to their portal. */}
+      <div className="mt-8 rounded-2xl border border-sand-200 bg-sand-50 p-4 text-sm text-gray-700">
+        {t(M.appliedForFunding)}{' '}
+        <Link to="/my-proposals" className="link">{t(M.checkProposal)}</Link>
       </div>
-    </div>
+    </AuthShell>
   )
 }
 
 export default UserLogin
-

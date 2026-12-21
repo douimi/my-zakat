@@ -62,13 +62,13 @@ describe('Header', () => {
     expect(donate.closest('.hidden')).toBeNull()
   })
 
-  it('shows the new top level: Projects, Programs, Zakat, About, Apply for Funding', () => {
+  it('shows the new top level: Projects, Programs, Zakat, About, Apply for funding', () => {
     renderHeader()
     const nav = within(mainNav())
 
     expect(nav.getByRole('link', { name: 'Projects' })).toHaveAttribute('href', '/projects')
     expect(nav.getByRole('link', { name: 'Programs' })).toHaveAttribute('href', '/programs')
-    for (const name of ['Zakat', 'About', 'Apply for Funding']) {
+    for (const name of ['Zakat', 'About', 'Apply for funding']) {
       expect(nav.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false')
     }
     // The old grab-bag entries are gone from the top bar.
@@ -86,12 +86,12 @@ describe('Header', () => {
     expect(trigger).toHaveAttribute('aria-expanded', 'true')
     const panel = document.getElementById(trigger.getAttribute('aria-controls')!)!
     const expected: Record<string, string> = {
-      'Zakat Calculator': '/zakat-calculator',
-      'Zakat al-Fitr Calculator': '/zakat-al-fitr-calculator',
-      'Kaffarah Calculator': '/kaffarah-calculator',
+      'Zakat calculator': '/zakat-calculator',
+      'Zakat al-fitr calculator': '/zakat-al-fitr-calculator',
+      'Kaffarah calculator': '/kaffarah-calculator',
       Nisab: '/nisab',
-      'Zakat on Gold': '/zakat-on-gold',
-      'Zakat Education': '/zakat-education',
+      'Zakat on gold': '/zakat-on-gold',
+      'Zakat explained': '/zakat-education',
     }
     for (const [name, href] of Object.entries(expected)) {
       expect(within(panel).getByRole('link', { name })).toHaveAttribute('href', href)
@@ -140,7 +140,7 @@ describe('Header', () => {
     expect(nav.getByRole('button', { name: 'About' })).toHaveAttribute('aria-expanded', 'true')
   })
 
-  it('lists About, Stories, Events, Volunteer and Contact under About', async () => {
+  it('lists About, How we work, Completed projects, Stories, Events, Volunteer, FAQ and Contact under About', async () => {
     const user = userEvent.setup()
     renderHeader()
 
@@ -148,9 +148,12 @@ describe('Header', () => {
 
     const expected: Record<string, string> = {
       'About us': '/about',
+      'How we work': '/how-we-work',
+      'Completed projects': '/completed-projects',
       Stories: '/stories',
       Events: '/events',
       Volunteer: '/volunteer',
+      'Questions and answers': '/faq',
       Contact: '/contact',
     }
     for (const [name, href] of Object.entries(expected)) {
@@ -176,25 +179,25 @@ describe('Header', () => {
 
     const zakat = nav.getByRole('button', { name: 'Zakat' })
     expect(zakat).toHaveAttribute('data-active', 'true')
-    expect(zakat.className).toContain('text-primary-700')
+    expect(zakat.className).toContain('text-primary-900')
     expect(nav.getByRole('button', { name: 'About' })).toHaveAttribute('data-active', 'false')
   })
 
   describe('emergency banner', () => {
-    it('shows the fallback message and a Donate Now link when enabled without a message', async () => {
+    it('shows the fallback message and a Donate now link when enabled without a message', async () => {
       api.settings = [{ key: 'emergency_banner_enabled', value: 'true' }]
       renderHeader()
 
-      expect(await screen.findByText(/Emergency Relief Needed/)).toBeInTheDocument()
-      expect(screen.getByRole('link', { name: 'Donate Now' })).toHaveAttribute('href', '/donate')
+      expect(await screen.findByText(/Emergency appeal/)).toBeInTheDocument()
+      expect(screen.getByRole('link', { name: 'Donate now' })).toHaveAttribute('href', '/donate')
     })
 
     it('stays hidden when disabled', async () => {
       api.settings = [{ key: 'emergency_banner_enabled', value: 'false' }]
       renderHeader()
 
-      await waitFor(() => expect(screen.queryByText(/Emergency Relief Needed/)).toBeNull())
-      expect(screen.queryByRole('link', { name: 'Donate Now' })).toBeNull()
+      await waitFor(() => expect(screen.queryByText(/Emergency appeal/)).toBeNull())
+      expect(screen.queryByRole('link', { name: 'Donate now' })).toBeNull()
     })
   })
 
@@ -233,7 +236,7 @@ describe('Header', () => {
       const user = userEvent.setup()
       const { unmount } = renderHeader()
       await user.click(screen.getByRole('button', { name: /profile menu/i }))
-      expect(screen.getByRole('link', { name: 'Manager Console' })).toHaveAttribute('href', '/admin')
+      expect(screen.getByRole('link', { name: 'Manager console' })).toHaveAttribute('href', '/admin')
       unmount()
 
       auth.state = { ...auth.state, isStaff: false }
@@ -260,9 +263,9 @@ describe('Header', () => {
         Home: '/',
         Projects: '/projects',
         Programs: '/programs',
-        'Zakat Calculator': '/zakat-calculator',
+        'Zakat calculator': '/zakat-calculator',
         Nisab: '/nisab',
-        'Zakat Education': '/zakat-education',
+        'Zakat explained': '/zakat-education',
         'About us': '/about',
         Stories: '/stories',
         Events: '/events',

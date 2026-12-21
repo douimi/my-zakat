@@ -22,7 +22,13 @@
  *   Rich text .prose (+ .prose-lg). Hand-written: the typography plugin is not installed.
  *   A11y      .skip-link (first element in the layout, href="#main"); global :focus-visible outline;
  *             prefers-reduced-motion disables animations and transitions.
- *   Legacy    .hero-gradient (now a solid primary-700 band)
+ *   Bands     .band-navy (navy ground, white text) .band-sand (warm paper ground)
+ *   Photos    .photo-zoom on an <img> inside a `group` with overflow-hidden: zooms 1.03 on hover
+ *   Legacy    .hero-gradient (now a solid primary-800 band)
+ *
+ * Brand (2026-12 redesign): navy from the logo's hands for structure and type, the logo's
+ * leaf green for the giving action (.btn-primary, progress), warm sand for alternate grounds,
+ * Source Serif 4 for headings (trust, an established foundation), Inter for text.
  */
 @tailwind base;
 @tailwind components;
@@ -40,6 +46,12 @@
 
   h1, h2, h3, h4, h5, h6 {
     @apply font-heading;
+    text-wrap: balance;
+  }
+
+  /* Serif headings need a little less tracking than the sans did, and no faux-bold in Arabic. */
+  h1, h2 {
+    letter-spacing: -0.01em;
   }
 
   /* Placeholders default to gray-400 (2.5:1). gray-500 passes AA (4.8:1). */
@@ -78,17 +90,21 @@
 
 @layer components {
   /* ---------- Buttons ---------- */
+  /* Buttons step up on hover and press on click (motion only on state change). */
   .btn {
-    @apply inline-flex items-center justify-center rounded-lg px-6 py-3 min-h-[44px] font-semibold
-      transition-colors duration-150 disabled:opacity-50 disabled:cursor-not-allowed;
+    @apply inline-flex items-center justify-center rounded-full px-6 py-3 min-h-[44px] font-semibold
+      transition-[color,background-color,border-color,box-shadow,transform] duration-150
+      hover:-translate-y-px active:translate-y-0 active:scale-[0.98]
+      disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0;
   }
 
+  /* The giving colour: the logo's leaf green. */
   .btn-primary {
-    @apply btn bg-primary-600 text-white hover:bg-primary-700;
+    @apply btn bg-accent-700 text-white shadow-sm hover:bg-accent-800 hover:shadow;
   }
 
   .btn-secondary {
-    @apply btn bg-white text-primary-700 border border-primary-300 hover:bg-primary-50;
+    @apply btn bg-white text-primary-800 border border-primary-200 hover:border-primary-400 hover:bg-primary-50;
   }
 
   /* Legacy alias, ~46 call sites. Do not delete. */
@@ -100,9 +116,14 @@
     @apply btn text-primary-700 hover:bg-primary-50;
   }
 
-  /* White button on a dark (primary) band. */
+  /* White button on a dark (navy) band. */
   .btn-inverse {
-    @apply btn bg-white text-primary-700 hover:bg-primary-50;
+    @apply btn bg-white text-primary-900 hover:bg-sand-100;
+  }
+
+  /* Outline button on a dark band. */
+  .btn-inverse-outline {
+    @apply btn border border-white/50 text-white hover:border-white hover:bg-white/10;
   }
 
   .btn-danger {
@@ -119,17 +140,30 @@
   }
 
   .link {
-    @apply font-medium text-primary-700 underline-offset-2 hover:underline;
+    @apply font-medium text-primary-700 underline decoration-primary-200 decoration-2 underline-offset-4
+      transition-colors hover:text-primary-900 hover:decoration-primary-700;
   }
 
   /* ---------- Surfaces ---------- */
   .card {
-    @apply bg-white rounded-xl border border-gray-200 shadow-sm p-6;
+    @apply bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(14,18,50,0.04)] p-6;
   }
 
+  /* Image card. A linked one lifts 2px; put .photo-zoom on its <img> for the zoom. */
   .card-media {
-    @apply bg-white rounded-xl border border-gray-200 shadow-sm overflow-hidden flex flex-col
-      transition-shadow duration-200 hover:shadow-md;
+    @apply bg-white rounded-2xl border border-gray-200/80 shadow-[0_1px_2px_rgba(14,18,50,0.04)]
+      overflow-hidden flex flex-col transition-[box-shadow,transform] duration-200
+      hover:-translate-y-0.5 hover:shadow-[0_12px_32px_-12px_rgba(14,18,50,0.25)];
+  }
+
+  /* Zooms 1.03 inside its frame when its card (or any .group) is hovered. */
+  .photo-zoom {
+    @apply transition-transform duration-500 ease-out;
+  }
+
+  .card-media:hover .photo-zoom,
+  .group:hover .photo-zoom {
+    transform: scale(1.03);
   }
 
   .card-body {
@@ -137,7 +171,7 @@
   }
 
   .card-tinted {
-    @apply rounded-xl border border-primary-100 bg-primary-50 p-6;
+    @apply rounded-2xl border border-sand-200 bg-sand-50 p-6;
   }
 
   .card-title {
@@ -150,11 +184,19 @@
   }
 
   .section {
-    @apply py-12 sm:py-16;
+    @apply py-14 sm:py-20;
   }
 
   .section-alt {
-    @apply py-12 sm:py-16 bg-gray-50;
+    @apply py-14 sm:py-20 bg-sand-100;
+  }
+
+  .band-sand {
+    @apply bg-sand-100;
+  }
+
+  .band-navy {
+    @apply bg-primary-900 text-white;
   }
 
   .section-head {
@@ -162,7 +204,7 @@
   }
 
   .section-title {
-    @apply text-2xl sm:text-3xl font-heading font-bold text-gray-900;
+    @apply text-3xl sm:text-4xl font-heading font-semibold text-primary-950;
   }
 
   .section-lead {
@@ -170,15 +212,15 @@
   }
 
   .eyebrow {
-    @apply text-xs font-semibold uppercase tracking-wider text-primary-700;
+    @apply text-xs font-semibold uppercase tracking-wider text-accent-700;
   }
 
   .page-header {
-    @apply bg-gray-50 border-b border-gray-200 py-10 sm:py-14;
+    @apply bg-sand-100 border-b border-sand-200 py-10 sm:py-16;
   }
 
   .page-title {
-    @apply text-3xl sm:text-4xl lg:text-5xl font-heading font-bold tracking-tight text-gray-900;
+    @apply text-4xl sm:text-5xl font-heading font-semibold text-primary-950;
   }
 
   .page-lead {
@@ -191,7 +233,7 @@
   }
 
   .input-field {
-    @apply w-full px-4 py-3 bg-white text-gray-900 placeholder-gray-500 border border-gray-300 rounded-lg
+    @apply w-full px-4 py-3 bg-white text-gray-900 placeholder-gray-500 border border-gray-300 rounded-xl
       focus:outline-none focus:ring-2 focus:ring-primary-500 focus:border-primary-500 transition-colors duration-200;
   }
 
@@ -412,7 +454,7 @@
   /* ---------- Legacy ---------- */
   /* Was a blue gradient whose start (#3b82f6) failed contrast with text-blue-100. Now a solid band (2 uses). */
   .hero-gradient {
-    @apply bg-primary-700;
+    @apply bg-primary-800;
   }
 }
 
@@ -488,7 +530,11 @@ html[dir="rtl"] body {
 }
 
 /* Numbers, emails, phone numbers and codes read left-to-right inside Arabic text. */
-.ltr-nums:dir(rtl),
+.ltr-nums:dir(rtl) {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+
 input[type="email"]:dir(rtl),
 input[type="tel"]:dir(rtl),
 input[inputmode="numeric"]:dir(rtl) {

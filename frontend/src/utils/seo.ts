@@ -6,11 +6,11 @@ export const SEO = {
   siteName: 'MyZakat – Zakat Distribution Foundation',
   baseUrl: 'https://myzakat.org',
   defaultDescription:
-    'MyZakat is a nonprofit Zakat distribution foundation empowering communities through transparent Zakat, Sadaqa, and charitable giving. Calculate your Zakat, donate securely, and support families in need.',
+    'MyZakat is a US 501(c)(3) nonprofit that delivers your zakat and sadaqah to families in need, and publishes photos from the field. Calculate your zakat and donate securely.',
   phone: '+1-833-699-2528',
   email: 'info@myzakat.org',
   address: {
-    street: 'P.O. BOX 2250',
+    street: 'P.O. Box 2250',
     city: 'Winchester',
     state: 'VA',
     zip: '22604',
@@ -18,15 +18,20 @@ export const SEO = {
   },
 } as const
 
-/** Global Organization + WebSite JSON-LD — rendered once in Layout */
-export function getGlobalJsonLd() {
+/**
+ * Global Organization + WebSite JSON-LD — rendered once in Layout.
+ * `sameAs` takes the social profiles the admin has set (never placeholder URLs).
+ */
+export function getGlobalJsonLd(sameAs: string[] = []) {
   return [
     {
       '@context': 'https://schema.org',
       '@type': 'NonprofitOrganization',
       '@id': `${SEO.baseUrl}/#organization`,
-      name: 'MyZakat Zakat Distribution Foundation',
-      alternateName: 'MyZakat',
+      name: 'MyZakat',
+      legalName: 'Zakat Distribution Foundation',
+      alternateName: 'MyZakat – Zakat Distribution Foundation',
+      taxID: '33-2494058',
       url: SEO.baseUrl,
       logo: `${SEO.baseUrl}/logo.png`,
       description: SEO.defaultDescription,
@@ -40,12 +45,7 @@ export function getGlobalJsonLd() {
         postalCode: SEO.address.zip,
         addressCountry: SEO.address.country,
       },
-      sameAs: [
-        'https://facebook.com/myzakat',
-        'https://twitter.com/myzakat',
-        'https://instagram.com/myzakat',
-        'https://youtube.com/myzakat',
-      ],
+      ...(sameAs.length > 0 ? { sameAs } : {}),
       nonprofitStatus: '501c3',
       areaServed: {
         '@type': 'Country',
@@ -53,7 +53,7 @@ export function getGlobalJsonLd() {
       },
       knowsAbout: [
         'Zakat',
-        'Sadaqa',
+        'Sadaqah',
         'Islamic Charitable Giving',
         'Zakat Calculation',
         'Zakat Distribution',

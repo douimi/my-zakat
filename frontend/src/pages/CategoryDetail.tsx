@@ -1,42 +1,43 @@
-import { useEffect, useRef, useState } from 'react'
+/**
+ * A program area (/categories/<slug>): header with its photo and a Donate
+ * button (/donate?purpose=<title>), its video, what it is (long text starts
+ * collapsed), any admin-authored HTML (with its own CSS/JS, injected as is),
+ * and the programs in it, each a photo-led card with its own Donate button.
+ */
+import { useEffect, useRef } from 'react'
 import { useParams, Link } from 'react-router-dom'
 import { useQuery } from 'react-query'
 import { programCategoriesAPI, programsAPI, getStaticFileUrl } from '../utils/api'
 import { IMAGE_WIDTHS } from '../utils/mediaHelpers'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
 import type { Program } from '../types'
-import VideoThumbnail, { PlayableVideo } from '../components/VideoThumbnail'
+import { PlayableVideo } from '../components/VideoThumbnail'
 import SEOHead from '../components/SEOHead'
 import PageHeader from '../components/ui/PageHeader'
-import Disclosure from '../components/ui/Disclosure'
+import GiftJourney from '../components/trust/GiftJourney'
+import { repairText } from '../components/CompletedProjectCard'
+import { CollapsibleHtml, PROGRAM_MESSAGES as PM, ProgramCard, sizedImage } from './Programs'
 import { defineMessages, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
   loading: { en: 'Loading', ar: 'جارٍ التحميل' },
-  notFound: { en: 'Category Not Found', ar: 'هذا المجال غير موجود' },
-  returnToPrograms: { en: 'Return to Programs', ar: 'العودة إلى البرامج' },
-  allPrograms: { en: 'All programs', ar: 'جميع البرامج' },
-  about: { en: 'About {title}', ar: 'نبذة عن {title}' },
+  notFound: { en: 'We could not find this program area', ar: 'لم نعثر على هذا المجال' },
+  seeAll: { en: 'See all programs', ar: 'عرض كل البرامج' },
+  about: { en: 'About this area', ar: 'عن هذا المجال' },
   ourImpact: { en: 'Our impact', ar: 'أثرنا' },
   programsIn: { en: 'Programs in {title}', ar: 'برامج {title}' },
-  learnMore: { en: 'Learn More', ar: 'اعرف المزيد' },
-  support: { en: 'Support {title}', ar: 'ادعم {title}' },
-  donateTo: { en: 'Donate to {title}', ar: 'تبرّع لصالح {title}' },
+  programsLead: {
+    en: 'Give to the area as a whole, or to one of its programs.',
+    ar: 'تبرّع للمجال كله، أو لأحد برامجه.',
+  },
+  video: { en: 'Watch', ar: 'شاهد' },
 })
 
-/** Descriptions longer than this (in plain-text characters) start collapsed. */
-const LONG_TEXT_CHARS = 320
-
-const toPlainText = (html: string) =>
-  html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim()
 
 const CategoryDetail = () => {
   const { slug } = useParams<{ slug: string }>()
   const jsRef = useRef<HTMLScriptElement | null>(null)
   const cssRef = useRef<HTMLStyleElement | null>(null)
-  // Once the hero video plays, drop the title overlay so it does not cover the player controls.
-  const [heroPlaying, setHeroPlaying] = useState(false)
   const t = useT()
 
   const { data: category, isLoading, error } = useQuery(
@@ -122,8 +123,8 @@ const CategoryDetail = () => {
 
   if (isLoading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center" role="status">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary-600" aria-hidden="true"></div>
+      <div className="flex min-h-[50vh] items-center justify-center" role="status">
+        <div className="h-12 w-12 animate-spin rounded-full border-b-2 border-primary-600" aria-hidden="true"></div>
         <span className="sr-only">{t(M.loading)}</span>
       </div>
     )
@@ -131,166 +132,96 @@ const CategoryDetail = () => {
 
   if (error || !category) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">{t(M.notFound)}</h1>
-          <Link to="/programs" className="link">
-            {t(M.returnToPrograms)}
-          </Link>
-        </div>
-      </div>
+      <>
+        <SEOHead title={t(M.notFound)} noindex />
+        <PageHeader title={t(M.notFound)} crumbs={[{ to: '/programs', label: t(C.programs) }]}
+          actions={<Link to="/programs" className="btn-secondary">{t(M.seeAll)}</Link>} />
+      </>
     )
   }
 
+  const title = repairText(category.title)
   const videoUrl = getVideoUrl(category.video_filename)
-  const rawImageUrl = category.image_url
-  const imageUrl = rawImageUrl && !rawImageUrl.startsWith('http://') && !rawImageUrl.startsWith('https://')
-    ? `${rawImageUrl}${rawImageUrl.includes('?') ? '&' : '?'}w=${IMAGE_WIDTHS.LARGE}`
-    : rawImageUrl
+  const imageUrl = sizedImage(category.image_url, IMAGE_WIDTHS.LARGE)
   const donateHref = `/donate?purpose=${encodeURIComponent(category.title)}`
-  const descriptionText = category.description ? toPlainText(category.description) : ''
+  const html = category.html_content && category.html_content.trim() ? category.html_content : null
 
   return (
-    <div className="min-h-screen bg-white">
+    <>
       <SEOHead
-        title={category.title}
+        title={title}
         description={category.short_description || undefined}
         canonicalPath={`/categories/${slug}`}
+        ogImage={imageUrl || undefined}
       />
 
-      {/* Hero: media with the title over it, or a plain header when there is no media */}
-      {imageUrl || videoUrl ? (
-        <div className="relative h-80 sm:h-96 overflow-hidden bg-gray-900">
-          {videoUrl ? (
-            <PlayableVideo videoSrc={videoUrl} title={category.title} className="w-full h-full" onPlay={() => setHeroPlaying(true)} />
-          ) : (
-            <img
-              src={imageUrl || undefined}
-              alt=""
-              className="w-full h-full object-cover"
-            />
-          )}
-          <div className={`absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent pointer-events-none ${heroPlaying ? 'hidden' : ''}`}></div>
-          <div className={`absolute bottom-0 start-0 end-0 pointer-events-none ${heroPlaying ? 'sr-only' : ''}`}>
-            <div className="section-container pb-8 text-white">
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-heading font-bold mb-2">{category.title}</h1>
-              {category.short_description && (
-                <p className="text-lg sm:text-xl text-white/90 max-w-3xl line-clamp-3">{category.short_description}</p>
-              )}
-            </div>
+      <PageHeader
+        crumbs={[{ to: '/programs', label: t(C.programs) }]}
+        title={title}
+        description={category.short_description ? repairText(category.short_description) : undefined}
+        image={imageUrl && !videoUrl ? { src: imageUrl, alt: '' } : null}
+        actions={<Link to={donateHref} className="btn-primary btn-lg">{t(PM.donateTo, { title })}</Link>}
+      />
+
+      <section className="section" aria-labelledby="about-title">
+        <div className="section-container grid gap-10 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-12">
+          <div className="min-w-0 space-y-8">
+            <h2 id="about-title" className="text-2xl font-semibold text-primary-950 sm:text-3xl">{t(M.about)}</h2>
+            {videoUrl && (
+              <div className="aspect-video overflow-hidden rounded-2xl bg-primary-950">
+                <PlayableVideo videoSrc={videoUrl} title={title} className="h-full w-full" />
+              </div>
+            )}
+
+            {/* Long text starts collapsed (owner rule). */}
+            {category.description && <CollapsibleHtml html={category.description} />}
+
+            {/* Admin-authored HTML (may carry its own CSS/JS): rendered as is. */}
+            {html && <div dir="auto" dangerouslySetInnerHTML={{ __html: html }} />}
+
+            {category.impact_text && category.impact_text.trim() && (
+              <div className="card-tinted">
+                <h3 className="eyebrow">{t(M.ourImpact)}</h3>
+                <p className="mt-1 text-lg font-semibold text-gray-900">{category.impact_text}</p>
+              </div>
+            )}
           </div>
+
+          <aside>
+            <div className="lg:sticky lg:top-24">
+              <GiftJourney variant="compact" headingId="journey-side" />
+            </div>
+          </aside>
         </div>
-      ) : (
-        <PageHeader title={category.title} description={category.short_description} />
-      )}
+      </section>
 
-      <div className="section-container py-10 sm:py-12">
-        <Link to="/programs" className="link inline-flex items-center gap-1.5 text-sm mb-8">
-          <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t(M.allPrograms)}
-        </Link>
-
-        {/* Description: long text starts collapsed (owner rule) */}
-        {category.description && (
-          descriptionText.length > LONG_TEXT_CHARS ? (
-            <Disclosure
-              className="mb-8 max-w-4xl"
-              title={t(M.about, { title: category.title })}
-              summary={descriptionText}
-            >
-              <div className="prose max-w-none" dir="auto" dangerouslySetInnerHTML={{ __html: category.description }} />
-            </Disclosure>
-          ) : (
-            <div className="prose max-w-none text-lg mb-8" dir="auto" dangerouslySetInnerHTML={{ __html: category.description }} />
-          )
-        )}
-
-        {/* Custom HTML Content (admin-authored, may carry its own CSS/JS: rendered as is) */}
-        {category.html_content && (
-          <div className="mb-8">
-            <div dir="auto" dangerouslySetInnerHTML={{ __html: category.html_content }} />
-          </div>
-        )}
-
-        {/* Impact Text */}
-        {category.impact_text && (
-          <div className="card-tinted mb-8 max-w-4xl">
-            <h2 className="text-sm font-semibold uppercase tracking-wider text-primary-700">{t(M.ourImpact)}</h2>
-            <p className="mt-1 text-lg font-semibold text-gray-900">{category.impact_text}</p>
-          </div>
-        )}
-
-        {/* Programs in this Category */}
-        {categoryPrograms && categoryPrograms.length > 0 && (
-          <section className="mt-12" aria-labelledby="category-programs-title">
-            <h2 id="category-programs-title" className="section-title mb-6">{t(M.programsIn, { title: category.title })}</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {categoryPrograms.map((program) => {
-                const programVideoUrl = program.video_filename
-                  ? getStaticFileUrl(`/api/uploads/programs/${program.video_filename}`)
-                  : null
-                const rawProgramImageUrl = program.image_url
-                const programImageUrl = rawProgramImageUrl && !rawProgramImageUrl.startsWith('http://') && !rawProgramImageUrl.startsWith('https://')
-                  ? `${rawProgramImageUrl}${rawProgramImageUrl.includes('?') ? '&' : '?'}w=${IMAGE_WIDTHS.THUMB}`
-                  : rawProgramImageUrl
-
-                return (
-                  <Link
-                    key={program.id}
-                    to={`/programs/${program.slug}`}
-                    className="card-media group"
-                  >
-                    {(programImageUrl || programVideoUrl) && (
-                      <div className="relative h-48 overflow-hidden bg-gray-100">
-                        {programVideoUrl ? (
-                          // Thumbnail only: the video plays on the program page (no player inside a link).
-                          <VideoThumbnail
-                            videoSrc={programVideoUrl}
-                            className="w-full h-full"
-                            alt=""
-                          />
-                        ) : (
-                          <img
-                            src={programImageUrl || undefined}
-                            alt=""
-                            className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
-                            loading="lazy"
-                          />
-                        )}
-                      </div>
-                    )}
-                    <div className="card-body">
-                      <h3 className="card-title group-hover:text-primary-700">{program.title}</h3>
-                      {program.impact_text && (
-                        <p className="mt-2"><span className="badge-primary">{program.impact_text}</span></p>
-                      )}
-                      {program.short_description && (
-                        <p className="mt-2 text-gray-600 line-clamp-3">{program.short_description}</p>
-                      )}
-                      <span className="mt-4 text-sm font-medium text-primary-700 inline-flex items-center gap-1">
-                        {t(M.learnMore)} <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                      </span>
-                    </div>
-                  </Link>
-                )
-              })}
+      {categoryPrograms && categoryPrograms.length > 0 && (
+        <section className="section-alt" aria-labelledby="category-programs-title">
+          <div className="section-container">
+            <div className="mb-8">
+              <h2 id="category-programs-title" className="section-title">{t(M.programsIn, { title })}</h2>
+              <p className="section-lead">{t(M.programsLead)}</p>
             </div>
-          </section>
-        )}
-
-        {/* One call to action */}
-        <section className="mt-12 rounded-xl hero-gradient text-white p-8 sm:p-10" aria-labelledby="category-cta-title">
-          <h2 id="category-cta-title" className="text-2xl sm:text-3xl font-heading font-bold">{t(M.support, { title: category.title })}</h2>
-          <div className="mt-6 flex flex-col sm:flex-row sm:items-center gap-4">
-            <Link to={donateHref} className="btn-inverse btn-lg">
-              {t(M.donateTo, { title: category.title })}
-            </Link>
-            <Link to="/volunteer" className="font-medium text-white underline underline-offset-2 hover:text-white/90">
-              {t(C.volunteer)}
-            </Link>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+              {categoryPrograms.map((program) => (
+                <ProgramCard
+                  key={program.id}
+                  to={`/programs/${program.slug}`}
+                  title={program.title}
+                  summary={program.short_description}
+                  image={sizedImage(program.image_url, IMAGE_WIDTHS.THUMB)}
+                  // A still only: the video plays on the program's page.
+                  video={program.video_filename ? getStaticFileUrl(`/api/uploads/programs/${program.video_filename}`) : null}
+                  videoAsThumbnail
+                  impact={program.impact_text}
+                  donateHref={`/donate?purpose=${encodeURIComponent(program.title)}`}
+                />
+              ))}
+            </div>
           </div>
         </section>
-      </div>
-    </div>
+      )}
+    </>
   )
 }
 

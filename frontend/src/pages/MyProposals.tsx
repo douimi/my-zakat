@@ -38,6 +38,7 @@ import {
   Upload, XCircle,
 } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
+import PageHeader from '../components/ui/PageHeader'
 import ReportForm, { type ReportResult } from '../components/proposals/ReportForm'
 import AddReportFiles from '../components/proposals/AddReportFiles'
 import FieldMediaUploader from '../components/proposals/FieldMediaUploader'
@@ -75,7 +76,7 @@ const M = defineMessages({
   stChangesRequested: { en: 'Changes requested', ar: 'مطلوب تعديلات' },
   stApproved: { en: 'Approved', ar: 'مقبول' },
   stRejected: { en: 'Not funded', ar: 'لم يُموَّل' },
-  stFunded: { en: 'Funded — in progress', ar: 'مُموَّل — قيد التنفيذ' },
+  stFunded: { en: 'Funded, in progress', ar: 'مُموَّل، قيد التنفيذ' },
   stReportSubmitted: { en: 'Report under review', ar: 'التقرير قيد المراجعة' },
   stReportChanges: { en: 'Report needs more detail', ar: 'التقرير يحتاج إلى تفاصيل إضافية' },
   stCompleted: { en: 'Completed', ar: 'مكتمل' },
@@ -93,7 +94,7 @@ const M = defineMessages({
     en: 'Your report needs more detail. Open it to see what to add.',
     ar: 'تقريرك يحتاج إلى تفاصيل إضافية. افتحه لترى ما يجب إضافته.',
   },
-  hintCompleted: { en: 'Closed. You are free to apply again.', ar: 'أُغلق الملف، ويمكنك التقدّم بطلب جديد.' },
+  hintCompleted: { en: 'Closed. You can apply again.', ar: 'أُغلق الملف، ويمكنك التقدّم بطلب جديد.' },
 
   // Errors and notices
   adminExpired: {
@@ -102,9 +103,9 @@ const M = defineMessages({
   },
   sessionExpired: { en: 'Your sign-in session has expired. Please request a new code.', ar: 'انتهت جلسة تسجيل الدخول. يُرجى طلب رمز جديد.' },
   loadFailed: { en: 'We could not load your proposals. Please try again.', ar: 'تعذّر تحميل مقترحاتك. يُرجى المحاولة مرة أخرى.' },
-  codeOnItsWay: { en: '', ar: 'رمز تسجيل الدخول في طريقه إلى {email}.' },
+  codeOnItsWay: { en: '', ar: 'أرسلنا رمز الدخول إلى {email}.' },
   noLongerFind: {
-    en: 'We can no longer find a proposal under this address. Your changes are still on screen — copy anything you need before leaving this page.',
+    en: 'We can no longer find a proposal under this address. Your changes are still on screen: copy anything you need before leaving this page.',
     ar: 'لم نعد نجد أي مقترح مسجّل بهذا العنوان. تعديلاتك ما زالت ظاهرة على الشاشة، فانسخ ما تحتاج إليه قبل مغادرة هذه الصفحة.',
   },
   tooManyCodes: {
@@ -121,11 +122,11 @@ const M = defineMessages({
     ar: 'انتهت صلاحية عرض المسؤول لهذه البوابة، لذلك لم يُرسَل شيء. أعد فتحه من ملف الطلب في لوحة الإدارة؛ تعديلاتك ما زالت على الشاشة لتنسخها.',
   },
   expiredWhileWriting: {
-    en: 'Your sign-in session expired while you were writing. We have emailed you a new code — enter it and we will send your proposal straight through. Nothing you typed has been lost.',
+    en: 'Your sign-in session expired while you were writing. We have emailed you a new code: enter it and we will send your proposal straight away. Nothing you typed has been lost.',
     ar: 'انتهت جلسة تسجيل الدخول أثناء الكتابة. أرسلنا إليك رمزًا جديدًا عبر البريد الإلكتروني؛ أدخله وسنرسل مقترحك مباشرة. لم يضِع شيء مما كتبته.',
   },
   noAddressInTab: {
-    en: 'Your sign-in session expired and this tab no longer knows which address to email a code to. Everything you typed is still here — please do not reload this tab. Open My Proposals in a new tab, sign in there, and copy your answers across from here.',
+    en: 'Your sign-in session expired and this tab no longer knows which address to email a code to. Everything you typed is still here, so please do not reload this tab. Open My proposals in a new tab, sign in there, and copy your answers across from here.',
     ar: 'انتهت جلسة تسجيل الدخول، ولم تعد هذه الصفحة تعرف العنوان الذي نرسل إليه الرمز. كل ما كتبته ما زال هنا، فيُرجى عدم إعادة تحميل هذه الصفحة. افتح صفحة «مقترحاتي» في علامة تبويب جديدة، وسجّل الدخول هناك، ثم انسخ إجاباتك من هنا.',
   },
   expiredCouldNotEmail: {
@@ -158,15 +159,15 @@ const M = defineMessages({
   fileOpenFailed: { en: 'That file could not be opened. Please try again.', ar: 'تعذّر فتح هذا الملف. يُرجى المحاولة مرة أخرى.' },
 
   // Page chrome
-  seoTitle: { en: 'My Proposals', ar: 'مقترحاتي' },
+  seoTitle: { en: 'My proposals', ar: 'مقترحاتي' },
   seoDescription: {
-    en: 'Check the status of the project proposals you submitted to the Zakat Distribution Foundation, and resubmit the ones the review team asked you to revise.',
-    ar: 'تابع حالة مقترحات المشاريع التي قدّمتها إلى مؤسسة توزيع الزكاة، وأعد إرسال ما طلب فريق المراجعة تعديله.',
+    en: 'Follow the project proposals you sent to the Zakat Distribution Foundation (MyZakat), send the changes our review team asks for, and file your completion report.',
+    ar: 'تابع مقترحات المشاريع التي قدّمتها إلى مؤسسة توزيع الزكاة (MyZakat)، وأرسل التعديلات التي يطلبها فريق المراجعة، وقدّم تقرير الإنجاز.',
   },
-  title: { en: 'My Proposals', ar: 'مقترحاتي' },
+  title: { en: 'My proposals', ar: 'مقترحاتي' },
   lead: {
-    en: 'Track your application, send requested changes and your completion report. We email you a sign-in code.',
-    ar: 'تابع طلب التمويل، وأرسل التعديلات المطلوبة وتقرير الإنجاز. سنرسل إليك رمز الدخول عبر البريد الإلكتروني.',
+    en: 'Follow your application, send the changes we ask for, and file your completion report. We email you a sign-in code, so no account is needed.',
+    ar: 'تابع طلب التمويل، وأرسل التعديلات التي نطلبها، وقدّم تقرير الإنجاز. نرسل إليك رمز الدخول عبر البريد الإلكتروني، فلا حاجة إلى إنشاء حساب.',
   },
   adminViewTitle: { en: 'Admin view.', ar: 'عرض المسؤول.' },
   /** {title}, {email} and {actor} are shown in bold. */
@@ -199,7 +200,7 @@ const M = defineMessages({
   submitAProposal: { en: 'Submit a proposal', ar: 'قدّم مقترحًا' },
 
   // Code
-  confirmItsYou: { en: "Just confirm it's you", ar: 'أكّد هويتك فقط' },
+  confirmItsYou: { en: "Confirm it's you", ar: 'أكّد هويتك' },
   checkInbox: { en: 'Check your inbox', ar: 'تفقّد بريدك الوارد' },
   enterCode: { en: 'Enter the six-digit code we sent to {email}', ar: 'أدخل الرمز المكوّن من ست خانات الذي أرسلناه إلى {email}' },
   checking: { en: 'Checking…', ar: 'جارٍ التحقق…' },
@@ -207,19 +208,19 @@ const M = defineMessages({
   signIn: { en: 'Sign in', ar: 'تسجيل الدخول' },
   newCode: { en: 'Send me a new code', ar: 'أرسل لي رمزًا جديدًا' },
   differentEmail: { en: 'Use a different email address', ar: 'استخدم بريدًا إلكترونيًا آخر' },
-  discardsEdits: { en: '(discards the edits in progress)', ar: '(ستفقد التعديلات التي لم تُرسَل بعد)' },
+  discardsEdits: { en: '(your unsent changes will be lost)', ar: '(ستفقد التعديلات التي لم تُرسَل بعد)' },
 
   // List
   loadingProposals: { en: 'Loading your proposals…', ar: 'جارٍ تحميل مقترحاتك…' },
   noProposals: { en: 'No proposals yet', ar: 'لا توجد مقترحات بعد' },
   nothingFiled: { en: 'There is nothing filed under {email} yet.', ar: 'لا يوجد أي طلب مسجّل باسم {email} حتى الآن.' },
   thisAddress: { en: 'this address', ar: 'هذا العنوان' },
-  actionChanges: { en: 'Action needed: our review team asked for changes', ar: 'مطلوب منك إجراء: طلب فريق المراجعة بعض التعديلات' },
+  actionChanges: { en: 'Action needed: our review team asked for changes', ar: 'مطلوب منك: طلب فريق المراجعة بعض التعديلات' },
   untitled: { en: 'Untitled proposal', ar: 'مقترح بدون عنوان' },
   nameAndRef: { en: '{name} (#{id}).', ar: '{name} (#{id}).' },
   fixAndResubmit: { en: 'Fix and resubmit', ar: 'صحّح وأعد الإرسال' },
-  actionCorrectedReport: { en: 'Action needed: send a corrected report', ar: 'مطلوب منك إجراء: أرسل تقريرًا مصحَّحًا' },
-  actionReport: { en: 'Action needed: send your completion report', ar: 'مطلوب منك إجراء: أرسل تقرير الإنجاز' },
+  actionCorrectedReport: { en: 'Action needed: send a corrected report', ar: 'مطلوب منك: أرسل تقريرًا مصحَّحًا' },
+  actionReport: { en: 'Action needed: send your completion report', ar: 'مطلوب منك: أرسل تقرير الإنجاز' },
   cannotApplyUntil: {
     en: '{name} (#{id}). You cannot apply for another project until it has been accepted.',
     ar: '{name} (#{id}). لا يمكنك التقدّم بمشروع آخر قبل قبول هذا التقرير.',
@@ -234,10 +235,10 @@ const M = defineMessages({
   noFileOnReport: { en: 'No file is attached to this report.', ar: 'لم يُرفق أي ملف بهذا التقرير.' },
   stillToAdd: { en: 'What still needs to be added', ar: 'ما يجب إضافته' },
   reportWithTeam: {
-    en: 'Your report is with our review team. There is nothing more to do for now — we will write to you once it has been reviewed.',
+    en: 'Your report is with our review team. There is nothing more to do for now: we will write to you once it has been reviewed.',
     ar: 'تقريرك لدى فريق المراجعة. لا يلزمك فعل أي شيء الآن، وسنراسلك بعد مراجعته.',
   },
-  projectClosed: { en: 'This project is closed, and you are free to apply for a new one.', ar: 'أُغلق هذا المشروع، ويمكنك التقدّم بمشروع جديد.' },
+  projectClosed: { en: 'This project is closed. You can apply for a new one.', ar: 'أُغلق هذا المشروع، ويمكنك التقدّم بمشروع جديد.' },
   sendCorrectedHint: { en: 'Send a corrected report; your previous one stays on record.', ar: 'أرسل تقريرًا مصحَّحًا، وسيبقى تقريرك السابق محفوظًا في السجل.' },
   sendWhatWasDone: { en: 'Send what was done, with receipts, invoices and photographs.', ar: 'أرسل ما تم إنجازه، مع الإيصالات والفواتير والصور.' },
   sendCompletionReport: { en: 'Send the completion report', ar: 'أرسل تقرير الإنجاز' },
@@ -247,7 +248,7 @@ const M = defineMessages({
   reference: { en: '· Reference #{id}', ar: '· الرقم المرجعي #{id}' },
   reviewTeamAsked: { en: 'What the review team asked for', ar: 'ما طلبه فريق المراجعة' },
   updateAndResubmit: {
-    en: 'Update anything you need to and resubmit — we keep every version of your application.',
+    en: 'Update anything you need to and resubmit. We keep every version of your application.',
     ar: 'عدّل ما تحتاج إليه ثم أعد الإرسال، فنحن نحتفظ بكل نسخة من طلبك.',
   },
   backToProposals: { en: 'Back to my proposals', ar: 'العودة إلى مقترحاتي' },
@@ -261,15 +262,15 @@ type View = 'email' | 'code' | 'list' | 'edit' | 'not-found'
 type ProposalPayload = ReturnType<typeof buildProposalPayload>
 
 const STATUS_BADGE: Record<string, string> = {
-  submitted:                'bg-blue-100 text-blue-800',
-  under_review:             'bg-amber-100 text-amber-800',
-  changes_requested:        'bg-orange-100 text-orange-800',
-  approved:                 'bg-green-100 text-green-800',
-  rejected:                 'bg-red-100 text-red-800',
-  funded:                   'bg-emerald-100 text-emerald-800',
-  report_submitted:         'bg-indigo-100 text-indigo-800',
-  report_changes_requested: 'bg-orange-100 text-orange-800',
-  completed:                'bg-slate-200 text-slate-800',
+  submitted:                'badge-primary',
+  under_review:             'badge-primary',
+  changes_requested:        'badge-warning',
+  approved:                 'badge-success',
+  rejected:                 'badge-danger',
+  funded:                   'badge-accent',
+  report_submitted:         'badge-primary',
+  report_changes_requested: 'badge-warning',
+  completed:                'badge-neutral',
 }
 
 const STATUS_LABEL: Record<string, Message> = {
@@ -316,14 +317,14 @@ const StatusBadge = ({ status }: { status: string }) => {
   const t = useT()
   const Icon = STATUS_ICON[status] || FileText
   return (
-    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-full ${STATUS_BADGE[status] || 'bg-gray-100 text-gray-700'}`}>
-      <Icon className="w-3.5 h-3.5" />
+    <span className={`${STATUS_BADGE[status] || 'badge-neutral'} gap-1.5 py-1 whitespace-nowrap`}>
+      <Icon className="w-3.5 h-3.5" aria-hidden="true" />
       {STATUS_LABEL[status] ? t(STATUS_LABEL[status]) : status}
     </span>
   )
 }
 
-/** `tag` is undefined on the English site, which keeps the browser's own format there. */
+/** `tag` is the site locale's Intl tag (en-US or Arabic with Western digits). */
 const formatDate = (value: string, tag?: string): string => {
   const d = new Date(value)
   if (Number.isNaN(d.getTime())) return value
@@ -376,7 +377,8 @@ const MyProposals = () => {
   // Server messages are English: the Arabic site shows its own instead.
   const isAr = useLocale() === 'ar'
   const fmt = useFormat()
-  const dateTag = isAr ? fmt.tag : undefined
+  // A US charity's English site reads US dates, whatever the browser's own locale.
+  const dateTag = fmt.tag
   const [view, setView] = useState<View>('email')
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
@@ -714,23 +716,22 @@ const MyProposals = () => {
   )
 
   const shell = (children: React.ReactNode) => (
-    <div className="min-h-screen bg-gray-50 py-8 sm:py-12">
+    <div className="bg-white">
       <SEOHead
         title={t(M.seoTitle)}
         description={t(M.seoDescription)}
         canonicalPath="/my-proposals"
       />
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
-        <div className="text-center">
-          <Link to="/" className="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-4">
-            <ArrowLeft className="w-4 h-4" /> {t(C.backToHome)}
-          </Link>
-          <h1 className="text-3xl sm:text-4xl font-heading font-bold text-gray-900">{t(M.title)}</h1>
-          <p className="text-gray-600 mt-2 max-w-2xl mx-auto">
-            {t(M.lead)}
-          </p>
+      <PageHeader
+        eyebrow={t(C.projectFunding)}
+        title={t(M.title)}
+        description={t(M.lead)}
+        crumbs={[{ to: '/submit-proposal', label: t(C.applyForSupport) }]}
+      />
+      <div className="section-container py-10 sm:py-14">
+        <div className="max-w-4xl space-y-5">
+          {children}
         </div>
-        {children}
       </div>
     </div>
   )
@@ -742,7 +743,7 @@ const MyProposals = () => {
       {actor && (
         // Impossible to miss, because everything filed from here goes into the
         // team's record under the admin's name.
-        <div role="status" className="bg-indigo-50 border border-indigo-300 rounded-lg p-4 text-sm text-indigo-900 flex flex-wrap items-start justify-between gap-3">
+        <div role="status" className="bg-primary-50 border border-primary-300 rounded-lg p-4 text-sm text-primary-900 flex flex-wrap items-start justify-between gap-3">
           <span>
             {rich(t(M.adminViewBody), {
               title: <strong>{t(M.adminViewTitle)}</strong>,
@@ -751,20 +752,20 @@ const MyProposals = () => {
             })}
           </span>
           <button onClick={() => { backToEmail(); window.close() }}
-            className="px-3 py-1.5 bg-white border border-indigo-300 rounded-lg text-indigo-800 font-semibold hover:bg-indigo-100">
+            className="btn-secondary btn-sm">
             {t(M.leaveAdminView)}
           </button>
         </div>
       )}
       {flash && (
-        <div className="bg-green-50 border border-green-200 rounded-lg p-4 text-sm text-green-900 flex items-start gap-2">
-          <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" />
+        <div className="alert-success">
+          <CheckCircle2 className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
           <span>{flash}</span>
         </div>
       )}
       {error && (
-        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-sm text-red-800 flex items-start gap-2">
-          <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+        <div className="alert-error">
+          <AlertCircle className="w-4 h-4 mt-0.5 flex-shrink-0" aria-hidden="true" />
           <span>{error}</span>
         </div>
       )}
@@ -773,21 +774,23 @@ const MyProposals = () => {
 
   // ── View: enter your email ───────────────────────────────────────────
   const emailPanel = (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 space-y-4 max-w-lg mx-auto">
-      <div className="flex items-center gap-2 text-primary-700">
-        <Mail className="w-5 h-5" />
-        <h2 className="text-lg font-bold text-gray-900">{t(M.signInTitle)}</h2>
+    <div className="card sm:p-8 space-y-5 max-w-lg">
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+          <Mail className="w-5 h-5" aria-hidden="true" />
+        </span>
+        <h2 className="text-xl font-semibold text-primary-950">{t(M.signInTitle)}</h2>
       </div>
       {focusId && (
         // Arrived from an email link. The one thing that trips people here is
         // typing a different address from the one the dossier is filed under.
-        <p className="text-sm text-gray-700 bg-primary-50 border border-primary-100 rounded-lg p-3">
+        <p className="alert-info">
           {t(M.fromEmailLink, { id: focusId })}
         </p>
       )}
       <form onSubmit={handleEmailSubmit} className="space-y-4">
         <div>
-          <label htmlFor="portal-email" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="portal-email" className="label">
             {t(M.emailLabel)}
           </label>
           <input
@@ -797,6 +800,7 @@ const MyProposals = () => {
             autoComplete="email"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
+            dir="auto"
             className="input-field"
             placeholder="you@example.com"
           />
@@ -804,14 +808,14 @@ const MyProposals = () => {
         <button
           type="submit"
           disabled={busy || !email.trim()}
-          className="w-full px-6 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center justify-center gap-2"
+          className="btn-primary w-full gap-2"
         >
-          {busy ? <><Loader2 className="w-4 h-4 animate-spin" /> {t(M.sending)}</> : <>{t(M.emailMeACode)}</>}
+          {busy ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t(M.sending)}</> : <>{t(M.emailMeACode)}</>}
         </button>
       </form>
-      <p className="text-xs text-gray-500">
+      <p className="text-sm text-gray-600 border-t border-gray-100 pt-4">
         {t(M.notYetApplied)}{' '}
-        <Link to="/submit-proposal" className="text-primary-700 font-medium hover:underline">{t(M.submitProjectProposal)}</Link>.
+        <Link to="/submit-proposal" className="link">{t(M.submitProjectProposal)}</Link>
       </p>
     </div>
   )
@@ -823,13 +827,13 @@ const MyProposals = () => {
   // the code panel reading "enter the code we sent to ..." — a sentence that
   // was simply untrue.
   const notFoundPanel = (
-    <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 sm:p-8 max-w-md mx-auto space-y-4">
+    <div className="card sm:p-8 max-w-lg space-y-5">
       <div className="flex items-start gap-3">
         <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
-          <AlertCircle className="w-5 h-5 text-amber-700" />
+          <AlertCircle className="w-5 h-5 text-amber-700" aria-hidden="true" />
         </div>
         <div>
-          <h2 className="font-semibold text-gray-900">{t(M.notFoundTitle)}</h2>
+          <h2 className="text-lg font-semibold text-primary-950">{t(M.notFoundTitle)}</h2>
           <p className="text-sm text-gray-600 mt-1">
             {rich(t(M.notFoundBody), {
               email: <strong className="text-gray-900 break-all">{email.trim()}</strong>,
@@ -840,13 +844,13 @@ const MyProposals = () => {
       <button
         type="button"
         onClick={() => { setView('email'); setError(''); setNotice('') }}
-        className="w-full px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg"
+        className="btn-primary w-full"
       >
         {t(M.tryDifferentAddress)}
       </button>
       <p className="text-sm text-gray-600 text-center">
         {t(M.neverSentOne)}{' '}
-        <Link to="/submit-proposal" className="text-primary-700 font-medium hover:underline">
+        <Link to="/submit-proposal" className="link">
           {t(M.submitAProposal)}
         </Link>
       </p>
@@ -855,19 +859,21 @@ const MyProposals = () => {
 
   // ── View: enter the six-digit code ───────────────────────────────────
   const codePanel = (
-    <div className={`bg-white rounded-xl shadow-sm border p-6 sm:p-8 space-y-4 max-w-lg mx-auto ${reauthenticating ? 'border-amber-300' : 'border-gray-200'}`}>
-      <div className="flex items-center gap-2 text-primary-700">
-        <KeyRound className="w-5 h-5" />
-        <h2 className="text-lg font-bold text-gray-900">
+    <div className={`card sm:p-8 space-y-5 max-w-lg ${reauthenticating ? '!border-amber-300' : ''}`}>
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 items-center justify-center rounded-full bg-primary-50 text-primary-700">
+          <KeyRound className="w-5 h-5" aria-hidden="true" />
+        </span>
+        <h2 className="text-xl font-semibold text-primary-950">
           {reauthenticating ? t(M.confirmItsYou) : t(M.checkInbox)}
         </h2>
       </div>
       {notice && (
-        <p className="text-sm text-gray-600 bg-gray-50 border border-gray-200 rounded-lg p-3">{notice}</p>
+        <p className="alert-info">{notice}</p>
       )}
       <form onSubmit={handleCodeSubmit} className="space-y-4">
         <div>
-          <label htmlFor="portal-code" className="block text-sm font-medium text-gray-700 mb-1">
+          <label htmlFor="portal-code" className="label">
             {t(M.enterCode, { email: email.trim() })}
           </label>
           <input
@@ -877,6 +883,7 @@ const MyProposals = () => {
             required
             value={code}
             onChange={(e) => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+            dir="ltr"
             className="input-field tracking-[0.4em] text-center text-lg font-semibold"
             placeholder="000000"
           />
@@ -884,23 +891,23 @@ const MyProposals = () => {
         <button
           type="submit"
           disabled={busy || code.length !== 6}
-          className="w-full px-6 py-3 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center justify-center gap-2"
+          className="btn-primary w-full gap-2"
         >
           {busy
-            ? <><Loader2 className="w-4 h-4 animate-spin" /> {t(M.checking)}</>
+            ? <><Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t(M.checking)}</>
             : reauthenticating ? <>{t(M.confirmAndSend)}</> : <>{t(M.signIn)}</>}
         </button>
       </form>
-      <div className="flex items-center justify-between text-xs text-gray-500">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-t border-gray-100 pt-4 text-sm text-gray-600">
         <button
           type="button"
           onClick={() => void handleEmailSubmit({ preventDefault: () => {} } as React.FormEvent)}
           disabled={busy}
-          className="text-primary-700 font-medium hover:underline disabled:text-gray-400"
+          className="link disabled:opacity-50"
         >
           {t(M.newCode)}
         </button>
-        <button type="button" onClick={backToEmail} className="hover:underline">
+        <button type="button" onClick={backToEmail} className="text-end hover:text-primary-800 hover:underline underline-offset-4">
           {t(M.differentEmail)}
           {reauthenticating && <span className="block text-gray-500">{t(M.discardsEdits)}</span>}
         </button>
@@ -912,18 +919,18 @@ const MyProposals = () => {
   const listPanel = (
     <div className="space-y-4">
       {busy && items.length === 0 && (
-        <div className="bg-white rounded-xl border border-gray-200 p-8 text-center text-gray-500 inline-flex items-center justify-center gap-2 w-full">
-          <Loader2 className="w-4 h-4 animate-spin" /> {t(M.loadingProposals)}
+        <div className="card p-8 text-center text-gray-600 inline-flex items-center justify-center gap-2 w-full" role="status">
+          <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" /> {t(M.loadingProposals)}
         </div>
       )}
 
       {/* A failed load leaves `items` empty too, and "No proposals yet" would
           then be a guess dressed up as a fact. Offer the retry instead. */}
       {!busy && items.length === 0 && error && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+        <div className="card p-8 text-center">
           <button
             onClick={() => void loadList()}
-            className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg"
+            className="btn-secondary"
           >
             {t(C.tryAgain)}
           </button>
@@ -931,15 +938,15 @@ const MyProposals = () => {
       )}
 
       {!busy && items.length === 0 && !error && (
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center space-y-3">
-          <Inbox className="w-10 h-10 mx-auto text-gray-300" />
-          <h2 className="text-lg font-bold text-gray-900">{t(M.noProposals)}</h2>
+        <div className="card-tinted p-8 text-center space-y-3">
+          <Inbox className="w-10 h-10 mx-auto text-gray-400" aria-hidden="true" />
+          <h2 className="text-xl font-semibold text-primary-950">{t(M.noProposals)}</h2>
           <p className="text-sm text-gray-600">
             {t(M.nothingFiled, { email: email.trim() || t(M.thisAddress) })}
           </p>
           <Link
             to="/submit-proposal"
-            className="inline-block px-6 py-3 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg"
+            className="btn-primary"
           >
             {t(M.submitProjectProposal)}
           </Link>
@@ -951,21 +958,21 @@ const MyProposals = () => {
           of a card among others. */}
       {items.filter((p) => p.editable).map((p) => (
         <div key={`edit-${p.id}`} role="alert"
-          className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-amber-900">
             <p className="font-semibold">{t(M.actionChanges)}</p>
             <p>{t(M.nameAndRef, { name: p.project_name || t(M.untitled), id: p.id })}</p>
           </div>
           <button onClick={() => startEditing(p)}
-            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-2">
-            <PencilLine className="w-4 h-4" /> {t(M.fixAndResubmit)}
+            className="btn-primary btn-sm gap-2">
+            <PencilLine className="w-4 h-4" aria-hidden="true" /> {t(M.fixAndResubmit)}
           </button>
         </div>
       ))}
 
       {items.filter((p) => p.may_submit_report && reportFor !== p.id).map((p) => (
         <div key={`action-${p.id}`} role="alert"
-          className="bg-amber-50 border border-amber-300 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+          className="rounded-2xl border border-amber-300 bg-amber-50 p-4 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="text-sm text-amber-900">
             <p className="font-semibold">
               {p.status === 'report_changes_requested' ? t(M.actionCorrectedReport) : t(M.actionReport)}
@@ -975,8 +982,8 @@ const MyProposals = () => {
             </p>
           </div>
           <button onClick={() => openReportForm(p)}
-            className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-2">
-            <Upload className="w-4 h-4" /> {p.status === 'report_changes_requested' ? t(M.sendCorrectedReport) : t(M.sendTheReport)}
+            className="btn-primary btn-sm gap-2">
+            <Upload className="w-4 h-4" aria-hidden="true" /> {p.status === 'report_changes_requested' ? t(M.sendCorrectedReport) : t(M.sendTheReport)}
           </button>
         </div>
       ))}
@@ -985,31 +992,36 @@ const MyProposals = () => {
         const open = expanded.includes(p.id) || reportFor === p.id
         return (
         <div key={p.id} id={`proposal-${p.id}`}
-          className={`bg-white rounded-xl shadow-sm border scroll-mt-6 ${
-            focusId === p.id || reportFor === p.id ? 'border-primary-400 ring-2 ring-primary-100' : 'border-gray-200'}`}>
-          <button type="button" onClick={() => toggle(p.id)} aria-expanded={open}
-            className="w-full text-start p-5 sm:p-6 flex items-start justify-between gap-3 hover:bg-gray-50 rounded-xl">
+          className={`bg-white rounded-2xl border scroll-mt-24 ${
+            focusId === p.id || reportFor === p.id ? 'border-primary-300 ring-2 ring-primary-100' : 'border-gray-200/80'}`}>
+          {/* The heading holds the toggle; its ::after stretches over the whole row. */}
+          <div className="relative p-5 sm:p-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-start sm:justify-between rounded-2xl hover:bg-sand-50">
             <div className="min-w-0">
-              <h2 className="text-lg font-bold text-gray-900">{p.project_name || t(M.untitled)}</h2>
-              <p className="text-sm text-gray-500 mt-0.5">
+              <h2 className="text-lg font-semibold text-gray-900">
+                <button type="button" onClick={() => toggle(p.id)} aria-expanded={open} aria-controls={`proposal-${p.id}-detail`}
+                  className="text-start after:absolute after:inset-0 after:rounded-2xl after:content-['']">
+                  {p.project_name || t(M.untitled)}
+                </button>
+              </h2>
+              <p className="text-sm text-gray-600 mt-0.5">
                 {t(M.refSubmitted, { id: p.id, date: formatDate(p.submitted_at, dateTag) })}
                 {p.version_no && p.version_no > 1 && <>{t(M.version, { n: p.version_no })}</>}
               </p>
               <p className="text-sm text-gray-700 mt-2">{STATUS_HINT[p.status] ? t(STATUS_HINT[p.status]) : ''}</p>
             </div>
-            <span className="flex items-center gap-2 shrink-0">
+            <span className="flex items-center justify-between gap-2 shrink-0">
               <StatusBadge status={p.status} />
-              <ChevronDown className={`w-5 h-5 text-gray-400 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+              <ChevronDown className={`w-5 h-5 text-gray-500 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
             </span>
-          </button>
+          </div>
 
           {open && (
-          <div className="px-5 sm:px-6 pb-6 space-y-3">
+          <div id={`proposal-${p.id}-detail`} className="px-5 sm:px-6 pb-6 space-y-4 border-t border-gray-100 pt-5">
 
           {p.decision_comment && (
             <blockquote className="border-s-4 border-amber-300 bg-amber-50 rounded-e-lg p-3 text-sm text-amber-900">
               <span className="flex items-center gap-1.5 font-semibold mb-1">
-                <MessageSquare className="w-3.5 h-3.5" /> {t(M.fromReviewTeam)}
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> {t(M.fromReviewTeam)}
               </span>
               <span className="whitespace-pre-line">{p.decision_comment}</span>
             </blockquote>
@@ -1017,7 +1029,7 @@ const MyProposals = () => {
 
           {/* ── The report that was already filed ── */}
           {p.report && (
-            <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 space-y-2">
+            <div className="rounded-xl border border-sand-200 bg-sand-50 p-4 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="text-xs font-semibold text-gray-700">
                   {t(M.completionReport)} {p.report.report_no > 1 && `#${p.report.report_no}`}
@@ -1034,9 +1046,9 @@ const MyProposals = () => {
                       <button
                         type="button"
                         onClick={() => void openFile(p.id, a.id, a.filename)}
-                        className="inline-flex items-center gap-1.5 px-2 py-1 text-xs bg-white border border-gray-200 rounded hover:border-primary-300 text-gray-700"
+                        className="inline-flex min-h-[36px] items-center gap-1.5 px-3 py-1.5 text-xs bg-white border border-gray-200 rounded-full hover:border-primary-300 text-gray-700"
                       >
-                        {openingFile === a.id ? <Loader2 className="w-3 h-3 animate-spin" /> : <Paperclip className="w-3 h-3" />}
+                        {openingFile === a.id ? <Loader2 className="w-3 h-3 animate-spin" aria-hidden="true" /> : <Paperclip className="w-3 h-3" aria-hidden="true" />}
                         <span dir="auto">{a.filename}</span>
                         <span className="text-gray-500">{formatBytes(a.size_bytes)}</span>
                       </button>
@@ -1060,7 +1072,7 @@ const MyProposals = () => {
               {p.report.decision === 'changes_requested' && p.report.decision_comment && (
                 <blockquote className="border-s-4 border-orange-300 bg-orange-50 rounded-e-lg p-3 text-sm text-orange-900">
                   <span className="flex items-center gap-1.5 font-semibold mb-1">
-                    <MessageSquare className="w-3.5 h-3.5" /> {t(M.stillToAdd)}
+                    <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> {t(M.stillToAdd)}
                   </span>
                   <span className="whitespace-pre-line">{p.report.decision_comment}</span>
                 </blockquote>
@@ -1069,15 +1081,15 @@ const MyProposals = () => {
           )}
 
           {p.awaiting_report_review && (
-            <p className="text-sm text-indigo-800 bg-indigo-50 border border-indigo-100 rounded-lg p-3 flex items-start gap-2">
-              <Eye className="w-4 h-4 mt-0.5 shrink-0" />
+            <p className="alert-info">
+              <Eye className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               {t(M.reportWithTeam)}
             </p>
           )}
 
           {p.completed && (
-            <p className="text-sm text-emerald-900 bg-emerald-50 border border-emerald-100 rounded-lg p-3 flex items-start gap-2">
-              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
+            <p className="alert flex items-start gap-3 border-accent-200 bg-accent-50 text-accent-900">
+              <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
               {t(M.projectClosed)}
             </p>
           )}
@@ -1087,7 +1099,7 @@ const MyProposals = () => {
 
           {/* ── Filing (or re-filing) a report ── */}
           {p.may_submit_report && reportFor !== p.id && (
-            <div className="pt-2 border-t border-gray-100 space-y-2">
+            <div className="pt-4 border-t border-gray-100 space-y-3">
               <p className="text-sm text-gray-600">
                 {p.status === 'report_changes_requested'
                   ? t(M.sendCorrectedHint)
@@ -1095,9 +1107,9 @@ const MyProposals = () => {
               </p>
               <button
                 onClick={() => openReportForm(p)}
-                className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 text-white font-semibold rounded-lg inline-flex items-center gap-2"
+                className="btn-primary gap-2"
               >
-                <Upload className="w-4 h-4" />
+                <Upload className="w-4 h-4" aria-hidden="true" />
                 {p.status === 'report_changes_requested' ? t(M.sendCorrectedReport) : t(M.sendCompletionReport)}
               </button>
             </div>
@@ -1114,12 +1126,12 @@ const MyProposals = () => {
           )}
 
           {p.editable && (
-            <div className="pt-2 border-t border-gray-100">
+            <div className="pt-4 border-t border-gray-100">
               <button
                 onClick={() => startEditing(p)}
-                className="px-5 py-2.5 bg-primary-600 hover:bg-primary-700 disabled:bg-gray-300 text-white font-semibold rounded-lg inline-flex items-center gap-2"
+                className="btn-primary gap-2"
               >
-                <PencilLine className="w-4 h-4" /> {t(M.fixAndResubmit)}
+                <PencilLine className="w-4 h-4" aria-hidden="true" /> {t(M.fixAndResubmit)}
               </button>
             </div>
           )}
@@ -1131,7 +1143,7 @@ const MyProposals = () => {
 
       {items.length > 0 && (
         <div className="text-center">
-          <button onClick={backToEmail} className="text-sm text-gray-500 hover:text-gray-800 hover:underline">
+          <button onClick={backToEmail} className="btn-ghost btn-sm">
             {t(M.signOut)}
           </button>
         </div>
@@ -1151,18 +1163,18 @@ const MyProposals = () => {
       {reauthenticating && codePanel}
 
       <div className={reauthenticating ? 'hidden' : 'space-y-6'} aria-hidden={reauthenticating}>
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6 space-y-2">
+        <div className="card space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-gray-900">
+            <h2 className="text-xl font-semibold text-primary-950">
               {editing.project_name || t(M.untitled)}{' '}
-              <span className="text-sm font-normal text-gray-500">{t(M.reference, { id: editing.id })}</span>
+              <span className="text-sm font-normal text-gray-600">{t(M.reference, { id: editing.id })}</span>
             </h2>
             <StatusBadge status={editing.status} />
           </div>
           {editing.decision_comment ? (
             <blockquote className="border-s-4 border-amber-300 bg-amber-50 rounded-e-lg p-3 text-sm text-amber-900">
               <span className="flex items-center gap-1.5 font-semibold mb-1">
-                <MessageSquare className="w-3.5 h-3.5" /> {t(M.reviewTeamAsked)}
+                <MessageSquare className="w-3.5 h-3.5" aria-hidden="true" /> {t(M.reviewTeamAsked)}
               </span>
               <span className="whitespace-pre-line">{editing.decision_comment}</span>
             </blockquote>
@@ -1173,9 +1185,9 @@ const MyProposals = () => {
           )}
           <button
             onClick={() => { setEditing(null); setPendingPayload(null); setView('list') }}
-            className="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 pt-1"
+            className="btn-ghost btn-sm gap-1.5 -ms-3"
           >
-            <ArrowLeft className="w-4 h-4" /> {t(M.backToProposals)}
+            <ArrowLeft className="w-4 h-4" aria-hidden="true" /> {t(M.backToProposals)}
           </button>
         </div>
 

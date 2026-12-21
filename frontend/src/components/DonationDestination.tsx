@@ -1,49 +1,52 @@
 /**
- * "Where should your donation go?" — the one choice on the Donate page.
+ * "Where should your donation go?": step 2 of the Donate page.
  *
  * It replaces two fields that asked the same thing (a static "Purpose" list
  * and a project picker). What a donor actually decides is where the money goes:
  *
  *   - the cause they arrived from (a program, an urgent need, a pop-up), if any;
- *   - "where the need is greatest", the default — giving must not require choosing;
+ *   - "where the need is greatest", the default: giving must not require choosing;
  *   - one of the projects open for donations.
  *
  * Built to stay light however many projects are open: at most three appear as
- * cards (featured first, as the API orders them), the rest sit in one
+ * rows (featured first, as the API orders them), the rest sit in one
  * "More projects" dropdown.
  *
- * What the old purpose list also carried — whether this is Zakat — is a
+ * What the old purpose list also carried, whether this is zakat, is a
  * religious distinction, not a destination, so it is one checkbox here. A
- * donor arriving from the Zakat al-Fitr or Kaffarah calculator is paying that
+ * donor arriving from the zakat al-fitr or kaffarah calculator is paying that
  * specific obligation; it is shown as a fixed line instead.
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { clsx } from 'clsx'
-import { HeartHandshake, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { isProjectOpen, type Project } from './FundraisingProjectsSection'
 import { defineMessages, useFormat, useT } from '../i18n'
 
 const M = defineMessages({
   legend: { en: 'Where should your donation go?', ar: 'إلى أين يذهب تبرعك؟' },
   anywhere: { en: 'Where the need is greatest', ar: 'حيث تشتد الحاجة' },
-  anywhereHint: { en: 'Our team directs it to the most urgent need.', ar: 'يوجّهه فريقنا إلى الحاجة الأكثر إلحاحًا.' },
-  causeHint: { en: 'The cause you came from', ar: 'القضية التي جئت منها' },
+  anywhereHint: {
+    en: 'Our team sends it to the most urgent need.',
+    ar: 'يوجّهه فريقنا إلى أشد الاحتياجات إلحاحًا.',
+  },
+  causeHint: { en: 'Your choice', ar: 'اختيارك' },
   raisedOf: { en: '{raised} raised of {goal}', ar: 'جُمع {raised} من أصل {goal}' },
   moreProjects: { en: 'More projects ({count})', ar: 'مشاريع أخرى ({count})' },
-  percentFunded: { en: '{percent}% funded', ar: 'مُوّل {percent}%' },
+  percentFunded: { en: '{percent}% funded', ar: 'مُوِّل {percent}%' },
   chooseProject: { en: 'Choose a project…', ar: 'اختر مشروعًا…' },
   projectHint: {
-    en: 'Your gift is added to the project’s total as soon as it is confirmed.',
-    ar: 'يُضاف تبرعك إلى رصيد المشروع فور تأكيده.',
+    en: 'Your gift counts toward this project’s goal as soon as the payment goes through.',
+    ar: 'يُحتسب تبرعك ضمن هدف هذا المشروع فور إتمام الدفع.',
   },
-  isZakat: { en: 'This donation is my Zakat', ar: 'هذا التبرع من زكاتي' },
+  isZakat: { en: 'This is my zakat', ar: 'هذا التبرع من زكاتي' },
   isZakatHint: {
-    en: 'We then give it only to people eligible to receive Zakat.',
-    ar: 'عندها لا نصرفه إلا لمستحقي الزكاة.',
+    en: 'We will give it only to people eligible to receive zakat.',
+    ar: 'لن نصرفه إلا لمن تحق لهم الزكاة.',
   },
   paying: { en: 'You are paying: {type}', ar: 'أنت تؤدي: {type}' },
   notThis: { en: 'This is not {type}', ar: 'ليس هذا {type}' },
-  zakatAlFitr: { en: 'Zakat al-Fitr', ar: 'زكاة الفطر' },
+  zakatAlFitr: { en: 'Zakat al-fitr', ar: 'زكاة الفطر' },
   kaffarah: { en: 'Kaffarah', ar: 'الكفارة' },
   fidya: { en: 'Fidya', ar: 'الفدية' },
 })
@@ -60,6 +63,22 @@ export type Destination =
 const API_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000'
 const CARDS = 3
 
+/**
+ * The numbered heading of one step of the Donate form. Lives here because this
+ * component renders step 2's heading inside its own <legend>.
+ */
+export const StepTitle = ({ n, id, children }: { n: number; id?: string; children: ReactNode }) => (
+  <h2 id={id} className="flex items-center gap-3 font-heading text-xl font-semibold text-primary-950 sm:text-2xl">
+    <span
+      aria-hidden="true"
+      className="ltr-nums flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-900 font-sans text-sm font-semibold text-white"
+    >
+      {n}
+    </span>
+    {children}
+  </h2>
+)
+
 interface Props {
   value: Destination
   onChange: (d: Destination) => void
@@ -71,10 +90,12 @@ interface Props {
   onZakatChange: (v: boolean) => void
   givingType: FixedGivingType | null
   onClearGivingType: () => void
+  /** When set, the legend is rendered as the numbered heading of that step. */
+  step?: number
 }
 
 const DonationDestination = ({
-  value, onChange, cause, preselect, isZakat, onZakatChange, givingType, onClearGivingType,
+  value, onChange, cause, preselect, isZakat, onZakatChange, givingType, onClearGivingType, step,
 }: Props) => {
   const t = useT()
   const { money } = useFormat()
@@ -107,21 +128,27 @@ const DonationDestination = ({
   const more = projects.slice(CARDS)
   const selectedMore = value.kind === 'project' && more.some((p) => p.id === value.id) ? value.id : ''
 
-  // One line per option inside a single box: a list, not a stack of cards,
-  // so the question costs the page about as much as the old dropdown did.
-  const option = (key: string, checked: boolean, pick: () => void, title: string, meta?: string, metaLabel?: string) => (
+  // One row per option inside a single box: a list, not a stack of cards, so
+  // the question stays light however many projects are open.
+  const option = (
+    key: string, checked: boolean, pick: () => void, title: string,
+    opts: { meta?: string; metaLabel?: string; hint?: string } = {},
+  ) => (
     <label
       key={key}
       className={clsx(
-        'flex min-h-[44px] cursor-pointer items-center gap-3 px-3 py-2 transition-colors',
-        checked ? 'bg-primary-50' : 'hover:bg-gray-50',
+        'flex min-h-[52px] cursor-pointer items-center gap-3 px-4 py-2.5 transition-colors',
+        checked ? 'bg-primary-50' : 'hover:bg-sand-50',
       )}
     >
-      <input type="radio" name="donate-destination" checked={checked} onChange={pick} />
-      <span className={clsx('min-w-0 flex-1 truncate', checked ? 'font-semibold text-primary-900' : 'text-gray-900')} dir="auto">
-        {title}
+      <input type="radio" name="donate-destination" className="h-4 w-4 shrink-0 accent-primary-800" checked={checked} onChange={pick} />
+      <span className="min-w-0 flex-1">
+        <span className={clsx('block truncate', checked ? 'font-semibold text-primary-950' : 'text-gray-900')} dir="auto">
+          {title}
+        </span>
+        {opts.hint && <span className="block text-sm text-gray-600">{opts.hint}</span>}
       </span>
-      {meta && <span className="shrink-0 text-xs text-gray-500" title={metaLabel}>{meta}</span>}
+      {opts.meta && <span className="shrink-0 text-xs font-medium text-gray-600" title={opts.metaLabel}>{opts.meta}</span>}
     </label>
   )
 
@@ -130,28 +157,30 @@ const DonationDestination = ({
   })
 
   return (
-    <fieldset data-testid="donate-destination">
-      <legend className="mb-2 flex items-center gap-2 text-lg font-semibold text-gray-900">
-        <HeartHandshake aria-hidden="true" className="h-5 w-5 text-primary-600" />
-        {t(M.legend)}
+    <fieldset data-testid="donate-destination" className="min-w-0">
+      <legend className="mb-4 w-full">
+        {step ? <StepTitle n={step}>{t(M.legend)}</StepTitle> : (
+          <span className="text-lg font-semibold text-gray-900">{t(M.legend)}</span>
+        )}
       </legend>
 
-      <div className="divide-y divide-gray-100 overflow-hidden rounded-lg border border-gray-200">
+      <div className="divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200">
         {cause && !causeIsProject && option('cause', value.kind === 'cause',
-          () => onChange({ kind: 'cause', title: cause }), cause, t(M.causeHint))}
-        {option('general', value.kind === 'general', () => onChange({ kind: 'general' }), t(M.anywhere), undefined, t(M.anywhereHint))}
+          () => onChange({ kind: 'cause', title: cause }), cause, { meta: t(M.causeHint) })}
+        {option('general', value.kind === 'general', () => onChange({ kind: 'general' }), t(M.anywhere),
+          { hint: t(M.anywhereHint) })}
         {cards.map((p) => option(`p${p.id}`, value.kind === 'project' && value.id === p.id,
           () => onChange({ kind: 'project', id: p.id, title: p.title }), p.title,
-          t(M.percentFunded, { percent: Math.round(p.progress_percent) }), raised(p)))}
+          { meta: t(M.percentFunded, { percent: Math.round(p.progress_percent) }), metaLabel: raised(p) }))}
 
         {more.length > 0 && (
-          <div className={clsx('flex flex-wrap items-center gap-2 px-3 py-2', selectedMore && 'bg-primary-50')}>
+          <div className={clsx('flex flex-wrap items-center gap-2 px-4 py-2.5', selectedMore && 'bg-primary-50')}>
             <label htmlFor="donate-more-projects" className="shrink-0 text-sm text-gray-700">
               {t(M.moreProjects, { count: more.length })}
             </label>
             <select
               id="donate-more-projects"
-              className="min-w-0 flex-1 rounded-md border border-gray-300 bg-white px-2 py-1.5 text-sm"
+              className="min-h-[40px] min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-2 py-1.5 text-sm"
               value={selectedMore}
               onChange={(e) => {
                 const p = more.find((x) => x.id === Number(e.target.value))
@@ -166,22 +195,25 @@ const DonationDestination = ({
       </div>
       {value.kind === 'project' && <p className="help-text">{t(M.projectHint)}</p>}
 
-      <div className="mt-3">
+      <div className="mt-4">
         {givingType ? (
-          <p className="flex flex-wrap items-center gap-2 rounded-lg bg-accent-50 px-3 py-2 text-sm text-accent-800" data-testid="donate-giving-type">
+          <p className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-accent-200 bg-accent-50 px-4 py-3 text-sm font-medium text-accent-800" data-testid="donate-giving-type">
             {t(M.paying, { type: t(FIXED_GIVING_TYPES[givingType]) })}
-            <button type="button" className="inline-flex items-center gap-1 text-xs underline" onClick={onClearGivingType}>
+            <button type="button" className="inline-flex min-h-[32px] items-center gap-1 text-xs font-normal underline underline-offset-2" onClick={onClearGivingType}>
               <X aria-hidden="true" className="h-3 w-3" />
               {t(M.notThis, { type: t(FIXED_GIVING_TYPES[givingType]) })}
             </button>
           </p>
         ) : (
-          <label className="flex items-start gap-3 text-sm text-gray-800">
-            <input type="checkbox" className="mt-0.5 h-4 w-4" data-testid="donate-zakat"
+          <label className={clsx(
+            'flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 transition-colors',
+            isZakat ? 'border-primary-300 bg-primary-50' : 'border-gray-200 hover:bg-sand-50',
+          )}>
+            <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-primary-800" data-testid="donate-zakat"
               checked={isZakat} onChange={(e) => onZakatChange(e.target.checked)} />
             <span>
-              <span className="font-medium">{t(M.isZakat)}</span>
-              <span className="block text-gray-600">{t(M.isZakatHint)}</span>
+              <span className="block font-semibold text-gray-900">{t(M.isZakat)}</span>
+              <span className="block text-sm text-gray-600">{t(M.isZakatHint)}</span>
             </span>
           </label>
         )}

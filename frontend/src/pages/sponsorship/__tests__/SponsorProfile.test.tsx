@@ -118,6 +118,6 @@ describe('SponsorProfile', () => {
   it('explains a profile that is no longer available', async () => {
     api.profile = null
     renderAt()
-    expect(await screen.findByText('This profile is no longer available')).toBeInTheDocument()
+    expect(await screen.findByRole('heading', { level: 1, name: 'This profile is no longer available' })).toBeInTheDocument()
   })
 })

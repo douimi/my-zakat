@@ -15,14 +15,15 @@
  */
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2 } from 'lucide-react'
+import { AlertTriangle, ArrowRight, CheckCircle2 } from 'lucide-react'
 import SEOHead from '../components/SEOHead'
+import PageHeader from '../components/ui/PageHeader'
 import ProposalForm, {
   buildProposalPayload,
   parseFieldErrors,
   type FieldError,
 } from '../components/proposals/ProposalForm'
-import { defineMessages, useLocale, useT } from '../i18n'
+import { defineMessages, useFormat, useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
 
 const M = defineMessages({
@@ -38,33 +39,41 @@ const M = defineMessages({
     en: '',
     ar: 'أحد مشاريعك الممولة لم يُقبل تقرير إنجازه بعد. يُرجى إرسال هذا التقرير وانتظار قبوله قبل تقديم طلب تمويل جديد.',
   },
-  submittedSeoTitle: { en: 'Proposal Submitted', ar: 'تم إرسال المقترح' },
+  submittedSeoTitle: { en: 'Proposal received', ar: 'وصلنا مقترحك' },
   submittedSeoDescription: { en: 'Your project proposal has been received.', ar: 'وصلنا مقترح مشروعك.' },
+  // e2e waits for a heading matching /proposal received/i.
   received: { en: 'Proposal received', ar: 'وصلنا مقترحك' },
   /** {email} is shown in bold. */
   thankYou: {
-    en: 'Thank you for submitting your project proposal. Our review team will study your request and get back to you at {email}.',
-    ar: 'شكرًا لك على تقديم مقترح مشروعك. سيدرس فريق المراجعة طلبك ويتواصل معك على {email}.',
+    en: 'Thank you. Our review team will study your proposal and reply to {email}.',
+    ar: 'شكرًا لك. سيدرس فريق المراجعة مقترحك ويردّ عليك عبر {email}.',
   },
+  // e2e reads the reference from the element holding "Reference number:".
   reference: { en: 'Reference number:', ar: 'الرقم المرجعي:' },
+  keepReference: { en: 'Keep this number: it identifies your application in every message from us.', ar: 'احتفظ بهذا الرقم، فهو يعرّف طلبك في كل رسائلنا إليك.' },
   /** {link} is the "My proposals" link. */
   checkStatus: {
-    en: 'You can check its status at any time from {link} — we will email you a sign-in code, no account needed.',
-    ar: 'يمكنك متابعة حالة طلبك في أي وقت من صفحة {link}. سنرسل إليك رمز التحقق عبر البريد الإلكتروني، ولا حاجة إلى إنشاء حساب.',
+    en: 'You can follow it at any time from {link}. We email you a sign-in code, so no account is needed.',
+    ar: 'يمكنك متابعة طلبك في أي وقت من صفحة {link}. سنرسل إليك رمز الدخول عبر البريد الإلكتروني، فلا حاجة إلى إنشاء حساب.',
   },
   myProposals: { en: 'My proposals', ar: 'مقترحاتي' },
-  seoTitle: { en: 'Submit a Project Proposal', ar: 'قدّم مقترح مشروع' },
+  seoTitle: { en: 'Apply for project funding', ar: 'اطلب تمويلًا لمشروعك' },
   seoDescription: {
-    en: 'Apply for funding support from the Zakat Distribution Foundation. Fill in the four-section form to describe your project, its beneficiaries, plan, and budget.',
-    ar: 'اطلب دعمًا لتمويل مشروعك من مؤسسة توزيع الزكاة. املأ النموذج المكوّن من أربعة أقسام لتعريفنا بمشروعك والمستفيدين منه وخطته وميزانيته.',
+    en: 'Apply to the Zakat Distribution Foundation (MyZakat) for project funding. Describe your project, its beneficiaries, plan and budget in four short steps.',
+    ar: 'اطلب تمويلًا لمشروعك من مؤسسة توزيع الزكاة (MyZakat). عرّفنا بمشروعك والمستفيدين منه وخطته وميزانيته في أربع خطوات قصيرة.',
   },
-  title: { en: 'Submit a Project Proposal', ar: 'قدّم مقترح مشروع' },
-  /** {org} is the foundation's name, shown in bold. */
+  title: { en: 'Apply for project funding', ar: 'اطلب تمويلًا لمشروعك' },
   lead: {
-    en: "Apply for funding support from the {org}. We'll email you a reference number and follow up after review.",
-    ar: 'اطلب دعمًا لتمويل مشروعك من {org}. سنرسل إليك رقمًا مرجعيًا عبر البريد الإلكتروني، ونتواصل معك بعد دراسة طلبك.',
+    en: 'Tell us about your project in four steps. We email you a reference number and reply once our review team has studied it.',
+    ar: 'عرّفنا بمشروعك في أربع خطوات. نرسل إليك رقمًا مرجعيًا عبر البريد الإلكتروني، ونردّ عليك بعد أن يدرس فريق المراجعة طلبك.',
   },
-  org: { en: 'Zakat Distribution Foundation', ar: 'مؤسسة توزيع الزكاة' },
+  howItWorks: { en: 'How it works', ar: 'كيف يسير الطلب' },
+  how1: { en: 'Fill in the four steps: you, the project, the plan and the budget.', ar: 'املأ الخطوات الأربع: بياناتك، والمشروع، والخطة، والميزانية.' },
+  how2: { en: 'We email you a reference number.', ar: 'نرسل إليك رقمًا مرجعيًا عبر البريد الإلكتروني.' },
+  how3: { en: 'Our review team studies your proposal, and may ask you for changes.', ar: 'يدرس فريق المراجعة مقترحك، وقد يطلب منك بعض التعديلات.' },
+  how4: { en: 'You follow every step from My proposals, with a code we email you.', ar: 'تتابع كل مرحلة من صفحة «مقترحاتي» برمز نرسله إلى بريدك.' },
+  alreadyApplied: { en: 'Already applied?', ar: 'قدّمت طلبًا من قبل؟' },
+  alreadyAppliedLead: { en: 'See where your application stands, or send the changes we asked for.', ar: 'اطّلع على حالة طلبك، أو أرسل التعديلات التي طلبناها.' },
   blockedTitle: { en: 'One of your projects still needs a completion report', ar: 'أحد مشاريعك ما زال بحاجة إلى تقرير الإنجاز' },
   goToProposals: { en: 'Go to my proposals', ar: 'اذهب إلى مقترحاتي' },
 })
@@ -82,6 +91,7 @@ const SubmitProposal = () => {
   const t = useT()
   // Server messages are English: the Arabic site shows its own instead.
   const isAr = useLocale() === 'ar'
+  const fmt = useFormat()
   const [submitting, setSubmitting] = useState(false)
   const [submittedId, setSubmittedId] = useState<number | null>(null)
   const [submittedEmail, setSubmittedEmail] = useState('')
@@ -139,77 +149,108 @@ const SubmitProposal = () => {
     const [thanksBefore, thanksAfter] = around(t(M.thankYou), 'email')
     const [statusBefore, statusAfter] = around(t(M.checkStatus), 'link')
     return (
-      <div className="min-h-screen bg-gray-50 py-16">
+      <div className="bg-white">
         <SEOHead title={t(M.submittedSeoTitle)} description={t(M.submittedSeoDescription)} canonicalPath="/submit-proposal" />
-        <div className="section-container">
-          <div className="max-w-xl mx-auto card sm:p-10 text-center">
-            <div className="w-16 h-16 mx-auto bg-green-100 rounded-full flex items-center justify-center mb-6">
-              <CheckCircle2 className="w-9 h-9 text-green-700" aria-hidden="true" />
+        <PageHeader
+          eyebrow={t(C.projectFunding)}
+          title={t(M.received)}
+          crumbs={[{ to: '/submit-proposal', label: t(C.applyForSupport) }]}
+          description={<>{thanksBefore}<strong className="break-all text-gray-900">{submittedEmail}</strong>{thanksAfter}</>}
+        />
+        <div className="section-container py-10 sm:py-14">
+          <div className="card max-w-2xl sm:p-8">
+            <div className="flex items-start gap-4">
+              <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent-50 text-accent-700">
+                <CheckCircle2 className="h-6 w-6" aria-hidden="true" />
+              </span>
+              <div className="min-w-0 space-y-3">
+                <p className="text-lg text-gray-900">
+                  {t(M.reference)} <strong className="font-heading text-2xl text-primary-950" dir={isAr ? 'ltr' : undefined}>#{submittedId}</strong>
+                </p>
+                <p className="text-sm text-gray-600">{t(M.keepReference)}</p>
+                <p className="text-sm text-gray-700">
+                  {statusBefore}
+                  <Link to="/my-proposals" className="link">{t(M.myProposals)}</Link>
+                  {statusAfter}
+                </p>
+              </div>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-heading font-bold text-gray-900 mb-3">{t(M.received)}</h1>
-            <p className="text-gray-600 leading-relaxed mb-6">
-              {thanksBefore}<strong>{submittedEmail}</strong>{thanksAfter}
-            </p>
-            <p className="text-sm text-gray-500 mb-6">
-              {t(M.reference)} <strong dir={isAr ? 'ltr' : undefined}>#{submittedId}</strong>
-            </p>
-            <p className="text-sm text-gray-600 mb-8">
-              {statusBefore}
-              <Link to="/my-proposals" className="text-primary-700 font-medium hover:underline">{t(M.myProposals)}</Link>
-              {statusAfter}
-            </p>
-            <button onClick={() => navigate('/')} className="btn-primary">
-              {t(C.backToHome)}
-            </button>
+            <div className="mt-6 flex flex-wrap gap-3 border-t border-gray-100 pt-6">
+              <Link to="/my-proposals" className="btn-secondary">{t(C.checkApplication)}</Link>
+              <button type="button" onClick={() => navigate('/')} className="btn-ghost">
+                {t(C.backToHome)}
+              </button>
+            </div>
           </div>
         </div>
       </div>
     )
   }
 
-  const [leadBefore, leadAfter] = around(t(M.lead), 'org')
+  const howSteps = [M.how1, M.how2, M.how3, M.how4]
 
   return (
-    <div className="min-h-screen bg-gray-50 py-8 sm:py-12">
+    <div className="bg-white">
       <SEOHead
         title={t(M.seoTitle)}
         description={t(M.seoDescription)}
         canonicalPath="/submit-proposal"
       />
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 space-y-6">
+      <PageHeader
+        eyebrow={t(C.projectFunding)}
+        title={t(M.title)}
+        crumbLabel={t(C.applyForSupport)}
+        description={t(M.lead)}
+      />
 
-        {/* Header */}
-        <div className="text-center">
-          <Link to="/" className="text-sm text-gray-500 hover:text-gray-800 inline-flex items-center gap-1 mb-4"><ArrowLeft className="w-4 h-4" /> {t(C.backToHome)}</Link>
-          <h1 className="text-3xl sm:text-4xl font-heading font-bold text-gray-900">{t(M.title)}</h1>
-          <p className="text-gray-600 mt-2 max-w-2xl mx-auto">
-            {leadBefore}<strong>{t(M.org)}</strong>{leadAfter}
-          </p>
-        </div>
+      <div className="section-container py-10 sm:py-14">
+        <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start xl:gap-12">
+          <div className="min-w-0 space-y-6">
+            {blockedMessage && (
+              <div className="alert-warning flex-col gap-3 p-5" role="status">
+                <h2 className="flex items-center gap-2 text-base font-semibold text-amber-950">
+                  <AlertTriangle className="h-5 w-5" aria-hidden="true" />
+                  {t(M.blockedTitle)}
+                </h2>
+                <p>{blockedMessage}</p>
+                <Link to="/my-proposals" className="btn-secondary btn-sm gap-2">
+                  {t(M.goToProposals)} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </Link>
+              </div>
+            )}
 
-        {blockedMessage && (
-          <div className="mb-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
-            <h2 className="text-base font-bold text-amber-900 flex items-center gap-2">
-              <AlertTriangle className="w-5 h-5" />
-              {t(M.blockedTitle)}
-            </h2>
-            <p className="text-sm text-amber-900 mt-2">{blockedMessage}</p>
-            <Link
-              to="/my-proposals"
-              className="mt-4 inline-flex items-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold rounded-lg"
-            >
-              {t(M.goToProposals)} <ArrowRight className="w-4 h-4" />
-            </Link>
+            <ProposalForm
+              mode="create"
+              onSubmit={handleSubmit}
+              submitting={submitting}
+              fieldErrors={fieldErrors}
+              genericError={genericError}
+            />
           </div>
-        )}
 
-        <ProposalForm
-          mode="create"
-          onSubmit={handleSubmit}
-          submitting={submitting}
-          fieldErrors={fieldErrors}
-          genericError={genericError}
-        />
+          <aside className="space-y-4 lg:sticky lg:top-24">
+            <div className="card-tinted">
+              <h2 className="text-lg font-semibold text-primary-950">{t(M.howItWorks)}</h2>
+              <ol className="mt-4 space-y-4">
+                {howSteps.map((step, i) => (
+                  <li key={i} className="flex gap-3 text-sm text-gray-700">
+                    <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary-800 text-xs font-semibold text-white">
+                      {isAr ? fmt.number(i + 1) : i + 1}
+                    </span>
+                    <span className="pt-1">{t(step)}</span>
+                  </li>
+                ))}
+              </ol>
+            </div>
+            <div className="card">
+              <p className="font-semibold text-gray-900">{t(M.alreadyApplied)}</p>
+              <p className="mt-1 text-sm text-gray-600">{t(M.alreadyAppliedLead)}</p>
+              <Link to="/my-proposals" className="link mt-3 inline-flex items-center gap-1.5 text-sm">
+                {t(C.checkApplication)} <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            </div>
+          </aside>
+        </div>
       </div>
     </div>
   )

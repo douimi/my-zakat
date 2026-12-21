@@ -11,12 +11,13 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ExternalLink, FileDown, HeartHandshake, LogOut } from 'lucide-react'
 import SEOHead from '../../components/SEOHead'
+import PageHeader from '../../components/ui/PageHeader'
 import Disclosure from '../../components/ui/Disclosure'
 import PortalSignIn from '../../components/sponsorship/PortalSignIn'
-import { ProfileAvatar } from '../../components/sponsorship/CaseCard'
+import { ProfileAvatar, placeLine } from '../../components/sponsorship/CaseCard'
 import { NEED_LABELS } from '../../components/sponsorship/labels'
 import { useCounts } from '../../components/sponsorship/useCounts'
-import { defineMessages, useFormat, usePick, useT } from '../../i18n'
+import { defineMessages, useFormat, useLocale, usePick, useT } from '../../i18n'
 import { C } from '../../i18n/common'
 import {
   assetUrl, cancelMySponsorship, clearSponsorshipPortalToken, fetchMySponsorships, fetchReceipt,
@@ -25,61 +26,60 @@ import {
 
 const M = defineMessages({
   title: { en: 'My sponsorships', ar: 'كفالاتي' },
-  lead: { en: 'Your sponsorships, your payments, and what your support has made possible.', ar: 'كفالاتك ومدفوعاتك وما أتاحه دعمك.' },
-  signedInAs: { en: 'Sponsorships of {email}', ar: 'كفالات {email}' },
-  signOut: { en: 'Sign out', ar: 'خروج' },
-  none: { en: 'You have no sponsorship yet.', ar: 'ليست لديك أي كفالة بعد.' },
+  lead: { en: 'Your sponsorships, your payments, and what your support has done.', ar: 'كفالاتك ومدفوعاتك، وما أثمره عطاؤك.' },
+  signedInAs: { en: 'Signed in as {email}', ar: 'أنت مسجَّل بالبريد {email}' },
+  signOut: { en: 'Sign out', ar: 'تسجيل الخروج' },
+  none: { en: 'You have no sponsorship yet.', ar: 'لا كفالة لديك بعد.' },
   findSomeone: { en: 'Find someone to sponsor', ar: 'اختر من تكفله' },
-  active: { en: 'Active', ar: 'قائمة' },
+  active: { en: 'Active', ar: 'جارية' },
   pastDue: { en: 'Payment problem', ar: 'مشكلة في الدفع' },
   canceled: { en: 'Stopped', ar: 'متوقفة' },
   ended: { en: 'Ended', ar: 'منتهية' },
   perMonth: { en: '{amount} a month', ar: '{amount} شهريًا' },
   since: { en: 'since {date}', ar: 'منذ {date}' },
   endedOn: { en: 'until {date}', ar: 'حتى {date}' },
-  given: { en: 'You have given {amount}', ar: 'قدّمت حتى الآن {amount}' },
+  given: { en: 'You have given {amount} so far', ar: 'قدّمت حتى الآن {amount}' },
   pastDueBody: {
     en: 'Your last monthly payment did not go through. Stripe will try again; please check that your card is still valid.',
-    ar: 'لم تنجح دفعتك الشهرية الأخيرة. سيعيد Stripe المحاولة؛ يُرجى التأكد من صلاحية بطاقتك.',
+    ar: 'لم تنجح دفعتك الشهرية الأخيرة. سيعيد Stripe المحاولة، فتأكّد من أن بطاقتك لا تزال صالحة.',
   },
   caseClosed: {
     en: 'This case has been closed, so your sponsorship ended and you are no longer charged. Thank you for everything you gave.',
-    ar: 'تم إغلاق هذا الملف، فانتهت كفالتك ولن يُخصم منك أي مبلغ. جزاك الله خيرًا على كل ما قدّمت.',
+    ar: 'أُغلق هذا الملف، فانتهت كفالتك ولن يُخصم منك شيء بعد الآن. جزاك الله خيرًا على كل ما قدّمت.',
   },
-  impact: { en: 'How the support was used', ar: 'أوجه صرف الدعم' },
-  impactSummary: { en: '{distributed} distributed of {received} received', ar: 'صُرف {distributed} من أصل {received} مستلمة' },
-  ledgerReceived: { en: 'Received for them (all sponsors)', ar: 'المستلم لصالحهم (من كل الكفلاء)' },
-  ledgerDistributed: { en: 'Distributed to them', ar: 'المصروف لهم' },
-  ledgerBalance: { en: 'Waiting to be distributed', ar: 'بانتظار الصرف' },
+  impact: { en: 'How the support was used', ar: 'كيف صُرف الدعم' },
+  impactSummary: { en: '{distributed} distributed out of {received} received', ar: 'صُرف {distributed} من أصل {received} وصلت لهم' },
+  ledgerReceived: { en: 'Received for them, from all sponsors', ar: 'ما وصل لهم من جميع الكفلاء' },
+  ledgerDistributed: { en: 'Distributed to them', ar: 'ما صُرف لهم' },
+  ledgerBalance: { en: 'Set aside for them', ar: 'محفوظ لهم بانتظار الصرف' },
   balanceNote: {
     en: 'Support is usually distributed once a month or when a need arises; the balance shows what is set aside for them.',
-    ar: 'يُصرف الدعم عادةً مرة كل شهر أو عند ظهور حاجة، ويُظهر الرصيد ما خُصّص لهم.',
+    ar: 'يُصرف الدعم عادةً مرة في الشهر أو عند طروء حاجة، ويبيّن الرصيد ما هو محفوظ لهم.',
   },
-  noDistribution: { en: 'No distribution recorded yet.', ar: 'لم تُسجَّل أي عملية صرف بعد.' },
-  updates: { en: 'News', ar: 'الأخبار' },
-  updatesSummary: { en: '{count} updates', ar: 'عدد الأخبار: {count}' },
-  noUpdates: { en: 'No news yet. Our team will post here.', ar: 'لا توجد أخبار بعد، وسينشر فريقنا هنا.' },
+  noDistribution: { en: 'No distribution has been recorded yet.', ar: 'لم يُسجَّل أي صرف بعد.' },
+  updates: { en: 'News from our team', ar: 'أخبار من فريقنا' },
+  noUpdatesShort: { en: 'Nothing yet', ar: 'لا أخبار بعد' },
+  noUpdates: { en: 'No news yet. Our team will post updates here.', ar: 'لا أخبار بعد، وسينشر فريقنا مستجداتهم هنا.' },
   payments: { en: 'My payments and receipts', ar: 'مدفوعاتي وإيصالاتي' },
-  paymentsSummary: { en: '{count} payments', ar: 'عدد الدفعات: {count}' },
-  receipt: { en: 'Receipt', ar: 'إيصال' },
-  profile: { en: 'See their profile', ar: 'عرض الصفحة' },
+    receipt: { en: 'Receipt', ar: 'إيصال' },
+  profile: { en: 'See their profile', ar: 'عرض الملف' },
   stop: { en: 'Stop this sponsorship', ar: 'إيقاف هذه الكفالة' },
   stopTitle: { en: 'Stop sponsoring {name}?', ar: 'إيقاف كفالة {name}؟' },
   stopBody: {
     en: 'You will not be charged again. Their profile goes back to the list so someone else can take over your share.',
-    ar: 'لن يُخصم منك أي مبلغ بعد الآن، وتعود صفحتهم إلى القائمة ليتولى غيرك حصتك.',
+    ar: 'لن يُخصم منك شيء بعد الآن، ويعود ملفهم إلى القائمة ليتولى غيرك حصتك.',
   },
   stopReason: { en: 'Would you tell us why? (optional)', ar: 'هل تخبرنا بالسبب؟ (اختياري)' },
   rFinancial: { en: 'My own finances', ar: 'ظروفي المالية' },
   rChanged: { en: 'I changed my mind', ar: 'غيّرت رأيي' },
-  rOther: { en: 'I support someone else instead', ar: 'أدعم شخصًا آخر بدلًا من ذلك' },
+  rOther: { en: 'I am sponsoring someone else instead', ar: 'صرت أكفل شخصًا آخر' },
   rOtherReason: { en: 'Another reason', ar: 'سبب آخر' },
   stopNote: { en: 'Anything else (optional)', ar: 'ملاحظات أخرى (اختياري)' },
   confirmStop: { en: 'Stop the sponsorship', ar: 'إيقاف الكفالة' },
-  keep: { en: 'Keep it', ar: 'الإبقاء عليها' },
+  keep: { en: 'Keep my sponsorship', ar: 'أبقِ على كفالتي' },
   stopping: { en: 'Stopping…', ar: 'جارٍ الإيقاف…' },
-  stopFailed: { en: 'We could not stop the payments just now. Nothing has changed; please try again.', ar: 'تعذّر إيقاف الدفعات الآن. لم يتغير شيء؛ يُرجى المحاولة مرة أخرى.' },
-  sessionExpired: { en: 'Your session has ended. Sign in again to continue.', ar: 'انتهت الجلسة. سجّل الدخول من جديد للمتابعة.' },
+  stopFailed: { en: 'We could not stop the payments just now. Nothing has changed, so please try again.', ar: 'تعذّر إيقاف الدفعات الآن، ولم يتغير شيء. يُرجى المحاولة مرة أخرى.' },
+  sessionExpired: { en: 'Your session has ended. Sign in again to continue.', ar: 'انتهت جلستك. سجّل الدخول من جديد للمتابعة.' },
   loadFailed: { en: 'We could not load your sponsorships.', ar: 'تعذّر تحميل كفالاتك.' },
 })
 
@@ -141,7 +141,8 @@ const StopDialog = ({ item, onClose, onStopped }: { item: SponsorshipView; onClo
 const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: (v: SponsorshipView) => void }) => {
   const t = useT()
   const pick = usePick()
-  const { money, date } = useFormat()
+  const locale = useLocale()
+  const { money, date, plural } = useFormat()
   const counts = useCounts()
   const [stopping, setStopping] = useState(false)
   const name = item.case.display_name || item.case.reference
@@ -158,6 +159,13 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
+  const updatesCount = locale === 'ar'
+    ? plural(item.updates.length, { one: 'خبر واحد', two: 'خبران', few: '{count} أخبار', many: '{count} خبرًا', other: '{count} خبر' })
+    : plural(item.updates.length, { one: 'One update', other: '{count} updates' })
+  const paymentsCount = locale === 'ar'
+    ? plural(item.payments.length, { one: 'دفعة واحدة', two: 'دفعتان', few: '{count} دفعات', many: '{count} دفعة', other: '{count} دفعة' })
+    : plural(item.payments.length, { one: 'One payment', other: '{count} payments' })
+
   const facts: string[] = []
   if (item.case.age != null) facts.push(counts.age(item.case.age))
   if (item.case.household_size) facts.push(counts.household(item.case.household_size))
@@ -171,7 +179,7 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
             <h2 className="truncate text-lg font-heading font-semibold text-gray-900">{name}</h2>
             <span className={statusClass}>{t(statusLabel)}</span>
           </div>
-          <p className="text-sm text-gray-600">{[...facts, [item.case.region, item.case.country].filter(Boolean).join('، ')].join(' · ')}</p>
+          <p className="text-sm text-gray-600">{[...facts, placeLine(item.case.region, item.case.country, locale)].filter(Boolean).join(' · ')}</p>
           <p className="mt-1 text-sm text-gray-800">
             <span className="font-semibold">{t(M.perMonth, { amount: money(item.monthly_amount_cents) })}</span>
             {item.started_at && <span className="text-gray-600"> · {t(M.since, { date: date(item.started_at) })}</span>}
@@ -190,11 +198,11 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
         <Disclosure variant="plain" defaultOpen={running}
           title={t(M.impact)}
           summary={t(M.impactSummary, { distributed: money(disbursed_cents), received: money(collected_cents) })}>
-          <dl className="grid grid-cols-3 gap-3 text-center">
+          <dl className="grid gap-3 text-center sm:grid-cols-3">
             {[[M.ledgerReceived, collected_cents], [M.ledgerDistributed, disbursed_cents], [M.ledgerBalance, balance_cents]].map(([label, value]) => (
               <div key={(label as { en: string }).en} className="rounded-lg bg-gray-50 p-3">
                 <dt className="text-xs text-gray-600">{t(label as { en: string; ar: string })}</dt>
-                <dd className="ltr-nums mt-1 font-semibold text-gray-900">{money(value as number)}</dd>
+                <dd className="mt-1 font-semibold text-gray-900">{money(value as number)}</dd>
               </div>
             ))}
           </dl>
@@ -215,14 +223,14 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
                     <span className="block text-gray-600" dir="auto">{pick(d.description, d.description_ar)}</span>
                     <span className="text-xs text-gray-500">{date(d.disbursed_at)}</span>
                   </span>
-                  <span className="ltr-nums font-semibold">{money(d.amount_cents)}</span>
+                  <span className="font-semibold">{money(d.amount_cents)}</span>
                 </li>
               ))}
             </ul>
           )}
         </Disclosure>
 
-        <Disclosure variant="plain" title={t(M.updates)} summary={t(M.updatesSummary, { count: item.updates.length })}>
+        <Disclosure variant="plain" title={t(M.updates)} summary={item.updates.length === 0 ? t(M.noUpdatesShort) : updatesCount}>
           {item.updates.length === 0 ? <p className="text-sm text-gray-600">{t(M.noUpdates)}</p> : (
             <ul className="space-y-4">
               {item.updates.map((u) => (
@@ -237,13 +245,14 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
           )}
         </Disclosure>
 
-        <Disclosure variant="plain" title={t(M.payments)} summary={t(M.paymentsSummary, { count: item.payments.length })}>
+        {item.payments.length > 0 && (
+        <Disclosure variant="plain" title={t(M.payments)} summary={paymentsCount}>
           <ul className="divide-y divide-gray-100 text-sm">
             {item.payments.map((p) => (
               <li key={p.donation_id} className="flex items-center justify-between gap-3 py-2">
                 <span>{date(p.paid_at)}</span>
                 <span className="flex items-center gap-3">
-                  <span className="ltr-nums font-semibold">{money(p.amount_cents)}</span>
+                  <span className="font-semibold">{money(p.amount_cents)}</span>
                   <button type="button" className="btn-ghost btn-sm gap-1" onClick={() => openReceipt(p.donation_id)}>
                     <FileDown aria-hidden="true" className="h-4 w-4" />{t(M.receipt)}
                   </button>
@@ -252,6 +261,7 @@ const SponsorshipCard = ({ item, onChange }: { item: SponsorshipView; onChange: 
             ))}
           </ul>
         </Disclosure>
+        )}
       </div>
 
       <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-gray-100 pt-3">
@@ -298,18 +308,14 @@ const MySponsorships = () => {
   useEffect(() => { if (signedIn) load() }, [signedIn, load])
 
   return (
-    <div className="bg-gray-50 pb-16">
+    <div className="pb-16">
       <SEOHead title={t(M.title)} description={t(M.lead)} canonicalPath="/my-sponsorships" noindex />
-      <div className="page-header bg-white">
-        <div className="section-container">
-          <h1 className="page-title">{t(M.title)}</h1>
-          <p className="page-lead">{t(M.lead)}</p>
-        </div>
-      </div>
-      <div className="section-container mt-8 max-w-4xl">
+      <PageHeader title={t(M.title)} crumbs={[{ to: '/sponsor', label: t(C.sponsor) }]} description={t(M.lead)} />
+      <div className="section-container mt-10">
+        <div className="max-w-4xl">
         {!signedIn ? (
           <>
-            {error === 'expired' && <p className="alert-warning mx-auto mb-4 max-w-md">{t(M.sessionExpired)}</p>}
+            {error === 'expired' && <p className="alert-warning mb-4 max-w-md">{t(M.sessionExpired)}</p>}
             <PortalSignIn audience="sponsor" initialEmail={email} onSignedIn={(e) => { setEmail(e); setSignedIn(true) }} />
           </>
         ) : (
@@ -343,6 +349,7 @@ const MySponsorships = () => {
             ))}
           </div>
         )}
+        </div>
       </div>
     </div>
   )

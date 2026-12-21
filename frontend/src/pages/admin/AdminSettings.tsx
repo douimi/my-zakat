@@ -5,6 +5,7 @@ import { Settings as SettingsIcon, Save, Edit } from 'lucide-react'
 import { PageHeader, LoadingBlock, Collapsible } from '../../components/admin'
 import { settingsAPI } from '../../utils/api'
 import type { Setting } from '../../types'
+import { SOCIAL_NETWORKS, isProfileUrl } from '../../utils/org'
 
 interface SettingForm {
   key: string
@@ -77,6 +78,12 @@ const AdminSettings = () => {
     }
     return names[key] || key
   }
+
+  /** Save by key; the API creates the setting the first time. */
+  const saveKey = (key: string, value: string, description: string) =>
+    updateMutation.mutate({ key, data: { value, description } })
+  const valueOf = (key: string) => settings?.find((s: Setting) => s.key === key)?.value || ''
+  const socialCount = SOCIAL_NETWORKS.filter((n) => isProfileUrl(valueOf(n.key))).length
 
   const save = (setting: Setting, value: string, fallbackDescription = '') =>
     updateMutation.mutate({
@@ -236,6 +243,45 @@ const AdminSettings = () => {
               <p className="help-text">For example /donate or /urgent-needs/crisis. Text fields save when you leave them.</p>
             </div>
           )}
+
+          <div className="border-t border-gray-100 pt-4">
+            <p className="text-sm font-semibold text-gray-900">Arabic version (shown on the /ar site)</p>
+            <p className="help-text mb-3">Leave empty and Arabic visitors see a generic Arabic appeal instead of the English text.</p>
+            <KeyField
+              id="banner-message-ar"
+              label="Banner message (Arabic)"
+              value={valueOf('emergency_banner_message_ar')}
+              dir="rtl"
+              multiline
+              onSave={(v) => saveKey('emergency_banner_message_ar', v, 'Emergency banner message, Arabic')}
+            />
+            <KeyField
+              id="banner-cta-text-ar"
+              label="Button text (Arabic)"
+              value={valueOf('emergency_banner_cta_text_ar')}
+              dir="rtl"
+              placeholder="تبرّع الآن"
+              onSave={(v) => saveKey('emergency_banner_cta_text_ar', v, 'Emergency banner button text, Arabic')}
+            />
+          </div>
+        </Collapsible>
+
+        <Collapsible title="Social media" preview={socialCount ? `${socialCount} profile${socialCount > 1 ? 's' : ''} linked` : 'No profiles linked yet'}>
+          <p className="help-text -mt-1 mb-3">
+            Paste the full address of each official profile (https://…). Icons appear in the site footer and on the
+            contact and thank-you pages. Leave a field empty to hide that network. Saves when you leave the field.
+          </p>
+          {SOCIAL_NETWORKS.map((network) => (
+            <KeyField
+              key={network.key}
+              id={network.key}
+              label={network.name}
+              value={valueOf(network.key)}
+              placeholder="https://…"
+              validate={(v) => (v === '' || isProfileUrl(v) ? null : 'Use the full profile address, starting with https:// (not the network’s home page).')}
+              onSave={(v) => saveKey(network.key, v, `${network.name} profile URL`)}
+            />
+          ))}
         </Collapsible>
 
         {stickyDonationBarSetting && (
@@ -274,6 +320,40 @@ const AdminSettings = () => {
           })}
         </Collapsible>
       </div>
+    </div>
+  )
+}
+
+/** A text setting saved on blur, with optional validation. */
+const KeyField = ({ id, label, value, placeholder, dir, multiline, validate, onSave }: {
+  id: string; label: string; value: string; placeholder?: string; dir?: 'rtl' | 'ltr'; multiline?: boolean
+  validate?: (value: string) => string | null; onSave: (value: string) => void
+}) => {
+  const [error, setError] = useState<string | null>(null)
+  const commit = (raw: string) => {
+    const next = raw.trim()
+    const problem = validate?.(next) ?? null
+    setError(problem)
+    if (!problem && next !== value) onSave(next)
+  }
+  const common = {
+    id,
+    defaultValue: value,
+    placeholder,
+    dir,
+    className: `input-field ${error ? 'border-red-500' : ''}`,
+    'aria-invalid': error ? true : undefined,
+    'aria-describedby': error ? `${id}-error` : undefined,
+  }
+  return (
+    <div className="mb-3">
+      <label htmlFor={id} className="label">{label}</label>
+      {multiline ? (
+        <textarea {...common} rows={2} onBlur={(e) => commit(e.target.value)} />
+      ) : (
+        <input {...common} type="text" onBlur={(e) => commit(e.target.value)} />
+      )}
+      {error && <p id={`${id}-error`} className="field-error">{error}</p>}
     </div>
   )
 }
