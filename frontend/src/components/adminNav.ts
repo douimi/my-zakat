@@ -70,8 +70,8 @@ export const NAV: readonly NavEntry[] = [
   { kind: 'link', name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
 
   // The two kinds of project, side by side so nobody confuses them. Same names
-  // and codes as the Drive folders: 1. Partner projects (P-0007), 2. Donation
-  // appeals (A-0003). See utils/projectCodes.ts.
+  // codes as in Drive, where both sit side by side in "1. Projects" (P-0007 …,
+  // A-0003 …). See utils/projectCodes.ts.
   {
     kind: 'group',
     id: 'projects',

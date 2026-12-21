@@ -1,19 +1,21 @@
 """Drive folders for partner projects and donation appeals, remembered by id.
 
     <root>/
-      1. Partner projects/                  ← project proposals
-        P-0007 — Water well, Khan Younis/
+      1. Projects/                          ← every project, both kinds side by side
+        A-0003 — Winter blankets/           ← a donation appeal (fundraising project)
+          Photos & videos/
+        P-0007 — Water well, Khan Younis/   ← a partner project (project proposal)
           1. Agreement/
           2. Reports/
             Report 1/
           3. Photos & videos/
-      2. Donation appeals/                  ← fundraising projects
-        A-0003 — Winter blankets/
-          Photos & videos/
-      3. Website/                           ← site_media_store.py
+      2. Website/                           ← site_media_store.py
 
-The codes (project_codes.py) keep the two kinds apart: their ids are separate
-sequences, so "project 7" and "fundraising 7" can both exist.
+The codes (project_codes.py) keep the two kinds apart and sort them (A-…,
+then P-…): their ids are separate sequences, so "project 7" and
+"fundraising 7" can both exist. Layout 2 (2026-12-21, morning) had one folder
+per kind; the owner asked for both in the same place the same day. The worker
+moves the folders by id and trashes the emptied old category folders.
 
 Everything here is idempotent: each function creates only what is missing and
 records the new ids on the row, so it is safe to call from the approval
@@ -46,11 +48,19 @@ from project_codes import donation_appeal_code, partner_project_code
 
 logger = get_logger(__name__)
 
-# Top-level category folders, created once in the root. Their ids live in
-# drive_paths under these keys (beside the website's folders, keyed by path).
+# The one top-level folder for every project, created once in the root (the
+# owner's choice, 2026-12-21: partner projects and donation appeals side by
+# side, told apart and sorted by their codes, P-… then A-…). Its id lives in
+# drive_paths under this key, beside the website's folders (keyed by path).
+PROJECTS_KEY = "category/projects"
+CATEGORY_FOLDER_NAMES = {
+    PROJECTS_KEY: "1. Projects",
+}
+# Layout 2 had one folder per kind. Kept to retire them: once every project
+# folder has left it, an empty one is moved to the Drive trash.
 PARTNER_PROJECTS_KEY = "category/partner-projects"
 DONATION_APPEALS_KEY = "category/donation-appeals"
-CATEGORY_FOLDER_NAMES = {
+LEGACY_CATEGORY_FOLDER_NAMES = {
     PARTNER_PROJECTS_KEY: "1. Partner projects",
     DONATION_APPEALS_KEY: "2. Donation appeals",
 }
@@ -71,7 +81,7 @@ MAX_NAME_LENGTH = 120
 
 # Part of every layout signature: bump it when the convention changes and the
 # worker re-applies names and places to every folder, a few per pass.
-LAYOUT_VERSION = "2"
+LAYOUT_VERSION = "3"
 
 # Folders reorganised per kind (projects, appeals) per worker pass. A project
 # costs about five Drive calls (read, move/rename, three subfolder renames).
@@ -136,8 +146,13 @@ def _project_name(db: Session, dossier: ProjectProposal) -> Optional[str]:
 
 # ── Category folders ──────────────────────────────────────────────────
 
+def projects_folder(db: Session) -> str:
+    """The id of "1. Projects", where every project and appeal folder lives."""
+    return category_folder(db, PROJECTS_KEY)
+
+
 def category_folder(db: Session, key: str) -> str:
-    """The id of "1. Partner projects" or "2. Donation appeals", made once.
+    """The id of a top-level category folder ("1. Projects"), made once.
 
     Found by its stored id; failing that, by name in the root (an earlier
     attempt created it but could not record it); failing that, created.
@@ -185,7 +200,7 @@ def ensure_project_folders(db: Session, dossier: ProjectProposal) -> ProjectProp
     tag = {"myzakat": "1", "proposal_id": str(dossier.id)}
 
     if not dossier.drive_folder_id:
-        parent = category_folder(db, PARTNER_PROJECTS_KEY)
+        parent = projects_folder(db)
         name = project_folder_name(dossier, _project_name(db, dossier))
         folder = client.create_folder(name, parent, app_properties={**tag, "role": "project"})
         dossier.drive_folder_id = folder["id"]
@@ -278,7 +293,7 @@ def ensure_fundraising_folders(db: Session, project: FundraisingProject) -> Fund
     tag = {"myzakat": "1", "fundraising_project_id": str(project.id)}
     changed = False
     if not project.drive_folder_id:
-        parent = category_folder(db, DONATION_APPEALS_KEY)
+        parent = projects_folder(db)
         name = fundraising_folder_name(project)
         folder = client.create_folder(name, parent, app_properties={**tag, "role": "fundraising"})
         project.drive_folder_id = folder["id"]
@@ -368,8 +383,54 @@ def _reorganise_categories(db: Session) -> int:
     return 0
 
 
+def _all_settled(db: Session) -> bool:
+    """No project or appeal folder still waits to be put in the current layout."""
+    parent = projects_folder(db)
+    for project in (db.query(FundraisingProject)
+                    .filter(FundraisingProject.drive_folder_id.isnot(None)).all()):
+        if project.drive_folder_applied != layout_signature(parent, fundraising_folder_name(project)):
+            return False
+    for dossier in (db.query(ProjectProposal)
+                    .filter(ProjectProposal.drive_folder_id.isnot(None)).all()):
+        if dossier.drive_folder_applied != layout_signature(
+                parent, project_folder_name(dossier, _project_name(db, dossier))):
+            return False
+    return True
+
+
+def _retire_legacy_categories(db: Session) -> int:
+    """Trash "1. Partner projects" / "2. Donation appeals" once they are empty.
+
+    Only after every project folder has moved to "1. Projects", and only if
+    nothing is left inside (staff may have put something there by hand: then
+    the folder stays, and stays off the "Drive folders to file" list).
+    """
+    rows = (db.query(DrivePath)
+            .filter(DrivePath.path.in_(list(LEGACY_CATEGORY_FOLDER_NAMES))).all())
+    if not rows or not _all_settled(db):
+        return 0
+    client = drive_client.get_client()
+    retired = 0
+    for row in rows:
+        try:
+            if client.list_folder(row.folder_id, limit=1):
+                continue
+            client.trash(row.folder_id)
+            db.delete(row)
+            db.commit()
+        except Exception as exc:
+            db.rollback()
+            _log_failed(exc, "could not retire an old category folder in Drive",
+                        folder="category", category=row.path)
+            continue
+        retired += 1
+        _log_placed(False, True, "an emptied old category folder was moved to the Drive trash",
+                    folder="category", category=row.path)
+    return retired
+
+
 def _reorganise_website(db: Session) -> int:
-    """The website's top folder, "Website" until now, becomes "3. Website".
+    """The website's top folder ("Website", then "3. Website") becomes "2. Website".
 
     Its id is kept, so site_media_store, which walks drive_paths by path,
     keeps filing into the same tree.
@@ -379,7 +440,7 @@ def _reorganise_website(db: Session) -> int:
     row = (db.query(DrivePath)
            .filter(DrivePath.path == site_media_store.WEBSITE_FOLDER).first())
     if row is None:
-        site_media_store.folder_for(db, "")     # created in place, as "3. Website"
+        site_media_store.folder_for(db, "")     # created in place, as "2. Website"
         return 0
     root = drive_client.root_folder_id()
     name = site_media_store.WEBSITE_FOLDER_NAME
@@ -409,7 +470,7 @@ def _reorganise_projects(db: Session, limit: int) -> int:
     )
     if not rows:
         return 0
-    parent = category_folder(db, PARTNER_PROJECTS_KEY)
+    parent = projects_folder(db)
     pending = []
     for dossier, project_name in rows:
         if dossier.current_version_id is None:
@@ -450,7 +511,7 @@ def _reorganise_appeals(db: Session, limit: int) -> int:
             .all())
     if not rows:
         return 0
-    parent = category_folder(db, DONATION_APPEALS_KEY)
+    parent = projects_folder(db)
     pending = []
     for project in rows:
         name = fundraising_folder_name(project)
@@ -499,6 +560,7 @@ def reorganise(db: Session, limit: int = REORGANISE_PER_PASS) -> int:
         ("website", lambda: _reorganise_website(db)),
         ("projects", lambda: _reorganise_projects(db, limit)),
         ("appeals", lambda: _reorganise_appeals(db, limit)),
+        ("retire", lambda: _retire_legacy_categories(db)),
     ):
         try:
             done += step()

@@ -161,7 +161,7 @@ const MediaUploader = ({ onUploaded, projects, projectId = null }: MediaUploader
             className="flex-1 min-w-0 border border-gray-300 rounded-lg px-3 py-1.5 text-sm"
           >
             <option value="">No project (Unassigned)</option>
-            {/* Same order as the Drive folders: 1. Partner projects, 2. Donation appeals. */}
+            {/* Partner projects, then donation appeals (in Drive both sit in 1. Projects). */}
             {partner.length > 0 && (
               <optgroup label={PARTNER_PROJECTS}>
                 {partner.map((p) => (

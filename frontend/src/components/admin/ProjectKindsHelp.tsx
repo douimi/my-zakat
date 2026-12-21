@@ -35,8 +35,8 @@ const ProjectKindsHelp = ({ page }: { page: 'partner' | 'appeal' }) => {
           : <Link to="/admin/project-proposals" className="link">Go to partner projects</Link>}
       </p>
       <p>
-        The code is the name of the project's folder in Google Drive (<em>1. Partner projects</em> and{' '}
-        <em>2. Donation appeals</em>) and in the media library.
+        The code starts the name of the project's folder in Google Drive, where both kinds sit side by side in{' '}
+        <em>1. Projects</em>, and names its folder in the media library.
         {page === 'partner' && ' The search box below finds a project by its code too ("P-0007", or just "7").'}
       </p>
     </>

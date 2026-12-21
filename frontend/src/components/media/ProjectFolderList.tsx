@@ -32,7 +32,7 @@ const chip = (active: boolean) => clsx(
 /**
  * The library browsed by project: Unassigned, then the partner projects, then
  * the donation appeals, under those two headings (the order of the Drive
- * folders: 1. Partner projects, 2. Donation appeals). Each folder shows its
+ * folders: both kinds sit in 1. Projects, told apart by their codes). Each folder shows its
  * code first, "P-0007 · Water well", the name of its Drive folder too.
  */
 const ProjectFolderList = ({

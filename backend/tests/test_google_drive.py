@@ -145,7 +145,7 @@ def test_project_folders_are_created_once(db_session, drive):
     assert all(first)
     assert drive.files[d.drive_folder_id]["name"] == "P-%04d — Water well" % d.id
     category = drive.files[d.drive_folder_id]["parents"][0]
-    assert drive.files[category]["name"] == "1. Partner projects"
+    assert drive.files[category]["name"] == "1. Projects"
     assert drive.files[category]["parents"] == ["shared-drive"]
     names = sorted(f["name"] for f in drive.in_folder(d.drive_folder_id))
     assert names == ["1. Agreement", "2. Reports", "3. Photos & videos"]

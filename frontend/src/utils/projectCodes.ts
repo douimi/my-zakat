@@ -7,8 +7,8 @@
  * - Donation appeals (code A-0003): a public page where donors give toward a
  *   goal. In the code and the API, "fundraising projects" (id 3).
  *
- * The same codes name the Google Drive folders ("1. Partner projects/P-0007 …",
- * "2. Donation appeals/A-0003 …"), so staff can match a row here to a folder
+ * The same codes start the Google Drive folder names ("1. Projects/P-0007 …",
+ * "1. Projects/A-0003 …"), so staff can match a row here to a folder
  * there. The admin API may send the code itself (`code`); when it does not, it
  * is computed from the id, so the two always agree.
  */

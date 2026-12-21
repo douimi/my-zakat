@@ -103,7 +103,7 @@ def test_lists_only_folders_the_site_does_not_follow(client, db_session, drive, 
     drive.add_file("stray.jpg", ROOT, "image/jpeg", _jpeg())          # a file, not a folder
 
     # Everything the site follows, or made, stays out of the list.
-    category = drive_folders.category_folder(db_session, drive_folders.DONATION_APPEALS_KEY)
+    category = drive_folders.projects_folder(db_session)
     website = site_media_store.folder_for(db_session, "")
     appeal = _appeal(db_session)
     drive_folders.ensure_fundraising_folders(db_session, appeal)
@@ -186,7 +186,7 @@ def test_attach_to_an_appeal_without_a_folder_then_the_worker_files_it(
     out = r.json()
     code = "A-%04d" % appeal.id
     assert (out["action"], out["code"], out["images"], out["videos"]) == ("attach", code, 2, 1)
-    assert out["destination"] == "2. Donation appeals/%s — Winter blankets" % code
+    assert out["destination"] == "1. Projects/%s — Winter blankets" % code
     assert "2 photos and 1 video will be imported for review" in out["message"]
 
     db_session.refresh(appeal)
@@ -200,7 +200,7 @@ def test_attach_to_an_appeal_without_a_folder_then_the_worker_files_it(
 
     # The worker moves and renames it into the layout.
     drive_folders.reorganise(db_session)
-    assert _path(drive, loose) == "2. Donation appeals/%s — Winter blankets" % code
+    assert _path(drive, loose) == "1. Projects/%s — Winter blankets" % code
 
     # And the photos become assets waiting for review, originals left in place.
     assert media_imports.process_pending(db_session) >= 2

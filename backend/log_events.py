@@ -176,10 +176,11 @@ DRIVE_UPLOAD_REJECTED = "drive.upload_rejected"      # first chunk was not a pho
 DRIVE_UPLOAD_FAILED = "drive.upload_failed"          # Drive lost the session or refused a chunk
 DRIVE_MIRRORED = "drive.mirrored"                    # a media asset or agreement copied into Drive
 DRIVE_SYNC_FAILED = "drive.sync_failed"              # a worker pass could not reach Drive
-# The worker keeping folders in the layout "1. Partner projects / 2. Donation
-# appeals / 3. Website" (drive_folders.reorganise): a folder put under its
-# category (renamed too, if needed), or renamed in place after its project's
-# name changed. Each carries folder= (project | fundraising | website).
+# The worker keeping folders in the layout "1. Projects / 2. Website"
+# (drive_folders.reorganise): a folder put under its category (renamed too, if
+# needed), renamed in place after its project's name changed, or an emptied
+# old category folder trashed. Each carries folder= (project | fundraising |
+# website | category).
 DRIVE_FOLDER_MOVED = "drive.folder_moved"
 DRIVE_FOLDER_RENAMED = "drive.folder_renamed"
 # An admin filed a folder staff had made by hand in the Drive's root under a

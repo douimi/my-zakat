@@ -103,17 +103,17 @@ def test_website_media_goes_to_its_section_folder_in_drive(drive, minio, db_sess
     assert minio.objects == {}                                        # nothing on the server
     f = _drive_file(drive, "images/slide_1.jpg", db_session)
     assert f["data"] == b"slide bytes"
-    assert _folder_path(drive, f["id"]) == "3. Website/Slideshow"
+    assert _folder_path(drive, f["id"]) == "2. Website/Slideshow"
 
 
 @pytest.mark.parametrize("key,meta,folder", [
-    ("images/e.jpg", {"type": "event_image"}, "3. Website/Events"),
-    ("videos/s.mp4", {"type": "story_video"}, "3. Website/Stories"),
-    ("images/s_thumb.jpg", {"type": "video_thumbnail"}, "3. Website/Thumbnails"),
-    ("workspaces/3/2026/12/abc.jpg", None, "3. Website/Media library"),
-    ("originals/workspaces/3/2026/12/abc.jpg", None, "3. Website/Media library/Originals"),
-    ("sponsorship/4/public/photo.jpg", None, "3. Website/Sponsorship photos"),
-    ("images/logo.png", {"type": "site_logo"}, "3. Website/Site logo"),
+    ("images/e.jpg", {"type": "event_image"}, "2. Website/Events"),
+    ("videos/s.mp4", {"type": "story_video"}, "2. Website/Stories"),
+    ("images/s_thumb.jpg", {"type": "video_thumbnail"}, "2. Website/Thumbnails"),
+    ("workspaces/3/2026/12/abc.jpg", None, "2. Website/Media library"),
+    ("originals/workspaces/3/2026/12/abc.jpg", None, "2. Website/Media library/Originals"),
+    ("sponsorship/4/public/photo.jpg", None, "2. Website/Sponsorship photos"),
+    ("images/logo.png", {"type": "site_logo"}, "2. Website/Site logo"),
 ])
 def test_each_section_has_its_folder(drive, minio, db_session, key, meta, folder):
     s3_service.upload_file(b"x", key, content_type="image/jpeg", metadata=meta)
@@ -194,7 +194,7 @@ def test_folders_are_created_once(drive, minio):
     s3_service.upload_file(b"a", "images/a.jpg", content_type="image/jpeg", metadata={"type": "gallery"})
     s3_service.upload_file(b"b", "images/b.jpg", content_type="image/jpeg", metadata={"type": "gallery"})
     folders = [f for f in drive.files.values() if f["mimeType"] == drive_client.FOLDER_MIME]
-    assert sorted(f["name"] for f in folders) == ["3. Website", "Gallery"]
+    assert sorted(f["name"] for f in folders) == ["2. Website", "Gallery"]
 
 
 # ── Through the public routes ─────────────────────────────────────────
@@ -234,7 +234,7 @@ def test_the_move_script_copies_site_media_and_keeps_private_files(drive, minio,
 
     monkeypatch.setattr("sys.argv", ["move"])
     assert move.main() == 0
-    assert _folder_path(drive, _drive_file(drive, "images/unused.jpg", db_session)["id"]) ==         "3. Website/Not linked - check before deleting"
+    assert _folder_path(drive, _drive_file(drive, "images/unused.jpg", db_session)["id"]) ==         "2. Website/Not linked - check before deleting"
     assert _drive_file(drive, "workspaces/1/2026/12/a.jpg", db_session)["data"] == b"w"
     assert "images/unused.jpg" in minio.objects          # kept until confirmed
 
@@ -262,5 +262,5 @@ def test_the_move_script_finds_files_used_outside_the_usual_sections(
 
     monkeypatch.setattr("sys.argv", ["move"])
     assert move.main() == 0
-    assert _folder_path(drive, _drive_file(drive, "images/well photo.jpg", db_session)["id"]) ==         "3. Website/Fundraising projects"
-    assert _folder_path(drive, _drive_file(drive, "images/inline.jpg", db_session)["id"]) == "3. Website/Stories"
+    assert _folder_path(drive, _drive_file(drive, "images/well photo.jpg", db_session)["id"]) ==         "2. Website/Fundraising projects"
+    assert _folder_path(drive, _drive_file(drive, "images/inline.jpg", db_session)["id"]) == "2. Website/Stories"

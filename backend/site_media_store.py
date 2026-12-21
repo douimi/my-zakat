@@ -1,10 +1,10 @@
 """The website's media, stored in Google Drive.
 
 Every image and video the public site shows lives in the organisation's Shared
-Drive, under a "3. Website" folder (beside "1. Partner projects" and
-"2. Donation appeals", see drive_folders.py) with one subfolder per section:
+Drive, under a "2. Website" folder (beside "1. Projects",
+see drive_folders.py) with one subfolder per section:
 
-    3. Website/
+    2. Website/
       Slideshow/  Stories/  Events/  Gallery/  Programs/  Program categories/
       Testimonials/  Media library/  Media library/Originals/
       Sponsorship photos/  Thumbnails/  Other/
@@ -43,7 +43,9 @@ logger = get_logger(__name__)
 # until the worker renamed it in place (drive_folders.reorganise), and paths
 # are keys, not names, so the rows recorded before still lead to it.
 WEBSITE_FOLDER = "Website"
-WEBSITE_FOLDER_NAME = "3. Website"
+WEBSITE_FOLDER_NAME = "2. Website"
+# Its name in layout 2 (before every project moved into one "1. Projects").
+LEGACY_WEBSITE_FOLDER_NAME = "3. Website"
 
 # Never in Drive: the application's own private files.
 APPLICATION_PREFIXES = ("proposal-reports/", "manual_proofs/")
@@ -116,7 +118,7 @@ def section_for(object_key: str, metadata: Optional[dict] = None) -> str:
 # ── Folders ───────────────────────────────────────────────────────────
 
 def folder_for(db, section: str) -> str:
-    """The id of 3. Website/<section>, creating any missing level once.
+    """The id of 2. Website/<section>, creating any missing level once.
 
     Levels are found by path in drive_paths, never by name in Drive, so the
     top folder can be renamed or moved without losing the tree under it.

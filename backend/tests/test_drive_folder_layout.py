@@ -1,8 +1,8 @@
 """The Shared Drive sorted into Partner projects, Donation appeals and Website.
 
-    1. Partner projects/  P-0007 — <name>/  1. Agreement  2. Reports/Report N  3. Photos & videos
-    2. Donation appeals/  A-0003 — <title>/  Photos & videos
-    3. Website/           (the site-media tree)
+    1. Projects/  P-0007 — <name>/  1. Agreement  2. Reports/Report N  3. Photos & videos
+    1. Projects/  A-0003 — <title>/  Photos & videos
+    2. Website/           (the site-media tree)
 
 New folders are created in place; existing ones (the old "Project 7 — …",
 "Fundraising 3 — …" and "Website" in the root) are moved and renamed by id by
@@ -57,7 +57,7 @@ def _appeal(db, title="Winter blankets"):
 
 
 def _path(drive, file_id):
-    """"1. Partner projects/P-0001 — Water well" for a folder, from the root."""
+    """"1. Projects/P-0001 — Water well" for a folder, from the root."""
     names = [drive.files[file_id]["name"]]
     parent = drive.files[file_id]["parents"][0]
     while parent in drive.files:
@@ -158,7 +158,7 @@ def test_folder_names_come_from_the_rows(db_session):
 def test_a_new_project_is_created_under_partner_projects(db_session, drive):
     d = _dossier(db_session)
     drive_folders.ensure_project_folders(db_session, d)
-    assert _path(drive, d.drive_folder_id) == "1. Partner projects/P-%04d — Water well" % d.id
+    assert _path(drive, d.drive_folder_id) == "1. Projects/P-%04d — Water well" % d.id
     assert drive.files[d.drive_agreement_folder_id]["name"] == "1. Agreement"
     assert drive.files[d.drive_reports_folder_id]["name"] == "2. Reports"
     assert drive.files[d.drive_media_folder_id]["name"] == "3. Photos & videos"
@@ -167,14 +167,14 @@ def test_a_new_project_is_created_under_partner_projects(db_session, drive):
     db_session.add(report)
     db_session.commit()
     folder = drive_folders.ensure_report_folder(db_session, d, report)
-    assert _path(drive, folder) == "1. Partner projects/P-%04d — Water well/2. Reports/Report 1" % d.id
+    assert _path(drive, folder) == "1. Projects/P-%04d — Water well/2. Reports/Report 1" % d.id
 
 
 def test_a_new_appeal_is_created_under_donation_appeals(db_session, drive):
     appeal = _appeal(db_session)
     drive_folders.ensure_fundraising_folders(db_session, appeal)
     assert _path(drive, appeal.drive_media_folder_id) == \
-        "2. Donation appeals/A-%04d — Winter blankets/Photos & videos" % appeal.id
+        "1. Projects/A-%04d — Winter blankets/Photos & videos" % appeal.id
 
 
 def test_category_folders_are_created_once_and_remembered(db_session, drive):
@@ -184,13 +184,13 @@ def test_category_folders_are_created_once_and_remembered(db_session, drive):
     assert (drive.files[first.drive_folder_id]["parents"]
             == drive.files[second.drive_folder_id]["parents"])
     categories = [f for f in drive.in_folder(ROOT) if f["mimeType"] == FOLDER]
-    assert [f["name"] for f in categories] == ["1. Partner projects"]
-    row = db_session.query(DrivePath).filter_by(path=drive_folders.PARTNER_PROJECTS_KEY).one()
+    assert [f["name"] for f in categories] == ["1. Projects"]
+    row = db_session.query(DrivePath).filter_by(path=drive_folders.PROJECTS_KEY).one()
     assert row.folder_id == categories[0]["id"]
 
 
 def test_a_category_folder_already_in_drive_is_reused(db_session, drive):
-    existing = drive.create_folder("1. Partner projects", ROOT)["id"]
+    existing = drive.create_folder("1. Projects", ROOT)["id"]
     d = _dossier(db_session)
     drive_folders.ensure_project_folders(db_session, d)
     assert drive.files[d.drive_folder_id]["parents"] == [existing]
@@ -207,7 +207,7 @@ def test_new_folders_need_no_reorganising(db_session, drive):
 
 def test_new_website_media_goes_under_3_website(db_session, drive):
     folder = site_media_store.folder_for(db_session, "Slideshow")
-    assert _path(drive, folder) == "3. Website/Slideshow"
+    assert _path(drive, folder) == "2. Website/Slideshow"
 
 
 # ── Reorganising existing folders ─────────────────────────────────────
@@ -230,18 +230,18 @@ def test_existing_folders_are_moved_and_renamed_by_id(db_session, drive, caplog)
     db_session.refresh(d)
     db_session.refresh(appeal)
     assert (d.drive_folder_id, d.drive_media_folder_id, appeal.drive_folder_id) == ids
-    project = "1. Partner projects/P-%04d — Water well" % d.id
+    project = "1. Projects/P-%04d — Water well" % d.id
     assert _path(drive, d.drive_folder_id) == project
     assert _path(drive, d.drive_agreement_folder_id) == project + "/1. Agreement"
     assert _path(drive, d.drive_reports_folder_id) == project + "/2. Reports"
     assert _path(drive, d.drive_media_folder_id) == project + "/3. Photos & videos"
     assert _path(drive, report_folder) == project + "/2. Reports/Report 1"
     assert _path(drive, appeal.drive_media_folder_id) == \
-        "2. Donation appeals/A-%04d — Winter blankets/Photos & videos" % appeal.id
-    assert _path(drive, gallery) == "3. Website/Gallery"
+        "1. Projects/A-%04d — Winter blankets/Photos & videos" % appeal.id
+    assert _path(drive, gallery) == "2. Website/Gallery"
     assert drive.files[website]["parents"] == [ROOT]
     top_level = sorted(f["name"] for f in drive.in_folder(ROOT))
-    assert top_level == ["1. Partner projects", "2. Donation appeals", "3. Website"]
+    assert top_level == ["1. Projects", "2. Website"]
 
     moved = _events(caplog, ev.DRIVE_FOLDER_MOVED)
     assert {(e["folder"], e.get("code")) for e in moved} == {
@@ -256,7 +256,7 @@ def test_website_media_keeps_landing_in_the_moved_tree(db_session, drive):
     assert site_media_store.folder_for(db_session, "Gallery") == gallery
     new_section = site_media_store.folder_for(db_session, "Events")
     assert drive.files[new_section]["parents"] == [website]
-    assert _path(drive, new_section) == "3. Website/Events"
+    assert _path(drive, new_section) == "2. Website/Events"
 
 
 def test_a_second_pass_touches_nothing(db_session, drive):
@@ -300,7 +300,7 @@ def test_a_renamed_project_is_renamed_in_drive(db_session, drive):
     assert drive_folders.reorganise(db_session) == 1
     assert drive.files[d.drive_folder_id]["name"] == "P-%04d — Water well, phase 2" % d.id
     assert drive.updates[0] == d.drive_folder_id
-    assert _path(drive, d.drive_folder_id).startswith("1. Partner projects/")
+    assert _path(drive, d.drive_folder_id).startswith("1. Projects/")
 
 
 def test_a_failing_folder_is_logged_skipped_and_retried(db_session, drive, caplog):
@@ -314,13 +314,13 @@ def test_a_failing_folder_is_logged_skipped_and_retried(db_session, drive, caplo
     db_session.refresh(fine)
     assert broken.drive_folder_applied is None
     assert fine.drive_folder_applied is not None
-    assert _path(drive, fine.drive_folder_id).startswith("1. Partner projects/")
+    assert _path(drive, fine.drive_folder_id).startswith("1. Projects/")
     (failed,) = _events(caplog, ev.DRIVE_SYNC_FAILED)
     assert failed["proposal_id"] == broken.id and failed["reason"] == ev.REASON_DRIVE_ERROR
 
     drive.fail_update_ids.clear()
     assert drive_folders.reorganise(db_session) == 1
-    assert _path(drive, broken.drive_folder_id) == "1. Partner projects/P-%04d — Broken" % broken.id
+    assert _path(drive, broken.drive_folder_id) == "1. Projects/P-%04d — Broken" % broken.id
 
 
 def test_a_folder_gone_from_drive_does_not_stop_the_pass(db_session, drive):
@@ -328,7 +328,7 @@ def test_a_folder_gone_from_drive_does_not_stop_the_pass(db_session, drive):
     del drive.files[gone.drive_folder_id]
     appeal = _legacy_appeal(db_session, drive)
     assert drive_folders.reorganise(db_session) == 1
-    assert _path(drive, appeal.drive_folder_id).startswith("2. Donation appeals/")
+    assert _path(drive, appeal.drive_folder_id).startswith("1. Projects/")
 
 
 def test_the_pass_is_bounded_and_continues_next_time(db_session, drive):
@@ -337,7 +337,7 @@ def test_the_pass_is_bounded_and_continues_next_time(db_session, drive):
     assert drive_folders.reorganise(db_session, limit=2) == 1
     for d in projects:
         db_session.refresh(d)
-        assert _path(drive, d.drive_folder_id).startswith("1. Partner projects/")
+        assert _path(drive, d.drive_folder_id).startswith("1. Projects/")
     assert drive_folders.reorganise(db_session, limit=2) == 0
 
 
@@ -371,7 +371,7 @@ def test_the_worker_pass_runs_the_reorganisation(db_session, drive):
     counts = drive_mirror.run_pass(db_session)
     assert counts["reorganised"] == 1
     db_session.refresh(d)
-    assert _path(drive, d.drive_folder_id) == "1. Partner projects/P-%04d — Water well" % d.id
+    assert _path(drive, d.drive_folder_id) == "1. Projects/P-%04d — Water well" % d.id
 
 
 def test_nothing_happens_without_drive(db_session):
@@ -408,3 +408,54 @@ def test_media_library_folders_carry_their_code(client, auth_headers, db_session
     assert by_id[str(d.id)]["code"] == "P-%04d" % d.id
     assert by_id["f%d" % appeal.id]["code"] == "A-%04d" % appeal.id
     assert by_id[str(d.id)]["kind"] == "proposal"          # existing fields untouched
+
+
+# ── Layout 2 → 3: both kinds into one "1. Projects" ───────────────────
+
+def _layout_2(db, drive):
+    """The morning's layout: one category folder per kind, recorded in drive_paths."""
+    partner = drive.create_folder("1. Partner projects", ROOT)["id"]
+    appeals = drive.create_folder("2. Donation appeals", ROOT)["id"]
+    db.add(DrivePath(path=drive_folders.PARTNER_PROJECTS_KEY, folder_id=partner))
+    db.add(DrivePath(path=drive_folders.DONATION_APPEALS_KEY, folder_id=appeals))
+    db.commit()
+    d = _dossier(db)
+    d.drive_folder_id = drive.create_folder("P-%04d — Water well" % d.id, partner)["id"]
+    appeal = _appeal(db)
+    appeal.drive_folder_id = drive.create_folder("A-%04d — Winter blankets" % appeal.id, appeals)["id"]
+    db.commit()
+    return partner, appeals, d, appeal
+
+
+def test_both_kinds_move_into_one_projects_folder_and_the_old_ones_are_trashed(db_session, drive):
+    partner, appeals, d, appeal = _layout_2(db_session, drive)
+
+    drive_folders.reorganise(db_session)
+
+    assert _path(drive, d.drive_folder_id) == "1. Projects/P-%04d — Water well" % d.id
+    assert _path(drive, appeal.drive_folder_id) == "1. Projects/A-%04d — Winter blankets" % appeal.id
+    assert drive.files[partner]["trashed"] and drive.files[appeals]["trashed"]
+    assert db_session.query(DrivePath).filter(DrivePath.path.in_(
+        [drive_folders.PARTNER_PROJECTS_KEY, drive_folders.DONATION_APPEALS_KEY])).count() == 0
+    top = sorted(f["name"] for f in drive.in_folder(ROOT) if f["mimeType"] == FOLDER and not f["trashed"])
+    assert top == ["1. Projects", "2. Website"]
+
+
+def test_an_old_category_folder_with_something_left_in_it_is_kept(db_session, drive):
+    partner, appeals, d, appeal = _layout_2(db_session, drive)
+    drive.create_folder("Notes from the field", partner)     # staff put something there by hand
+
+    drive_folders.reorganise(db_session)
+
+    assert not drive.files[partner]["trashed"]
+    assert drive.files[appeals]["trashed"]
+    assert db_session.query(DrivePath).filter_by(path=drive_folders.PARTNER_PROJECTS_KEY).count() == 1
+
+
+def test_old_category_folders_wait_until_every_project_has_moved(db_session, drive, monkeypatch):
+    partner, appeals, d, appeal = _layout_2(db_session, drive)
+    monkeypatch.setattr(drive_folders, "REORGANISE_PER_PASS", 0)
+
+    drive_folders.reorganise(db_session, limit=0)
+
+    assert not drive.files[partner]["trashed"] and not drive.files[appeals]["trashed"]

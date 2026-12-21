@@ -173,7 +173,9 @@ def tracked_folder_ids(db: Session) -> set[str]:
 def _reserved_names() -> set[str]:
     """Names the site adopts by name in the root: never someone's loose folder."""
     import site_media_store
-    return set(drive_folders.CATEGORY_FOLDER_NAMES.values()) | {site_media_store.WEBSITE_FOLDER_NAME}
+    return (set(drive_folders.CATEGORY_FOLDER_NAMES.values())
+            | set(drive_folders.LEGACY_CATEGORY_FOLDER_NAMES.values())
+            | {site_media_store.WEBSITE_FOLDER_NAME, site_media_store.LEGACY_WEBSITE_FOLDER_NAME})
 
 
 def _made_by_site(item: dict) -> bool:
@@ -482,11 +484,10 @@ def _ensure_subfolders_quietly(db: Session, record) -> None:
 
 def _record_label(db: Session, record) -> tuple[str, str]:
     """(category folder name, "<code> — <name>") as the layout names it."""
+    category = drive_folders.CATEGORY_FOLDER_NAMES[drive_folders.PROJECTS_KEY]
     if isinstance(record, ProjectProposal):
-        return (drive_folders.CATEGORY_FOLDER_NAMES[drive_folders.PARTNER_PROJECTS_KEY],
-                drive_folders.project_folder_name(record, drive_folders._project_name(db, record)))
-    return (drive_folders.CATEGORY_FOLDER_NAMES[drive_folders.DONATION_APPEALS_KEY],
-            drive_folders.fundraising_folder_name(record))
+        return (category, drive_folders.project_folder_name(record, drive_folders._project_name(db, record)))
+    return (category, drive_folders.fundraising_folder_name(record))
 
 
 def _plural(n: int, one: str, many: str, more: bool = False) -> str:

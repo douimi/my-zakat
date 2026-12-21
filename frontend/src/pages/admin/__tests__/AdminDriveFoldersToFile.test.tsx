@@ -68,9 +68,9 @@ describe('AdminDriveFoldersToFile', () => {
     list.mockResolvedValue(LISTING)
     file.mockResolvedValue({
       filing_id: 1, action: 'attach', code: 'A-0012', kind: 'fundraising', record_id: 12, title: 'Winter blankets',
-      destination: '2. Donation appeals/A-0012 — Winter blankets', publish: false, public_page: '/projects/winter',
+      destination: '1. Projects/A-0012 — Winter blankets', publish: false, public_page: '/projects/winter',
       images: 37, videos: 4, more: false,
-      message: 'The folder will be moved to 2. Donation appeals/A-0012 — Winter blankets within a few minutes. '
+      message: 'The folder will be moved to 1. Projects/A-0012 — Winter blankets within a few minutes. '
         + '37 photos and 4 videos will be imported for review.',
     })
     const user = userEvent.setup()

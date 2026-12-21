@@ -1,6 +1,6 @@
 /**
  * Drive folders to file: folders someone made by hand at the top of the
- * Google Drive, outside "1. Partner projects" and "2. Donation appeals", which
+ * Google Drive, outside "1. Projects" and "2. Website", which
  * the site knows nothing about. Each one is filed under a project, existing or
  * new, and its photos and videos come into the media library. Admin only.
  *
@@ -388,12 +388,12 @@ const AdminDriveFoldersToFile = () => {
         ) : undefined}
         help={<>
           <p>
-            The site keeps every project's files in <em>1. Partner projects</em> and <em>2. Donation appeals</em>.
-            A folder someone created next to them, at the top of the Drive, is invisible to the site until you file it.
+            The site keeps every project's files in <em>1. Projects</em>, one folder per project, named with its code.
+            A folder someone created next to it, at the top of the Drive, is invisible to the site until you file it.
           </p>
           <p>
             <strong>Attach to an existing project</strong>: the folder becomes that project's Drive folder. Within a
-            few minutes it is moved under its category and renamed with the project's code. If the project already
+            few minutes it is moved into 1. Projects and renamed with the project's code. If the project already
             has a folder, this one is moved inside its “Photos &amp; videos” instead, keeping its name.
           </p>
           <p>
