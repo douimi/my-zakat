@@ -18,11 +18,13 @@ export const useSiteSettings = () => {
   return { settings: data, get }
 }
 
-/** The social profiles the admin has filled in, in a fixed order. */
+/** The social profiles: the admin's setting when it is a real profile URL, else the official default. */
 export const useSocialLinks = () => {
   const { get } = useSiteSettings()
   return SOCIAL_NETWORKS.flatMap((network) => {
-    const href = get(network.key)?.trim()
+    const set = get(network.key)?.trim()
+    const fallback = 'defaultHref' in network ? network.defaultHref : undefined
+    const href = isProfileUrl(set) ? set : fallback
     return isProfileUrl(href) ? [{ ...network, href }] : []
   })
 }

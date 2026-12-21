@@ -87,22 +87,26 @@ describe('Footer', () => {
     expect(screen.getByText(/501\(c\)\(3\) tax-exempt nonprofit/)).toBeInTheDocument()
   })
 
-  it('shows no social icons until an admin sets a real profile URL', async () => {
+  it('shows the official social profiles by default', async () => {
     renderFooter()
-    expect(screen.queryByRole('list', { name: /follow us/i })).toBeNull()
+    expect(await screen.findByRole('link', { name: 'MyZakat on Instagram' })).toHaveAttribute('href', 'https://www.instagram.com/myzakat.foundation')
+    expect(screen.getByRole('link', { name: 'MyZakat on Facebook' })).toHaveAttribute('href', 'https://www.facebook.com/myzakatZDF')
+    expect(screen.getByRole('link', { name: 'MyZakat on YouTube' })).toHaveAttribute('href', 'https://www.youtube.com/@zakatDistribution')
+    expect(screen.queryByRole('link', { name: 'MyZakat on TikTok' })).toBeNull()
   })
 
-  it('shows the social profiles set in the admin, and ignores bare home pages', async () => {
+  it('lets the admin replace a profile, and ignores a bare home page', async () => {
     api.settings = [
-      { key: 'social_instagram', value: 'https://www.instagram.com/myzakat.org/' },
+      { key: 'social_tiktok', value: 'https://www.tiktok.com/@myzakat' },
       { key: 'social_facebook', value: 'https://facebook.com/' },
     ]
     renderFooter()
 
-    const instagram = await screen.findByRole('link', { name: 'MyZakat on Instagram' })
-    expect(instagram).toHaveAttribute('href', 'https://www.instagram.com/myzakat.org/')
-    expect(instagram).toHaveAttribute('target', '_blank')
-    expect(screen.queryByRole('link', { name: 'MyZakat on Facebook' })).toBeNull()
+    const tiktok = await screen.findByRole('link', { name: 'MyZakat on TikTok' })
+    expect(tiktok).toHaveAttribute('href', 'https://www.tiktok.com/@myzakat')
+    expect(tiktok).toHaveAttribute('target', '_blank')
+    // A bare home page is not a profile: the official default stays.
+    expect(screen.getByRole('link', { name: 'MyZakat on Facebook' })).toHaveAttribute('href', 'https://www.facebook.com/myzakatZDF')
 
     const bare = /^https?:\/\/(www\.)?(facebook|twitter|instagram|youtube)\.com\/?$/
     for (const link of screen.getAllByRole('link')) {

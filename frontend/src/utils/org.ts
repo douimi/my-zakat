@@ -15,14 +15,15 @@ export const ORG = {
 } as const
 
 /**
- * Social profiles are set in Admin → Settings → Social media (keys below). A
- * network with no URL is simply not shown, so the site never links to a bare
- * facebook.com home page again.
+ * Social profiles. The official ones (given by the owner, 2026-12-21) are the
+ * defaults below; Admin → Settings → Social media can replace any of them or add
+ * the other networks. A network with neither a setting nor a default is not
+ * shown, so the site never links to a bare facebook.com home page again.
  */
 export const SOCIAL_NETWORKS = [
-  { key: 'social_facebook', name: 'Facebook', icon: '/icons/social/facebook.svg' },
-  { key: 'social_instagram', name: 'Instagram', icon: '/icons/social/instagram.svg' },
-  { key: 'social_youtube', name: 'YouTube', icon: '/icons/social/youtube.svg' },
+  { key: 'social_facebook', name: 'Facebook', icon: '/icons/social/facebook.svg', defaultHref: 'https://www.facebook.com/myzakatZDF' },
+  { key: 'social_instagram', name: 'Instagram', icon: '/icons/social/instagram.svg', defaultHref: 'https://www.instagram.com/myzakat.foundation' },
+  { key: 'social_youtube', name: 'YouTube', icon: '/icons/social/youtube.svg', defaultHref: 'https://www.youtube.com/@zakatDistribution' },
   { key: 'social_tiktok', name: 'TikTok', icon: '/icons/social/tiktok.svg' },
   { key: 'social_x', name: 'X', icon: '/icons/social/x.svg' },
   { key: 'social_linkedin', name: 'LinkedIn', icon: '/icons/social/linkedin.svg' },
