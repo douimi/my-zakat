@@ -31,7 +31,6 @@ export function getGlobalJsonLd(sameAs: string[] = []) {
       name: 'MyZakat',
       legalName: 'Zakat Distribution Foundation',
       alternateName: 'MyZakat – Zakat Distribution Foundation',
-      taxID: '33-2494058',
       url: SEO.baseUrl,
       logo: `${SEO.baseUrl}/logo.png`,
       description: SEO.defaultDescription,

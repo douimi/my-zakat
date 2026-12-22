@@ -181,7 +181,7 @@ describe('About page', () => {
     expect(screen.getByRole('heading', { level: 3, name: 'Afghanistan' })).toBeInTheDocument()
     expect(screen.queryByText('Yemen')).toBeNull()
     expect(await screen.findByText('Clean Water Initiative')).toBeInTheDocument()
-    expect(screen.getByText('33-2494058')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/33-2494058|\bEIN\b/)
   })
 
   it('leaves out "Where we work" when no project names a place', async () => {
@@ -207,8 +207,8 @@ describe('FAQ page', () => {
     const details = document.querySelectorAll('details')
     expect(details.length).toBeGreaterThan(15)
     details.forEach((d) => expect(d).not.toHaveAttribute('open'))
-    // Facts come from ORG, not retyped.
-    expect(screen.getByText(/EIN 33-2494058/)).toBeInTheDocument()
+    // The tax ID stays off the site (owner's request, 2026-12-22).
+    expect(document.body).not.toHaveTextContent(/33-2494058|\bEIN\b/)
   })
 })
 
@@ -219,7 +219,7 @@ describe('How we work page', () => {
 
     expect(screen.getByRole('heading', { level: 1, name: 'How we work' })).toBeInTheDocument()
     expect(screen.getByRole('heading', { level: 2, name: 'How we choose and check projects' })).toBeInTheDocument()
-    expect(screen.getByText('33-2494058')).toBeInTheDocument()
+    expect(document.body).not.toHaveTextContent(/33-2494058|\bEIN\b/)
     expect(screen.getByRole('link', { name: 'Donation policy' })).toHaveAttribute('href', '/donation-policy')
     await waitFor(() => expect(fetchProjects).toHaveBeenCalled())
     expect(screen.queryByRole('heading', { level: 2, name: 'See the results' })).toBeNull()

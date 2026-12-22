@@ -145,8 +145,8 @@ const M = defineMessages({
   },
   q4: { en: 'Do I get a receipt?', ar: 'هل أحصل على إيصال؟' },
   a4: {
-    en: 'Yes. A receipt arrives by email for every monthly payment, and you can download it from My sponsorships. {legalName} (MyZakat) is a US 501(c)(3) nonprofit, EIN {ein}.',
-    ar: 'نعم، يصلك إيصال بالبريد الإلكتروني عن كل دفعة شهرية، ويمكنك تنزيله من صفحة «كفالاتي». ومؤسسة توزيع الزكاة (MyZakat) مؤسسة أمريكية غير ربحية وفق البند 501(c)(3)، رقمها الضريبي {ein}.',
+    en: 'Yes. A receipt arrives by email for every monthly payment, and you can download it from My sponsorships. {legalName} (MyZakat) is a US 501(c)(3) nonprofit.',
+    ar: 'نعم، يصلك إيصال بالبريد الإلكتروني عن كل دفعة شهرية، ويمكنك تنزيله من صفحة «كفالاتي». ومؤسسة توزيع الزكاة (MyZakat) مؤسسة أمريكية غير ربحية وفق البند \u2066501(c)(3)\u2069.',
   },
   q5: { en: 'Can several people sponsor the same family?', ar: 'هل يمكن أن يشترك عدة أشخاص في كفالة الأسرة نفسها؟' },
   a5: {
@@ -222,7 +222,7 @@ const SponsorLanding = () => {
     [M.q1, t(M.a1)],
     [M.q2, t(M.a2)],
     [M.q3, t(M.a3)],
-    [M.q4, t(M.a4, { legalName: ORG.legalName, ein: ORG.ein })],
+    [M.q4, t(M.a4, { legalName: ORG.legalName })],
     [M.q5, t(M.a5)],
   ] as const
 

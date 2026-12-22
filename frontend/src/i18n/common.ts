@@ -116,8 +116,8 @@ export const C = defineMessages({
   address: { en: 'P.O. Box 2250, Winchester, VA 22604', ar: 'صندوق بريد 2250، وينشستر، فيرجينيا 22604، الولايات المتحدة' },
   copyright: { en: '© {year} Zakat Distribution Foundation (MyZakat). All rights reserved.', ar: '© {year} مؤسسة توزيع الزكاة (MyZakat). جميع الحقوق محفوظة.' },
   legalStatus: {
-    en: 'A 501(c)(3) tax-exempt nonprofit. EIN {ein}. Donations are tax-deductible as allowed by law.',
-    ar: 'مؤسسة غير ربحية معفاة من الضرائب وفق البند ⁦501(c)(3)⁩. الرقم الضريبي ⁦{ein}⁩. التبرعات قابلة للخصم الضريبي في حدود ما يسمح به القانون.',
+    en: 'A 501(c)(3) tax-exempt nonprofit. Donations are tax-deductible as allowed by law.',
+    ar: 'مؤسسة غير ربحية معفاة من الضرائب وفق البند ⁦501(c)(3)⁩. التبرعات قابلة للخصم الضريبي في حدود ما يسمح به القانون.',
   },
 
   // Sticky donation bar

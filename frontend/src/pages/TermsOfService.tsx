@@ -92,7 +92,7 @@ const SECTIONS: LegalSection[] = [
     title: '5. Tax receipts',
     body: (
       <p>
-        {ORG_NAME} is a registered 501(c)(3) nonprofit organization in the United States (EIN {ORG.ein}). Donations
+        {ORG_NAME} is a registered 501(c)(3) nonprofit organization in the United States. Donations
         may be tax-deductible to the extent permitted by law. We will email you a donation receipt after each
         successful contribution. Please consult your tax advisor about the deductibility of your donation in your
         jurisdiction.

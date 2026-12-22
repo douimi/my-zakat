@@ -1,20 +1,18 @@
 /**
  * Six facts a donor can check, in one row. The 100% promise is the owner's
  * commitment (also in the Donation policy §4, the FAQ and How we work). The rest: the
- * 501(c)(3) status and EIN are on the tax receipt, payment is Stripe Checkout,
+ * 501(c)(3) status is on the tax receipt, payment is Stripe Checkout,
  * the receipt is emailed, and project pages carry the photos field teams send.
  * Do not add a claim here that the organisation cannot document.
  */
-import { BadgeCheck, Camera, FileText, Heart, Lock, Mail } from 'lucide-react'
+import { BadgeCheck, Camera, Heart, Lock, Mail } from 'lucide-react'
 import { clsx } from 'clsx'
 import { defineMessages, useT } from '../../i18n'
-import { ORG } from '../../utils/org'
 
 export const TRUST = defineMessages({
   label: { en: 'Why donors trust us', ar: 'لماذا يثق بنا المتبرعون' },
   hundred: { en: '100% of your gift to people in need', ar: '100% من تبرعك للمحتاجين' },
   nonprofit: { en: '501(c)(3) nonprofit', ar: 'مؤسسة غير ربحية ⁦501(c)(3)⁩' },
-  ein: { en: 'EIN {ein}', ar: 'الرقم الضريبي ⁦{ein}⁩' },
   stripe: { en: 'Secure payment by Stripe', ar: 'دفع آمن عبر Stripe' },
   receipt: { en: 'Tax receipt by email', ar: 'إيصال ضريبي بالبريد الإلكتروني' },
   photos: { en: 'Field photos from our projects', ar: 'صور ميدانية من مشاريعنا' },
@@ -31,7 +29,6 @@ const TrustStrip = ({ tone = 'light', className }: TrustStripProps) => {
   const items = [
     { Icon: Heart, text: t(TRUST.hundred) },
     { Icon: BadgeCheck, text: t(TRUST.nonprofit) },
-    { Icon: FileText, text: t(TRUST.ein, { ein: ORG.ein }) },
     { Icon: Lock, text: t(TRUST.stripe) },
     { Icon: Mail, text: t(TRUST.receipt) },
     { Icon: Camera, text: t(TRUST.photos) },

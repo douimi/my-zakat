@@ -142,7 +142,6 @@ const M = defineMessages({
     en: 'Tax-exempt nonprofit under Section 501(c)(3) of the US Internal Revenue Code',
     ar: 'مؤسسة غير ربحية معفاة من الضرائب بموجب المادة ⁦501(c)(3)⁩ من قانون الضرائب الأمريكي',
   },
-  ein: { en: 'EIN (tax ID)', ar: 'الرقم الضريبي (EIN)' },
   address: { en: 'Mailing address', ar: 'العنوان البريدي' },
   contactLabel: { en: 'Email and phone', ar: 'البريد الإلكتروني والهاتف' },
   receiptNote: {
@@ -299,7 +298,6 @@ const HowWeWork = () => {
               <LegalRow label={t(M.useOfFunds)} value={`${t(PROMISE.figure)} ${t(PROMISE.line)} ${t(PROMISE.detail)}`} />
               <LegalRow label={t(M.legalName)} value={t(M.legalNameValue, { name: ORG.legalName, brand: ORG.brand })} />
               <LegalRow label={t(M.taxStatus)} value={t(M.taxStatusValue)} />
-              <LegalRow label={t(M.ein)} value={<span className="ltr-nums">{ORG.ein}</span>} />
               <LegalRow label={t(M.address)} value={t(C.address)} />
               <LegalRow
                 label={t(M.contactLabel)}

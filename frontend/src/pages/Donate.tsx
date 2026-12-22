@@ -96,8 +96,8 @@ const M = defineMessages({
   // Sidebar: protection
   protectedTitle: { en: 'Your donation is protected', ar: 'تبرعك في أمان' },
   nonprofit: {
-    en: '{name} is a {code} nonprofit, EIN {ein}. Donations are tax-deductible as allowed by law.',
-    ar: 'MyZakat ({name}) مؤسسة غير ربحية مسجّلة وفق البند {code}، ورقمها الضريبي {ein}. والتبرعات قابلة للخصم الضريبي في حدود ما يسمح به القانون.',
+    en: '{name} is a {code} nonprofit. Donations are tax-deductible as allowed by law.',
+    ar: 'MyZakat ({name}) مؤسسة غير ربحية مسجّلة وفق البند {code}، والتبرعات قابلة للخصم الضريبي في حدود ما يسمح به القانون.',
   },
   stripe: {
     en: 'Card payments are processed by Stripe on its own secure page.',
@@ -148,7 +148,7 @@ interface DonationForm {
 
 const errorInput = 'border-red-500 focus:ring-red-500 focus:border-red-500'
 
-/** A left-to-right code (EIN, 501(c)(3)) kept whole and in order inside Arabic text. */
+/** A left-to-right code (501(c)(3)) kept whole and in order inside Arabic text. */
 const Ltr = ({ children }: { children: ReactNode }) => (
   <span dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">{children}</span>
 )
@@ -372,7 +372,7 @@ const Donate = () => {
     { Icon: Heart, text: `${t(PROMISE.figure)} ${t(PROMISE.line)} ${t(PROMISE.detail)}` },
     {
       Icon: BadgeCheck,
-      text: fill(t(M.nonprofit), { name: ORG.legalName, code: <Ltr>501(c)(3)</Ltr>, ein: <Ltr>{ORG.ein}</Ltr> }),
+      text: fill(t(M.nonprofit), { name: ORG.legalName, code: <Ltr>501(c)(3)</Ltr> }),
     },
     { Icon: Lock, text: t(M.stripe) },
     { Icon: Mail, text: t(M.receipt) },

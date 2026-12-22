@@ -15,8 +15,8 @@ export const JOURNEY = defineMessages({
   title: { en: 'From your donation to a family’s door', ar: 'من تبرعك إلى باب الأسرة' },
   step1Title: { en: 'You give', ar: 'أنت تتبرّع' },
   step1Body: {
-    en: 'You pay securely by card through Stripe. Your tax receipt, with our EIN, arrives by email.',
-    ar: 'تدفع بأمان بالبطاقة عبر Stripe، ويصلك إيصالك الضريبي متضمّنًا رقمنا الضريبي (EIN) عبر البريد الإلكتروني.',
+    en: 'You pay securely by card through Stripe. Your tax receipt arrives by email.',
+    ar: 'تدفع بأمان بالبطاقة عبر Stripe، ويصلك إيصالك الضريبي عبر البريد الإلكتروني.',
   },
   step2Title: { en: 'We deliver', ar: 'نحن نوصل' },
   step2Body: {

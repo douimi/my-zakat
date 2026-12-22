@@ -61,13 +61,13 @@ const M = defineMessages({
   },
   taxQ: { en: 'Is my donation tax-deductible?', ar: 'هل يُخصم تبرعي من الضرائب؟' },
   taxA: {
-    en: 'MyZakat is the public name of {legalName}, a 501(c)(3) tax-exempt nonprofit (EIN {ein}). Your donation may be tax-deductible as allowed by law, and you receive a receipt for your records.',
-    ar: 'MyZakat هو الاسم العام لمؤسسة توزيع الزكاة ({legalName})، وهي مؤسسة غير ربحية معفاة من الضرائب وفق البند ⁦501(c)(3)⁩ (الرقم الضريبي {ein}). قد يكون تبرعك قابلًا للخصم الضريبي في حدود ما يسمح به القانون، ويصلك إيصال لسجلاتك.',
+    en: 'MyZakat is the public name of {legalName}, a 501(c)(3) tax-exempt nonprofit. Your donation may be tax-deductible as allowed by law, and you receive a receipt for your records.',
+    ar: 'MyZakat هو الاسم العام لمؤسسة توزيع الزكاة ({legalName})، وهي مؤسسة غير ربحية معفاة من الضرائب وفق البند ⁦501(c)(3)⁩. قد يكون تبرعك قابلًا للخصم الضريبي في حدود ما يسمح به القانون، ويصلك إيصال لسجلاتك.',
   },
   receiptQ: { en: 'When do I get my receipt?', ar: 'متى يصلني الإيصال؟' },
   receiptA: {
-    en: 'By email, as soon as your payment goes through, and again for every monthly or yearly payment. It shows our legal name and EIN, and states that no goods or services were provided in exchange for your gift.',
-    ar: 'يصلك بالبريد الإلكتروني فور إتمام الدفع، ثم مع كل دفعة شهرية أو سنوية. ويتضمن اسمنا القانوني ورقمنا الضريبي، وينصّ على أنك لم تحصل على أي سلع أو خدمات مقابل تبرعك.',
+    en: 'By email, as soon as your payment goes through, and again for every monthly or yearly payment. It shows our legal name and tax-exempt status, and states that no goods or services were provided in exchange for your gift.',
+    ar: 'يصلك بالبريد الإلكتروني فور إتمام الدفع، ثم مع كل دفعة شهرية أو سنوية. ويتضمن اسمنا القانوني وصفتنا كمؤسسة معفاة من الضرائب، وينصّ على أنك لم تحصل على أي سلع أو خدمات مقابل تبرعك.',
   },
   accountQ: { en: 'Can I see all my donations in one place?', ar: 'هل يمكنني الاطلاع على جميع تبرعاتي في مكان واحد؟' },
   accountA: {
@@ -268,7 +268,7 @@ const GROUPS: Group[] = [
   },
 ]
 
-const VARS = { legalName: ORG.legalName, ein: ORG.ein, email: ORG.email }
+const VARS = { legalName: ORG.legalName, email: ORG.email }
 
 const Faq = () => {
   const t = useT()

@@ -124,10 +124,11 @@ describe('Donate Page', () => {
     expect(screen.getByRole('heading', { name: 'Where should we send your receipt?' })).toBeInTheDocument()
   })
 
-  it('shows how the donation is protected, with the EIN and contact details', () => {
+  it('shows how the donation is protected, without the tax ID, with contact details', () => {
     renderDonate()
     const card = screen.getByRole('heading', { name: 'Your donation is protected' }).closest('section')!
-    expect(card).toHaveTextContent('Zakat Distribution Foundation is a 501(c)(3) nonprofit, EIN 33-2494058.')
+    expect(card).toHaveTextContent('Zakat Distribution Foundation is a 501(c)(3) nonprofit. Donations are tax-deductible as allowed by law.')
+    expect(card).not.toHaveTextContent(/33-2494058|\bEIN\b/)
     expect(screen.getByText(/You’ll pay on Stripe’s secure page/)).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /info@myzakat\.org/ })).toHaveAttribute('href', 'mailto:info@myzakat.org')
     expect(screen.getByRole('link', { name: /zakat calculator|what you owe/i })).toHaveAttribute('href', '/zakat-calculator')

@@ -1,14 +1,13 @@
 /**
  * The organisation's facts, in one place, so the footer, the donate page, the
  * "How we work" page and the receipts can never disagree. Every value here is
- * already published: the EIN and the 501(c)(3) line come from the donation
+ * already published: the 501(c)(3) line comes from the donation
  * receipt (backend/email_templates/donation_receipt.*).
  */
 export const ORG = {
   brand: 'MyZakat',
   /** Legal name as printed on the tax receipt. */
   legalName: 'Zakat Distribution Foundation',
-  ein: '33-2494058',
   email: 'info@myzakat.org',
   phoneDisplay: '1-833-MYZAKAT',
   phoneHref: 'tel:+18336992528',

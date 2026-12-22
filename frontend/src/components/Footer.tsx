@@ -8,7 +8,7 @@ import SocialLinks from './trust/SocialLinks'
 
 /**
  * Footer, on every public page. Its top row repeats the facts a donor can
- * check (501(c)(3), EIN, Stripe, receipts, field photos) and the social
+ * check (501(c)(3), Stripe, receipts, field photos) and the social
  * profiles; the link groups follow a donor's path: give, work out your zakat,
  * learn who we are, or apply for help. Social profiles come from Admin →
  * Settings (see utils/org.ts); none is shown until a real URL is set.
@@ -122,7 +122,7 @@ const Footer = () => {
         <div className="section-container flex flex-col gap-4 py-6 text-sm text-primary-200 lg:flex-row lg:items-start lg:justify-between">
           <div className="space-y-1">
             <p>{t(C.copyright, { year: new Date().getFullYear() })}</p>
-            <p>{t(C.legalStatus, { ein: ORG.ein })}</p>
+            <p>{t(C.legalStatus)}</p>
           </div>
           <nav aria-label={t(C.legal)}>
             <ul className="flex flex-wrap gap-x-5 gap-y-2">

@@ -30,8 +30,8 @@ const M = defineMessages({
   },
   receiptTitle: { en: 'Your receipt arrives by email', ar: 'يصلك إيصالك بالبريد الإلكتروني' },
   receiptBody: {
-    en: 'Your tax receipt, with our EIN {ein}, is sent to the address you gave. Keep it for your tax return. Not there in a few minutes? Check your spam folder, or write to {email}.',
-    ar: 'نرسل إيصالك الضريبي، وفيه رقمنا الضريبي {ein}، إلى البريد الذي أدخلته، فاحتفظ به لإقرارك الضريبي. إن لم يصلك خلال دقائق فتحقّق من مجلد الرسائل غير المرغوب فيها، أو راسلنا على {email}.',
+    en: 'Your tax receipt is sent to the address you gave. Keep it for your tax return. Not there in a few minutes? Check your spam folder, or write to {email}.',
+    ar: 'نرسل إيصالك الضريبي إلى البريد الذي أدخلته، فاحتفظ به لإقرارك الضريبي. إن لم يصلك خلال دقائق فتحقّق من مجلد الرسائل غير المرغوب فيها، أو راسلنا على {email}.',
   },
   recurringNote: {
     en: 'Set up a monthly or yearly gift? You can cancel it any time from your account, or by emailing us.',
@@ -73,7 +73,7 @@ const M = defineMessages({
   donateAgain: { en: 'Make another donation', ar: 'تبرّع مرة أخرى' },
 })
 
-/** A left-to-right code (EIN, email) kept whole and in order inside Arabic text. */
+/** A left-to-right code (an email) kept whole and in order inside Arabic text. */
 const Ltr = ({ children }: { children: ReactNode }) => (
   <span dir="ltr" className="whitespace-nowrap [unicode-bidi:isolate]">{children}</span>
 )
@@ -114,7 +114,7 @@ const DonationSuccess = () => {
       title: t(M.receiptTitle),
       body: (
         <>
-          <p>{fill(t(M.receiptBody), { ein: <Ltr>{ORG.ein}</Ltr>, email: <Ltr>{ORG.email}</Ltr> })}</p>
+          <p>{fill(t(M.receiptBody), { email: <Ltr>{ORG.email}</Ltr> })}</p>
           <p className="mt-2">
             {t(M.recurringNote)}{' '}
             <Link to="/dashboard" className="link">{t(M.myAccount)}</Link>

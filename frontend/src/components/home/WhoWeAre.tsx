@@ -9,7 +9,6 @@
 import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, Scale, Truck } from 'lucide-react'
 import { defineMessages, useT } from '../../i18n'
-import { ORG } from '../../utils/org'
 
 export const PROMISE = defineMessages({
   figure: { en: '100%', ar: '100%' },
@@ -29,8 +28,8 @@ const M = defineMessages({
   },
   registeredTitle: { en: 'Registered and accountable', ar: 'مسجّلة وخاضعة للمساءلة' },
   registeredBody: {
-    en: 'A 501(c)(3) nonprofit, EIN {ein}. Every donation is receipted.',
-    ar: 'مؤسسة غير ربحية وفق البند \u2066501(c)(3)\u2069، رقمها الضريبي \u2066{ein}\u2069. ولكل تبرع إيصال.',
+    en: 'A US 501(c)(3) tax-exempt nonprofit. Every donation is receipted.',
+    ar: 'مؤسسة أمريكية غير ربحية معفاة من الضرائب وفق البند \u2066501(c)(3)\u2069. ولكل تبرع إيصال.',
   },
   groundTitle: { en: 'Close to the ground', ar: 'قريبة من الميدان' },
   groundBody: {
@@ -60,7 +59,7 @@ interface WhoWeAreProps {
 const WhoWeAre = ({ className = 'section-alt', photoUrl }: WhoWeAreProps) => {
   const t = useT()
   const points = [
-    { Icon: BadgeCheck, title: M.registeredTitle, body: t(M.registeredBody, { ein: ORG.ein.replace('-', '\u2011') /* non-breaking hyphen: never split the EIN */ }) },
+    { Icon: BadgeCheck, title: M.registeredTitle, body: t(M.registeredBody) },
     { Icon: Truck, title: M.groundTitle, body: t(M.groundBody) },
     { Icon: Scale, title: M.zakatTitle, body: t(M.zakatBody) },
   ]

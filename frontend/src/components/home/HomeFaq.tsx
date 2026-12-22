@@ -34,8 +34,8 @@ const M = defineMessages({
   },
   taxQ: { en: 'Is my donation tax-deductible?', ar: 'هل يُخصم تبرعي من الضرائب؟' },
   taxA: {
-    en: 'Yes, as allowed by US law. {legalName} is a 501(c)(3) nonprofit (EIN {ein}), and you receive a tax receipt by email for every donation.',
-    ar: 'نعم، في حدود ما يسمح به القانون الأمريكي. فمؤسسة توزيع الزكاة ({legalName}) جمعية غير ربحية مسجّلة وفق البند \u2066501(c)(3)\u2069 ورقمها الضريبي \u2066{ein}\u2069، ويصلك إيصال ضريبي بالبريد الإلكتروني عن كل تبرع.',
+    en: 'Yes, as allowed by US law. {legalName} is a 501(c)(3) nonprofit and you receive a tax receipt by email for every donation.',
+    ar: 'نعم، في حدود ما يسمح به القانون الأمريكي. فمؤسسة توزيع الزكاة ({legalName}) جمعية غير ربحية مسجّلة وفق البند \u2066501(c)(3)\u2069، ويصلك إيصال ضريبي بالبريد الإلكتروني عن كل تبرع.',
   },
   differenceQ: { en: 'What is the difference between zakat and sadaqah?', ar: 'ما الفرق بين الزكاة والصدقة؟' },
   differenceA: {
@@ -51,7 +51,7 @@ export const useHomeFaqs = () => {
     { question: t(M.costQ), answer: t(M.costA) },
     { question: t(M.whatIsZakatQ), answer: t(M.whatIsZakatA) },
     { question: t(M.calculateQ), answer: t(M.calculateA) },
-    { question: t(M.taxQ), answer: t(M.taxA, { legalName: ORG.legalName, ein: ORG.ein }) },
+    { question: t(M.taxQ), answer: t(M.taxA, { legalName: ORG.legalName }) },
     { question: t(M.differenceQ), answer: t(M.differenceA) },
   ]
 }

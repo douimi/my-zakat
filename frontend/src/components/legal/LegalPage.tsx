@@ -132,8 +132,6 @@ export const LegalContact = ({ className }: { className?: string }) => (
   <address className={clsx('not-italic rounded-xl border border-sand-200 bg-sand-50 p-4 text-gray-700', className)}>
     <strong className="text-gray-900">{ORG.legalName} ({ORG.brand})</strong>
     <br />
-    EIN {ORG.ein}
-    <br />
     P.O. Box 2250, Winchester, VA 22604
     <br />
     Email: <a href={`mailto:${ORG.email}`}>{ORG.email}</a>

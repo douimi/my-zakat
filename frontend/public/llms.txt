@@ -1,6 +1,6 @@
 # MyZakat – Zakat Distribution Foundation
 
-> MyZakat is the public name of Zakat Distribution Foundation (EIN 33-2494058), a 501(c)(3) tax-exempt nonprofit based in Winchester, Virginia, USA. It collects zakat and sadaqah and turns them into food, clean water, shelter, schooling and care for people in need, carried out by its field teams and reviewed partner organisations.
+> MyZakat is the public name of Zakat Distribution Foundation, a 501(c)(3) tax-exempt nonprofit based in Winchester, Virginia, USA. It collects zakat and sadaqah and turns them into food, clean water, shelter, schooling and care for people in need, carried out by its field teams and reviewed partner organisations.
 
 ## About
 
@@ -8,7 +8,7 @@ MyZakat began as personal giving: individuals meeting urgent needs with their ow
 
 ## How we work (https://myzakat.org/how-we-work)
 
-- Donors pay by card through Stripe and receive an emailed tax receipt carrying the legal name and EIN.
+- Donors pay by card through Stripe and receive an emailed tax receipt carrying the legal name and tax-exempt status.
 - Partner organisations apply through an online proposal form and are reviewed; an approved project gets a written agreement (amount, number of beneficiaries, what each receives, permitted uses of funds) before any money is sent.
 - When the work is done, the team files a completion report with receipts, invoices, photos and videos, which staff check against the agreement. A team cannot apply for new funding until its report is accepted.
 - Field photos and videos are reviewed by staff before they are published on the project's page. Completed projects are listed at https://myzakat.org/completed-projects.

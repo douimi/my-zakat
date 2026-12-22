@@ -79,11 +79,11 @@ describe('Footer', () => {
     expect(screen.getByText(/P\.O\. Box 2250/)).toBeInTheDocument()
   })
 
-  it('states the facts a donor can check: 501(c)(3) status and EIN', () => {
-    renderFooter()
+  it('states the 501(c)(3) status, and never the tax ID (the owner asked to keep it off the site)', () => {
+    const { container } = renderFooter()
 
     expect(screen.getByRole('list', { name: /why donors trust us/i })).toBeInTheDocument()
-    expect(screen.getAllByText(/33-2494058/).length).toBeGreaterThan(0)
+    expect(container).not.toHaveTextContent(/33-2494058|\bEIN\b/)
     expect(screen.getByText(/501\(c\)\(3\) tax-exempt nonprofit/)).toBeInTheDocument()
   })
 

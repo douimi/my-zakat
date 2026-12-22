@@ -87,7 +87,6 @@ const M = defineMessages({
   legalName: { en: 'Legal name', ar: 'الاسم القانوني' },
   taxStatus: { en: 'Tax status', ar: 'الوضع الضريبي' },
   taxStatusValue: { en: '501(c)(3) tax-exempt nonprofit', ar: 'مؤسسة غير ربحية معفاة من الضرائب وفق البند ⁦501(c)(3)⁩' },
-  ein: { en: 'EIN', ar: 'الرقم الضريبي (EIN)' },
   address: { en: 'Mailing address', ar: 'العنوان البريدي' },
   legalMore: { en: 'Legal and financial information', ar: 'المعلومات القانونية والمالية' },
 
@@ -320,7 +319,6 @@ const About = () => {
             <dl className="card grid gap-5 sm:grid-cols-2">
               <Fact label={t(M.legalName)} value={ORG.legalName} />
               <Fact label={t(M.taxStatus)} value={t(M.taxStatusValue)} />
-              <Fact label={t(M.ein)} value={<span className="ltr-nums">{ORG.ein}</span>} />
               <Fact label={t(M.address)} value={t(C.address)} />
             </dl>
           </div>
