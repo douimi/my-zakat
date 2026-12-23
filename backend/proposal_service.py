@@ -28,7 +28,7 @@ from models import (
     ProposalReportAttachment,
     ProposalVersion,
 )
-from project_codes import partner_project_code
+import project_codes
 
 # Every field the applicant fills in, in form order. One source of truth for the
 # router's payload dump, the version insert, and the serializers.
@@ -312,6 +312,10 @@ def record_decision(
     proposal.status = status
     proposal.reviewed_at = datetime.utcnow()
     proposal.reviewed_by = reviewer_id
+    # Approved: the application becomes a project and gets its number (P7),
+    # in the same commit. Kept if the dossier is later reopened.
+    if status in project_codes.NUMBERED_PROPOSAL_STATUSES:
+        project_codes.ensure_project_no(db, proposal)
     db.commit()
     db.refresh(proposal)
     db.refresh(version)
@@ -430,9 +434,10 @@ def serialize_for_admin(
         )
     out: dict[str, Any] = {
         "id": proposal.id,
-        # "P-0007": tells a partner project from a donation appeal (A-0003),
-        # whose ids overlap; also the prefix of its Drive folder's name.
-        "code": partner_project_code(proposal.id),
+        # "P7", the project number shared with donation appeals, which also
+        # starts its Drive folder's name; None until the application is
+        # approved (project_codes.py).
+        "code": project_codes.project_code(proposal),
         "email": proposal.email,
         "status": proposal.status,
         "submitted_at": proposal.submitted_at,

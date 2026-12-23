@@ -143,7 +143,8 @@ def test_project_folders_are_created_once(db_session, drive):
     first = (d.drive_folder_id, d.drive_media_folder_id,
              d.drive_reports_folder_id, d.drive_agreement_folder_id)
     assert all(first)
-    assert drive.files[d.drive_folder_id]["name"] == "P-%04d — Water well" % d.id
+    db_session.refresh(d)
+    assert drive.files[d.drive_folder_id]["name"] == "P%d — Water well" % d.project_no
     category = drive.files[d.drive_folder_id]["parents"][0]
     assert drive.files[category]["name"] == "1. Projects"
     assert drive.files[category]["parents"] == ["shared-drive"]
@@ -159,12 +160,14 @@ def test_project_folders_are_created_once(db_session, drive):
 def test_only_a_missing_subfolder_is_recreated(db_session, drive):
     d = _dossier(db_session)
     drive_folders.ensure_project_folders(db_session, d)
-    project = d.drive_folder_id
+    project, agreement = d.drive_folder_id, d.drive_agreement_folder_id
     d.drive_agreement_folder_id = None
     db_session.commit()
     drive_folders.ensure_project_folders(db_session, d)
     assert d.drive_folder_id == project
-    assert len(drive.files) == 6
+    # The forgotten subfolder is still in Drive: it is adopted again, not doubled.
+    assert d.drive_agreement_folder_id == agreement
+    assert len(drive.files) == 5
 
 
 def test_provisioning_skips_projects_not_yet_approved(db_session, drive):

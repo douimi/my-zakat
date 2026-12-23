@@ -131,6 +131,56 @@ and afterwards touches only folders whose project name or appeal title changed.
 Events: `drive.folder_moved`, `drive.folder_renamed`. The codes are also in the
 admin API (`code` on proposals, fundraising projects and media-library folders).
 
+(Later on 2026-12-21, layout 3: both kinds moved into one `1. Projects/` folder,
+`2. Website/` beside it; the emptied category folders were trashed.)
+
+**Superseded 2026-12-23 (migration 54, layout 4): one project number.** The owner
+chose one shared number for partner projects and donation appeals, `P1`, `P2`,
+`P3`…, the same in the admin and in Drive, instead of `P-0007` (proposal id) and
+`A-0003` (fundraising id). The staff-facing names *Partner projects* and *Donation
+appeals* stay.
+
+```
+<root>/
+  1. Projects/
+    P3 — Gaza — Fresh vegetables for 100 families (June 2026)/   ← a donation appeal
+      1. Agreement/
+      2. Reports/
+      3. Photos & videos/        (was "Photos & videos")
+    P7 — Gaza, Khan Younis — Food supplies for families (Oct 2026)/   ← a partner project
+      1. Agreement/
+      2. Reports/
+        Report 1/
+      3. Photos & videos/
+  2. Website/
+```
+
+- **Stored, not derived:** `project_no` on `project_proposals` and
+  `fundraising_projects`, from one Postgres sequence `project_no_seq`
+  (`project_codes.next_project_no`), because a UNIQUE per table cannot stop the same
+  number in both tables. Never reused, never changed.
+- **When:** a donation appeal when it is created (admin create, or "create a completed
+  project" on the Drive filing page); a partner project when it is approved
+  (`proposal_service.record_decision`). An application not yet approved has no number
+  and `code: null`; one reopened after approval keeps its number. Catch-up:
+  `project_codes.number_missing`, run by the worker's Drive pass (`provision_missing`,
+  `reorganise`) and the Drive filing page.
+- **Folder name:** `P<n> — <drive_title, else the project name / appeal title>`
+  (`drive_title` is a new optional column on both tables, for a clearer Drive title
+  than the site's). Donation appeals now have the same three subfolders as partner
+  projects (`drive_agreement_folder_id`, `drive_reports_folder_id` added to
+  `fundraising_projects`). `LAYOUT_VERSION` is "4", so the worker re-applies every
+  name, renames an appeal's media subfolder and creates its two missing ones, by id,
+  trashing nothing.
+- **Migration 54 data:** the owner-approved numbering 1–12 with Drive titles
+  (`frontend/.preview/drive-reorg/numbering.json`), the folders already made for
+  appeals 3 and 6 linked (only if they had none), then everything else numbered in
+  order of creation.
+- **API:** every `code` (proposals list/detail, fundraising projects, media-library
+  folders, Drive filing targets and replies) is `P<n>` or null. The Drive filing
+  `attach_to` takes the project number ("P7", "p7", "7"). The admin finds a project by
+  its number, never its database id.
+
 ## Data model (migration 46)
 
 - `project_proposals`: `drive_folder_id`, `drive_media_folder_id`,
@@ -317,7 +367,7 @@ file** (`/admin/drive-folders`, admin only; `drive_filing.py`,
   (`/unfiled/thumbnails/{file_id}`, only files the list showed). Cached 2 min.
   Files lying directly in the root are counted only.
 - **File** (`POST /api/drive-folders/unfiled/{folder_id}/file`):
-  `{"attach_to": "P-0007" | "A-0003"}` makes it the record's folder (record
+  `{"attach_to": "P7"}` (the project number since 2026-12-23; was `"P-0007" | "A-0003"`) makes it the record's folder (record
   without a folder only, partner projects from approval on; otherwise 409
   `reason=has_folder`), and `reorganise` moves and renames it like any folder
   with no layout signature; `{"attach_to": …, "merge": true}` moves it whole

@@ -32,8 +32,8 @@ const chip = (active: boolean) => clsx(
 /**
  * The library browsed by project: Unassigned, then the partner projects, then
  * the donation appeals, under those two headings (the order of the Drive
- * folders: both kinds sit in 1. Projects, told apart by their codes). Each folder shows its
- * code first, "P-0007 · Water well", the name of its Drive folder too.
+ * folders: both kinds sit in 1. Projects, sorted by their project numbers). Each folder
+ * shows its code first, "P7 · Water well", as its Drive folder's name starts.
  */
 const ProjectFolderList = ({
   folders, selected, onSelect, allLabel = 'Every project',
@@ -53,7 +53,7 @@ const ProjectFolderList = ({
         aria-current={active ? 'true' : undefined}>
         <Icon className="w-4 h-4 mt-0.5 shrink-0 text-gray-400" aria-hidden />
         <span className="min-w-0">
-          {/* "P-0007 · Water well", wrapping to two lines rather than cutting
+          {/* "P7 · Water well", wrapping to two lines rather than cutting
               the name: the column is narrow and names are long. */}
           <span className="block line-clamp-2 break-words" title={code ? `${code} · ${folder.name}` : folder.name}>
             {code && <><span className="font-mono text-[11px] font-semibold text-gray-500">{code}</span>{' · '}</>}

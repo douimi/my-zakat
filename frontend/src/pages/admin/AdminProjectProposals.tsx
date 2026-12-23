@@ -1,7 +1,8 @@
 /**
- * Partner projects (P-0007): partner associations asking MyZakat to fund their
- * work. Called "project proposals" in the code and the API; staff see the name
- * and code from utils/projectCodes.ts everywhere.
+ * Partner projects: partner associations asking MyZakat to fund their work.
+ * Called "project proposals" in the code and the API; staff see the name from
+ * utils/projectCodes.ts, and the project number (P7) the server sends once the
+ * application is approved.
  *
  * List with status filter → detail modal showing every field in the same
  * order as the PDF → walk the dossier's version history, change status,
@@ -22,7 +23,7 @@ import PageHeader from '../../components/admin/PageHeader'
 import CodeBadge from '../../components/admin/CodeBadge'
 import ProjectKindsHelp from '../../components/admin/ProjectKindsHelp'
 import ImpactReportPanel, { ImpactReportStatusBadge, type ImpactReportStatus } from '../../components/admin/ImpactReportPanel'
-import { PARTNER_PROJECTS, matchesCode, partnerProjectCode } from '../../utils/projectCodes'
+import { PARTNER_PROJECTS, matchesCode } from '../../utils/projectCodes'
 import { clsx } from 'clsx'
 import { useAuthStore } from '../../store/authStore'
 import { useToast } from '../../contexts/ToastContext'
@@ -51,7 +52,8 @@ interface ProposalVersionSummary {
  */
 interface Proposal {
   id: number
-  /** "P-0007". Newer servers only; read through partnerProjectCode(), which falls back to the id. */
+  /** "P7", the project number shared with donation appeals, given when the
+   *  application is approved; null before (nothing is shown then). */
   code?: string | null
   full_name: string | null
   national_id: string | null
@@ -100,6 +102,10 @@ interface Proposal {
   /** Its impact report for donors: null when there is none (older servers: absent). */
   impact_report_status?: ImpactReportStatus | null
 }
+
+/** Start of a downloaded file's name: the project number, or the application's
+ *  id before approval ("application-12"). */
+const fileStem = (p: Pick<Proposal, 'id' | 'code'>): string => p.code || `application-${p.id}`
 
 const STATUS_BADGE: Record<string, string> = {
   submitted:                'bg-blue-100 text-blue-800',
@@ -736,7 +742,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${partnerProjectCode(selected.id, selected.code)}-agreement.pdf`
+      a.download = `${fileStem(selected)}-agreement.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
       loadAgreement(selected)   // pick up issued_at
@@ -820,7 +826,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${partnerProjectCode(p.id, p.code)}-${(p.project_name || 'untitled').replace(/[^a-z0-9]+/gi, '-').slice(0, 40).toLowerCase()}.pdf`
+      a.download = `${fileStem(p)}-${(p.project_name || 'untitled').replace(/[^a-z0-9]+/gi, '-').slice(0, 40).toLowerCase()}.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch { showError('Error', 'Could not download PDF') }
@@ -834,7 +840,7 @@ const AdminProjectProposals = () => {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${partnerProjectCode(p.id, p.code)}-v${versionNo}.pdf`
+      a.download = `${fileStem(p)}-v${versionNo}.pdf`
       document.body.appendChild(a); a.click(); a.remove()
       URL.revokeObjectURL(url)
     } catch { showError('Error', 'Could not download PDF') }
@@ -844,7 +850,7 @@ const AdminProjectProposals = () => {
     if (!deleting) return
     try {
       const resp = await fetch(`${API_URL}/api/project-proposals/${deleting.id}`, { method: 'DELETE', headers: { Authorization: `Bearer ${token}` } })
-      if (resp.ok) { showSuccess('Deleted', `${partnerProjectCode(deleting.id, deleting.code)} removed`); setDeleting(null); fetchRows() }
+      if (resp.ok) { showSuccess('Deleted', `${deleting.code ? deleting.code : 'The application'} removed`); setDeleting(null); fetchRows() }
       else showError('Error', 'Failed to delete')
     } catch { showError('Error', 'Network error') }
   }
@@ -852,7 +858,7 @@ const AdminProjectProposals = () => {
   const filtered = rows.filter((r) => {
     if (!search.trim()) return true
     const s = search.toLowerCase()
-    return matchesCode(search, partnerProjectCode(r.id, r.code))
+    return matchesCode(search, r.code)
       || (r.project_name || '').toLowerCase().includes(s)
       || (r.full_name || '').toLowerCase().includes(s)
       || r.email.toLowerCase().includes(s)
@@ -918,7 +924,7 @@ const AdminProjectProposals = () => {
           <Search className="w-4 h-4 text-gray-400 absolute left-3 top-1/2 -translate-y-1/2" />
           <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
             aria-label="Search partner projects"
-            placeholder="Search by name, email or code (P-0007)"
+            placeholder="Search by name, email or number (P7)"
             className="w-full pl-9 pr-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-primary-500" />
         </div>
       </div>
@@ -954,7 +960,7 @@ const AdminProjectProposals = () => {
                             version number inline, not a pill: it is reference
                             information, not something to act on. */}
                         <div className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-500">
-                          <CodeBadge code={partnerProjectCode(r.id, r.code)} />
+                          <CodeBadge code={r.code} />
                           {r.version_count > 1 && <span>v{r.current_version_no}</span>}
                           <ImpactReportStatusBadge status={r.impact_report_status} />
                         </div>
@@ -1015,7 +1021,7 @@ const AdminProjectProposals = () => {
             <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-6 py-4 border-b border-gray-200">
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-1.5 text-xs font-medium text-gray-500">
-                  <CodeBadge code={partnerProjectCode(selected.id, selected.code)} /> Partner project
+                  <CodeBadge code={selected.code} /> Partner project
                 </p>
                 <h3 className="text-lg font-bold text-gray-900 truncate">{selected.project_name || '—'}</h3>
                 <p className="text-xs text-gray-500 truncate">{selected.full_name || '—'} · <a href={`mailto:${selected.email}`} className="text-primary-600 hover:underline">{selected.email}</a></p>
@@ -1692,7 +1698,7 @@ const AdminProjectProposals = () => {
           <div className="bg-white rounded-lg shadow-xl max-w-md w-full p-6">
             <div className="flex items-start mb-4">
               <div className="flex-shrink-0 w-10 h-10 bg-red-100 rounded-full flex items-center justify-center mr-3"><AlertTriangle className="w-5 h-5 text-red-600" /></div>
-              <div><h3 className="text-lg font-bold text-gray-900">Delete partner project {partnerProjectCode(deleting.id, deleting.code)}?</h3><p className="text-sm text-gray-500 mt-1">"{deleting.project_name || 'Untitled'}" from {deleting.full_name || deleting.email}. This cannot be undone.</p></div>
+              <div><h3 className="text-lg font-bold text-gray-900">Delete partner project{deleting.code ? ` ${deleting.code}` : ''}?</h3><p className="text-sm text-gray-500 mt-1">"{deleting.project_name || 'Untitled'}" from {deleting.full_name || deleting.email}. This cannot be undone.</p></div>
             </div>
             <div className="flex justify-end gap-3">
               <button onClick={() => setDeleting(null)} className="px-4 py-2 text-gray-600">Cancel</button>

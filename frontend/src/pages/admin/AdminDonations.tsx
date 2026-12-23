@@ -10,7 +10,7 @@ import { useConfirmation } from '../../hooks/useConfirmation'
 import {
   PageHeader, FilterBar, Modal, LoadingBlock, ErrorState, EmptyState, StatusBadge, type StatusTone,
 } from '../../components/admin'
-import { donationAppealCode } from '../../utils/projectCodes'
+import { withCode } from '../../utils/projectCodes'
 
 type SortField = 'donated_at' | 'amount' | 'name' | 'email' | 'frequency'
 type SortDir = 'asc' | 'desc'
@@ -292,7 +292,7 @@ const AdminDonations = () => {
 
   const { data: stats } = useQuery('donation-stats', donationsAPI.getStats)
   // Every project, closed ones included: cash can arrive for a project after it closed.
-  const { data: projects = [] } = useQuery<{ id: number; title: string; status: string; is_active: boolean }[]>(
+  const { data: projects = [] } = useQuery<{ id: number; code?: string | null; title: string; status: string; is_active: boolean }[]>(
     'admin-donation-projects',
     async () => {
       const resp = await fetch(`${API_URL}/api/fundraising-projects/?include_inactive=true`)
@@ -300,10 +300,11 @@ const AdminDonations = () => {
     },
     { staleTime: 60_000 },
   )
-  // Shown as "A-0003 · title": these are donation appeals (fundraising projects in the API).
+  // Shown as "P3 · title" (the project number the server sends): these are
+  // donation appeals (fundraising projects in the API).
   const projectTitle = (id?: number | null) => {
     const p = id ? projects.find((x) => x.id === id) : undefined
-    return p ? `${donationAppealCode(p.id)} · ${p.title}` : undefined
+    return p ? withCode(p.code, p.title) : undefined
   }
   const projectSelect = (value: string, onChange: (v: string) => void, id: string) => (
     <div>
@@ -312,7 +313,7 @@ const AdminDonations = () => {
         <option value="">None — where most needed</option>
         {projects.map((p) => (
           <option key={p.id} value={String(p.id)}>
-            {donationAppealCode(p.id)} · {p.title}{!p.is_active || p.status === 'completed' ? ' (closed)' : p.status === 'upcoming' ? ' (upcoming)' : ''}
+            {withCode(p.code, p.title)}{!p.is_active || p.status === 'completed' ? ' (closed)' : p.status === 'upcoming' ? ' (upcoming)' : ''}
           </option>
         ))}
       </select>

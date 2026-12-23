@@ -66,7 +66,7 @@ from media_library_upload import (
     store_processed_upload,
 )
 from models import FundraisingProject, MediaAsset, ProjectProposal, ProposalVersion, User
-from project_codes import donation_appeal_code, partner_project_code
+from project_codes import code_for
 from proposal_service import COMPLETED, FUNDED, REPORT_CHANGES_REQUESTED, REPORT_SUBMITTED
 from routers.s3_media import get_media_usage
 from s3_service import get_file_url
@@ -745,7 +745,8 @@ async def list_project_folders(
     # The name is the current version's: what the project is called now, not
     # what the first draft called it.
     projects = (
-        db.query(ProjectProposal.id, ProjectProposal.status, ProposalVersion.project_name)
+        db.query(ProjectProposal.id, ProjectProposal.status, ProjectProposal.project_no,
+                 ProposalVersion.project_name)
         .outerjoin(ProposalVersion, ProposalVersion.id == ProjectProposal.current_version_id)
         .filter(
             ProjectProposal.status.in_(FILEABLE_STATUSES)
@@ -756,7 +757,7 @@ async def list_project_folders(
     )
 
     def _row(total, *, project_id, name, project_status, kind, fileable,
-             fundraising_project_id=None):
+             fundraising_project_id=None, project_no=None):
         asset_count = int(total.asset_count) if total else 0
         video_count = int(total.video_count) if total else 0
         return {
@@ -765,11 +766,10 @@ async def list_project_folders(
             "folder_id": (f"f{fundraising_project_id}" if fundraising_project_id is not None
                           else str(project_id) if project_id is not None else None),
             "kind": kind,                                  # proposal | fundraising | None
-            # "P-0007" for a partner project, "A-0003" for a donation appeal
-            # (their ids overlap); None for Unassigned.
-            "code": (donation_appeal_code(fundraising_project_id)
-                     if fundraising_project_id is not None
-                     else partner_project_code(project_id)),
+            # "P7", the project number both kinds share, which also starts
+            # its Drive folder's name; None for Unassigned, and for a partner
+            # project not yet approved (it has no number).
+            "code": code_for(project_no),
             "project_id": project_id,
             "fundraising_project_id": fundraising_project_id,
             "name": name,
@@ -786,7 +786,8 @@ async def list_project_folders(
     # Fundraising projects: every one, newest first, the ones still on the
     # site before the archived ones. Field staff file their photos here too.
     fundraising = (db.query(FundraisingProject.id, FundraisingProject.title,
-                            FundraisingProject.status, FundraisingProject.is_active)
+                            FundraisingProject.status, FundraisingProject.is_active,
+                            FundraisingProject.project_no)
                    .order_by(FundraisingProject.is_active.desc(), FundraisingProject.id.desc())
                    .all())
 
@@ -794,12 +795,12 @@ async def list_project_folders(
         _row(fundraising_totals.get(f.id), project_id=None, fundraising_project_id=f.id,
              name=f.title or f"Fundraising project #{f.id}",
              project_status=f.status if f.is_active else "archived",
-             kind="fundraising", fileable=True)
+             kind="fundraising", fileable=True, project_no=f.project_no)
         for f in fundraising
     ] + [
         _row(totals.get(p.id), project_id=p.id, name=p.project_name or f"Project #{p.id}",
              project_status=p.status, kind="proposal",
-             fileable=p.status in FILEABLE_STATUSES)
+             fileable=p.status in FILEABLE_STATUSES, project_no=p.project_no)
         for p in projects
     ]
     if unassigned is not None:

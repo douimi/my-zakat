@@ -2,20 +2,23 @@
 
     <root>/
       1. Projects/                          ← every project, both kinds side by side
-        A-0003 — Winter blankets/           ← a donation appeal (fundraising project)
-          Photos & videos/
-        P-0007 — Water well, Khan Younis/   ← a partner project (project proposal)
+        P3 — Winter blankets/               ← a donation appeal (fundraising project)
+          1. Agreement/
+          2. Reports/
+          3. Photos & videos/
+        P7 — Water well, Khan Younis/       ← a partner project (project proposal)
           1. Agreement/
           2. Reports/
             Report 1/
           3. Photos & videos/
       2. Website/                           ← site_media_store.py
 
-The codes (project_codes.py) keep the two kinds apart and sort them (A-…,
-then P-…): their ids are separate sequences, so "project 7" and
-"fundraising 7" can both exist. Layout 2 (2026-12-21, morning) had one folder
-per kind; the owner asked for both in the same place the same day. The worker
-moves the folders by id and trashes the emptied old category folders.
+P7 is the project number (project_codes.py), one sequence shared by both
+kinds since layout 4 (2026-12-23); the name after it is the row's
+drive_title when set, else the project name or appeal title. Layout 3 named
+folders by each table's id (P-0007, A-0003); layout 2 (2026-12-21, morning)
+had one folder per kind. The worker renames and moves the folders by id, and
+trashes layout 2's emptied category folders.
 
 Everything here is idempotent: each function creates only what is missing and
 records the new ids on the row, so it is safe to call from the approval
@@ -44,13 +47,14 @@ from logging_config import get_logger
 from models import (
     DrivePath, FundraisingProject, MediaAsset, ProjectProposal, ProposalReport, ProposalVersion,
 )
-from project_codes import donation_appeal_code, partner_project_code
+import project_codes
+from project_codes import project_code
 
 logger = get_logger(__name__)
 
 # The one top-level folder for every project, created once in the root (the
 # owner's choice, 2026-12-21: partner projects and donation appeals side by
-# side, told apart and sorted by their codes, P-… then A-…). Its id lives in
+# side, sorted by their project numbers, P1, P2…). Its id lives in
 # drive_paths under this key, beside the website's folders (keyed by path).
 PROJECTS_KEY = "category/projects"
 CATEGORY_FOLDER_NAMES = {
@@ -65,7 +69,9 @@ LEGACY_CATEGORY_FOLDER_NAMES = {
     DONATION_APPEALS_KEY: "2. Donation appeals",
 }
 
-# A partner project's subfolders, numbered in the order the work happens.
+# A project's subfolders, numbered in the order the work happens. Both kinds
+# have the same three since layout 4; the columns have the same names on both
+# tables.
 AGREEMENT_FOLDER_NAME = "1. Agreement"
 REPORTS_FOLDER_NAME = "2. Reports"
 PROJECT_MEDIA_FOLDER_NAME = "3. Photos & videos"
@@ -74,25 +80,25 @@ PROJECT_SUBFOLDERS = (
     ("drive_reports_folder_id", REPORTS_FOLDER_NAME, "reports"),
     ("drive_media_folder_id", PROJECT_MEDIA_FOLDER_NAME, "media"),
 )
-# A donation appeal's only subfolder.
-MEDIA_FOLDER_NAME = "Photos & videos"
+# A donation appeal's only subfolder before layout 4. Renamed by the worker;
+# still recognised by name when staff file a folder they made (drive_filing).
+LEGACY_APPEAL_MEDIA_FOLDER_NAME = "Photos & videos"
 
 MAX_NAME_LENGTH = 120
 
 # Part of every layout signature: bump it when the convention changes and the
 # worker re-applies names and places to every folder, a few per pass.
-LAYOUT_VERSION = "3"
+LAYOUT_VERSION = "4"
 
 # Folders reorganised per kind (projects, appeals) per worker pass. A project
-# costs about five Drive calls (read, move/rename, three subfolder renames).
+# costs about five Drive calls (read, move/rename, three subfolder renames);
+# an appeal up to two more the first time (its two new subfolders).
 REORGANISE_PER_PASS = 10
 
-# Statuses from approval onwards: the projects that get a folder. Mirrors the
-# media library's FILEABLE_STATUSES, which is when a project starts producing
-# photos, reports and an agreement.
-FOLDER_STATUSES = frozenset({
-    "approved", "funded", "report_submitted", "report_changes_requested", "completed",
-})
+# Statuses from approval onwards: the projects that get a folder (and a
+# project number). Mirrors the media library's FILEABLE_STATUSES, which is when
+# a project starts producing photos, reports and an agreement.
+FOLDER_STATUSES = project_codes.NUMBERED_PROPOSAL_STATUSES
 
 
 # ── Names ─────────────────────────────────────────────────────────────
@@ -114,21 +120,27 @@ def clean_name(text: Optional[str]) -> str:
     return text.strip(" .-")
 
 
-def folder_label(code: str, name: Optional[str]) -> str:
-    """"P-0007 — Water well", or just the code without a name; ≤ MAX_NAME_LENGTH."""
+def folder_label(code: Optional[str], name: Optional[str]) -> str:
+    """"P7 — Water well", or just the code without a name (just the name
+    without a code); ≤ MAX_NAME_LENGTH."""
     name = clean_name(name)
-    label = f"{code} — {name}" if name else code
+    if not code:
+        label = name
+    else:
+        label = f"{code} — {name}" if name else code
     if len(label) > MAX_NAME_LENGTH:
         label = label[:MAX_NAME_LENGTH].rstrip(" .-—")
     return label
 
 
 def project_folder_name(dossier: ProjectProposal, project_name: Optional[str]) -> str:
-    return folder_label(partner_project_code(dossier.id), project_name)
+    """"P7 — <drive_title, else the project name>"."""
+    return folder_label(project_code(dossier), dossier.drive_title or project_name)
 
 
 def fundraising_folder_name(project: FundraisingProject) -> str:
-    return folder_label(donation_appeal_code(project.id), project.title)
+    """"P3 — <drive_title, else the appeal's title>"."""
+    return folder_label(project_code(project), project.drive_title or project.title)
 
 
 def layout_signature(parent_id: str, name: str) -> str:
@@ -200,6 +212,11 @@ def ensure_project_folders(db: Session, dossier: ProjectProposal) -> ProjectProp
     tag = {"myzakat": "1", "proposal_id": str(dossier.id)}
 
     if not dossier.drive_folder_id:
+        # A project with a folder is a project: it has a number, which starts
+        # the folder's name. Normally given at approval already.
+        if dossier.project_no is None:
+            project_codes.ensure_project_no(db, dossier)
+            changed = True
         parent = projects_folder(db)
         name = project_folder_name(dossier, _project_name(db, dossier))
         folder = client.create_folder(name, parent, app_properties={**tag, "role": "project"})
@@ -207,15 +224,11 @@ def ensure_project_folders(db: Session, dossier: ProjectProposal) -> ProjectProp
         dossier.drive_folder_applied = layout_signature(parent, name)
         changed = True
         logger.event(ev.DRIVE_FOLDER_CREATED, "a project folder was created in Drive",
-                     proposal_id=dossier.id, code=partner_project_code(dossier.id),
+                     proposal_id=dossier.id, code=project_code(dossier),
                      folder="project")
 
-    for column, name, role in PROJECT_SUBFOLDERS:
-        if not getattr(dossier, column):
-            folder = client.create_folder(name, dossier.drive_folder_id,
-                                          app_properties={**tag, "role": role})
-            setattr(dossier, column, folder["id"])
-            changed = True
+    if _ensure_subfolders(client, dossier, tag):
+        changed = True
 
     if changed:
         db.commit()
@@ -246,7 +259,10 @@ def provision_missing(db: Session, limit: int = 20) -> int:
 
     Covers projects approved before Drive was set up, and approvals during
     which Drive was unreachable. Bounded per run; the next run continues.
+    First gives a project number to any project that slipped through
+    (project_codes.number_missing): the folder's name starts with it.
     """
+    project_codes.number_missing(db)
     dossiers = (
         db.query(ProjectProposal)
         .filter(ProjectProposal.status.in_(FOLDER_STATUSES))
@@ -287,12 +303,32 @@ def provision_after_approval(proposal_id: int) -> None:
         db.close()
 
 
+def _ensure_subfolders(client, record, tag: dict) -> bool:
+    """Give the record whichever of the three subfolders it lacks. True if any.
+
+    A subfolder of that name already in the project's folder (staff, or the
+    2026-12-23 hand reorganisation, made it) is adopted rather than doubled.
+    """
+    changed = False
+    for column, name, role in PROJECT_SUBFOLDERS:
+        if not getattr(record, column):
+            found = client.find_folder(name, record.drive_folder_id)
+            folder = found or client.create_folder(name, record.drive_folder_id,
+                                                   app_properties={**tag, "role": role})
+            setattr(record, column, folder["id"])
+            changed = True
+    return changed
+
+
 def ensure_fundraising_folders(db: Session, project: FundraisingProject) -> FundraisingProject:
-    """Create a donation appeal's folder and its "Photos & videos", whichever are missing."""
+    """Create a donation appeal's folder and its three subfolders, whichever are missing."""
     client = drive_client.get_client()
     tag = {"myzakat": "1", "fundraising_project_id": str(project.id)}
     changed = False
     if not project.drive_folder_id:
+        if project.project_no is None:      # normally given at creation
+            project_codes.ensure_project_no(db, project)
+            changed = True
         parent = projects_folder(db)
         name = fundraising_folder_name(project)
         folder = client.create_folder(name, parent, app_properties={**tag, "role": "fundraising"})
@@ -300,12 +336,9 @@ def ensure_fundraising_folders(db: Session, project: FundraisingProject) -> Fund
         project.drive_folder_applied = layout_signature(parent, name)
         changed = True
         logger.event(ev.DRIVE_FOLDER_CREATED, "a fundraising project folder was created in Drive",
-                     fundraising_project_id=project.id, code=donation_appeal_code(project.id),
+                     fundraising_project_id=project.id, code=project_code(project),
                      folder="fundraising")
-    if not project.drive_media_folder_id:
-        folder = client.create_folder(MEDIA_FOLDER_NAME, project.drive_folder_id,
-                                      app_properties={**tag, "role": "media"})
-        project.drive_media_folder_id = folder["id"]
+    if _ensure_subfolders(client, project, tag):
         changed = True
     if changed:
         db.commit()
@@ -375,6 +408,12 @@ def _log_placed(moved: bool, renamed: bool, message: str, **fields) -> None:
 def _log_failed(exc: Exception, message: str, **fields) -> None:
     logger.event(ev.DRIVE_SYNC_FAILED, message, level=logging.WARNING, exc=exc,
                  outcome=ev.OUTCOME_FAILURE, reason=ev.REASON_DRIVE_ERROR, **fields)
+
+
+def _give_numbers(db: Session) -> int:
+    """Number the projects that slipped through: their folder names start with it."""
+    project_codes.number_missing(db)
+    return 0
 
 
 def _reorganise_categories(db: Session) -> int:
@@ -473,6 +512,8 @@ def _reorganise_projects(db: Session, limit: int) -> int:
     parent = projects_folder(db)
     pending = []
     for dossier, project_name in rows:
+        if dossier.project_no is None:
+            continue        # numbered first (_give_numbers); never renamed without one
         if dossier.current_version_id is None:
             project_name = _project_name(db, dossier)
         name = project_folder_name(dossier, project_name)
@@ -484,6 +525,7 @@ def _reorganise_projects(db: Session, limit: int) -> int:
     done = 0
     for dossier, name, signature in _due(pending, "project", limit):
         proposal_id = dossier.id
+        code = project_code(dossier)
         _cursors["project"] = proposal_id
         try:
             moved, renamed = _place(client, dossier.drive_folder_id, parent, name)
@@ -499,8 +541,7 @@ def _reorganise_projects(db: Session, limit: int) -> int:
             continue
         done += 1
         _log_placed(moved, renamed, "a project folder was put in the Drive layout",
-                    folder="project", proposal_id=proposal_id,
-                    code=partner_project_code(proposal_id))
+                    folder="project", proposal_id=proposal_id, code=code)
     return done
 
 
@@ -514,6 +555,8 @@ def _reorganise_appeals(db: Session, limit: int) -> int:
     parent = projects_folder(db)
     pending = []
     for project in rows:
+        if project.project_no is None:
+            continue        # numbered first (_give_numbers); never renamed without one
         name = fundraising_folder_name(project)
         signature = layout_signature(parent, name)
         if project.drive_folder_applied != signature:
@@ -523,10 +566,17 @@ def _reorganise_appeals(db: Session, limit: int) -> int:
     done = 0
     for project, name, signature in _due(pending, "fundraising", limit):
         project_id = project.id
+        code = project_code(project)
         _cursors["fundraising"] = project_id
+        tag = {"myzakat": "1", "fundraising_project_id": str(project_id)}
         try:
-            # "Photos & videos" keeps its name: only the appeal's folder changes.
             moved, renamed = _place(client, project.drive_folder_id, parent, name)
+            # Its subfolders as a partner project's: "Photos & videos" becomes
+            # "3. Photos & videos", and the two it never had are made.
+            for column, subfolder_name, _role in PROJECT_SUBFOLDERS:
+                if getattr(project, column):
+                    client.rename(getattr(project, column), subfolder_name)
+            _ensure_subfolders(client, project, tag)
             project.drive_folder_applied = signature
             db.commit()
         except Exception as exc:
@@ -536,18 +586,19 @@ def _reorganise_appeals(db: Session, limit: int) -> int:
             continue
         done += 1
         _log_placed(moved, renamed, "a fundraising project folder was put in the Drive layout",
-                    folder="fundraising", fundraising_project_id=project_id,
-                    code=donation_appeal_code(project_id))
+                    folder="fundraising", fundraising_project_id=project_id, code=code)
     return done
 
 
 def reorganise(db: Session, limit: int = REORGANISE_PER_PASS) -> int:
     """One worker step: keep every folder in the layout and its name current.
 
-    Creates the category folders once; moves each project and appeal folder
-    under its category and renames it (and a project's subfolders) to the
-    convention; renames the website's folder; and afterwards renames a folder
-    whose project name or appeal title changed. Only rows whose stored layout
+    Gives a project number to any project with a folder and no number (the
+    name starts with it); creates the category folder once; moves each
+    project and appeal folder under it and renames it (and its subfolders,
+    creating an appeal's missing ones) to the convention; renames the
+    website's folder; and afterwards renames a folder whose project name,
+    appeal title or drive_title changed. Only rows whose stored layout
     signature differs from the expected one are touched, at most `limit` per
     kind per pass. A failure is logged and retried next pass; never raises.
     Returns how many folders were put in place.
@@ -556,6 +607,7 @@ def reorganise(db: Session, limit: int = REORGANISE_PER_PASS) -> int:
         return 0
     done = 0
     for what, step in (
+        ("numbers", lambda: _give_numbers(db)),
         ("categories", lambda: _reorganise_categories(db)),
         ("website", lambda: _reorganise_website(db)),
         ("projects", lambda: _reorganise_projects(db, limit)),

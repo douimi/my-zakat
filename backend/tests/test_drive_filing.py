@@ -16,6 +16,7 @@ import drive_filing
 import drive_folders
 import drive_mirror
 import media_imports
+import project_codes
 import site_media_store
 from conftest import TestingSessionLocal
 from models import (DriveFolderFiling, DrivePath, FundraisingProject, MediaAsset, MediaImport,
@@ -78,12 +79,20 @@ def _loose(drive, name="Winter 2025 — blankets", photos=3, videos=0, nested=0)
 
 
 def _appeal(db, title="Winter blankets", folder=None):
+    """An appeal as the admin creates it: with its project number."""
     p = FundraisingProject(title=title, slug="appeal-%s" % title.lower().replace(" ", "-"),
                            short_description="s", goal_cents=100000, status="active")
     db.add(p)
+    project_codes.ensure_project_no(db, p)
     db.commit()
     db.refresh(p)
     return p
+
+
+def _code(db, record):
+    """"P7", what staff pick in the list and attach_to sends."""
+    db.refresh(record)
+    return project_codes.project_code(record)
 
 
 def _path(drive, file_id):
@@ -130,10 +139,14 @@ def test_lists_only_folders_the_site_does_not_follow(client, db_session, drive, 
     assert body["loose_files"] == 1
     assert category and website        # really exist in the fake, and were excluded
 
-    # The picker: approved partner projects and every appeal, with or without a folder.
+    # The picker: approved partner projects and every appeal, with or without a
+    # folder, each named by its project number (the dossier's given by the
+    # listing's catch-up: it was approved without one).
     targets = {t["code"]: t for t in body["targets"]}
-    assert targets["A-%04d" % appeal.id]["has_folder"] is True
-    assert targets["P-%04d" % dossier.id]["has_folder"] is True
+    assert targets[_code(db_session, appeal)]["has_folder"] is True
+    assert targets[_code(db_session, dossier)]["has_folder"] is True
+    assert (targets[_code(db_session, dossier)]["kind"], targets[_code(db_session, appeal)]["kind"]) \
+        == ("proposal", "fundraising")
 
 
 def test_counting_stops_at_the_cap_and_the_list_is_cached(client, db_session, drive, auth_headers,
@@ -180,11 +193,11 @@ def test_attach_to_an_appeal_without_a_folder_then_the_worker_files_it(
     appeal = _appeal(db_session)
     client.get(URL, headers=auth_headers)               # the counts the message uses
 
+    code = _code(db_session, appeal)
     r = client.post(URL + "/%s/file" % loose, headers=auth_headers,
-                    json={"attach_to": "a%d" % appeal.id})
+                    json={"attach_to": code.lower()})          # "p1": typed any way
     assert r.status_code == 200, r.text
     out = r.json()
-    code = "A-%04d" % appeal.id
     assert (out["action"], out["code"], out["images"], out["videos"]) == ("attach", code, 2, 1)
     assert out["destination"] == "1. Projects/%s — Winter blankets" % code
     assert "2 photos and 1 video will be imported for review" in out["message"]
@@ -192,6 +205,9 @@ def test_attach_to_an_appeal_without_a_folder_then_the_worker_files_it(
     db_session.refresh(appeal)
     assert appeal.drive_folder_id == loose and appeal.drive_folder_applied is None
     assert drive.files[appeal.drive_media_folder_id]["parents"] == [loose]
+    assert drive.files[appeal.drive_media_folder_id]["name"] == "3. Photos & videos"
+    assert drive.files[appeal.drive_agreement_folder_id]["parents"] == [loose]
+    assert drive.files[appeal.drive_reports_folder_id]["parents"] == [loose]
 
     # The scan ran straight after the filing: everything is queued for review.
     rows = db_session.query(MediaImport).filter_by(fundraising_project_id=appeal.id).all()
@@ -219,14 +235,21 @@ def test_attach_adopts_an_existing_photos_folder_and_partner_projects_must_be_ap
         client, db_session, drive, auth_headers):
     loose = _loose(drive, photos=1)
     own = drive.create_folder("3. Photos & videos", loose)["id"]
+    # Not approved: no project number, so no code to name it by.
     pending = _dossier(db_session, status="submitted")
-    r = client.post(URL + "/%s/file" % loose, headers=auth_headers,
-                    json={"attach_to": "P-%04d" % pending.id})
+    r = client.post(URL + "/%s/file" % loose, headers=auth_headers, json={"attach_to": "P99"})
+    assert r.status_code == 404 and "There is no project P99" in r.json()["detail"]
+    # Reopened after approval: it keeps its number, but has no folder for now.
+    pending.project_no = 98
+    db_session.commit()
+    r = client.post(URL + "/%s/file" % loose, headers=auth_headers, json={"attach_to": "P98"})
     assert r.status_code == 409 and "not approved" in r.json()["detail"]
 
     dossier = _dossier(db_session, status="completed")
+    project_codes.ensure_project_no(db_session, dossier)
+    db_session.commit()
     r = client.post(URL + "/%s/file" % loose, headers=auth_headers,
-                    json={"attach_to": "P-%04d" % dossier.id})
+                    json={"attach_to": _code(db_session, dossier)})
     assert r.status_code == 200, r.text
     db_session.refresh(dossier)
     assert dossier.drive_folder_id == loose and dossier.drive_media_folder_id == own
@@ -242,16 +265,16 @@ def test_attach_to_a_record_with_a_folder_is_refused_and_merge_moves_it_inside(
     drive_folders.ensure_fundraising_folders(db_session, appeal)
 
     r = client.post(URL + "/%s/file" % loose, headers=auth_headers,
-                    json={"attach_to": "A-%04d" % appeal.id})
+                    json={"attach_to": _code(db_session, appeal)})
     assert r.status_code == 409
     body = r.json()
     assert body["reason"] == "has_folder" and "already has its own Drive folder" in body["detail"]
-    assert body["merge_into"].endswith("Photos & videos")
+    assert body["merge_into"] == "%s — Winter blankets/3. Photos & videos" % _code(db_session, appeal)
     assert drive.files[loose]["parents"] == [ROOT]      # nothing moved
     assert db_session.query(DriveFolderFiling).count() == 0
 
     r = client.post(URL + "/%s/file" % loose, headers=auth_headers,
-                    json={"attach_to": "A-%04d" % appeal.id, "merge": True})
+                    json={"attach_to": _code(db_session, appeal), "merge": True})
     assert r.status_code == 200, r.text
     assert r.json()["action"] == "merge"
     db_session.refresh(appeal)
@@ -274,6 +297,9 @@ def test_create_makes_a_completed_appeal_with_no_misleading_progress(
     assert (appeal.goal_cents, appeal.spent_cents) == (0, 0)
     assert appeal.slug == "ramadan-food-parcels" and appeal.drive_folder_id == loose
     assert out["public_page"] == "/projects/ramadan-food-parcels"
+    # A new project: the next number, named in the reply and the destination.
+    assert appeal.project_no == 1
+    assert out["code"] == "P1" and out["destination"] == "1. Projects/P1 — Ramadan food parcels"
 
     # The public serializers: no goal (the progress bar hides), place and date shown.
     page = client.get("/api/field-projects/fundraising/ramadan-food-parcels").json()
@@ -324,15 +350,16 @@ def test_only_a_loose_folder_in_the_root_can_be_filed(client, db_session, drive,
     other = _appeal(db_session, "Second")
     # A folder the site follows.
     r = client.post(URL + "/%s/file" % appeal.drive_folder_id, headers=auth_headers,
-                    json={"attach_to": "A-%04d" % other.id})
+                    json={"attach_to": _code(db_session, other)})
     assert r.status_code == 409
     # A folder inside another one.
     inner = drive.create_folder("inner", _loose(drive))["id"]
     r = client.post(URL + "/%s/file" % inner, headers=auth_headers,
-                    json={"attach_to": "A-%04d" % other.id})
+                    json={"attach_to": _code(db_session, other)})
     assert r.status_code == 409
     # Gone.
-    r = client.post(URL + "/nope/file", headers=auth_headers, json={"attach_to": "A-%04d" % other.id})
+    r = client.post(URL + "/nope/file", headers=auth_headers,
+                    json={"attach_to": _code(db_session, other)})
     assert r.status_code == 404
 
 

@@ -1,5 +1,6 @@
-/** Folder ids of the media library: "7" is proposal 7 (partner project P-0007),
- *  "f3" fundraising project 3 (donation appeal A-0003). Codes: utils/projectCodes. */
+/** Folder ids of the media library: "7" is proposal 7 (a partner project), "f3"
+ *  fundraising project 3 (a donation appeal). Database ids, not the project
+ *  numbers staff see (P7): those come from the server, see utils/projectCodes. */
 import type { FolderId, MediaAsset, ProjectFolder } from './mediaLibraryApi'
 
 /** A folder's id; falls back to the proposal id for servers that predate folder_id. */

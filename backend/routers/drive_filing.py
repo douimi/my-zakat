@@ -6,7 +6,7 @@ Admin only. See drive_filing.py.
                                                            and the latest filings
   GET  /api/drive-folders/unfiled/thumbnails/{file_id}    a preview the list showed (signed-in admin;
                                                            header or media-session cookie, for <img>)
-  POST /api/drive-folders/unfiled/{folder_id}/file        file one: {"attach_to": "P-0007" | "A-0003",
+  POST /api/drive-folders/unfiled/{folder_id}/file        file one: {"attach_to": "P7" (project number),
                                                            "merge": bool} or {"create": {...}},
                                                            plus "publish": bool
 """

@@ -69,9 +69,9 @@ export const DEFAULT_EXPANDED: readonly string[] = ['projects']
 export const NAV: readonly NavEntry[] = [
   { kind: 'link', name: 'Dashboard', href: '/admin', icon: LayoutDashboard },
 
-  // The two kinds of project, side by side so nobody confuses them. Same names
-  // codes as in Drive, where both sit side by side in "1. Projects" (P-0007 …,
-  // A-0003 …). See utils/projectCodes.ts.
+  // The two kinds of project, side by side so nobody confuses them. Both share
+  // one project number, as in Drive, where both sit side by side in
+  // "1. Projects" (P1 …, P2 …). See utils/projectCodes.ts.
   {
     kind: 'group',
     id: 'projects',

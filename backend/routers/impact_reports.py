@@ -3,8 +3,11 @@
 Mounted beside each kind of project's own admin router, with that router's
 roles, so whoever manages a project manages its report:
 
-  Partner projects (P-0007), admin or manager — prefix /api/project-proposals
-  Donation appeals (A-0003), admin only       — prefix /api/fundraising-projects
+  Partner projects, admin or manager — prefix /api/project-proposals
+  Donation appeals, admin only       — prefix /api/fundraising-projects
+
+Both kinds share one project number (P7, project_codes.py); the paths take
+each table's own id.
 
   GET    /{id}/impact-report            → {"exists", "report"} (report null when none)
   PUT    /{id}/impact-report            → create or update (partial); a new one is a draft
@@ -29,7 +32,7 @@ from auth_utils import get_current_admin, get_current_manager_or_admin
 from database import get_db
 from logging_config import get_logger
 from models import FundraisingProject, ProjectProposal, User
-from project_codes import donation_appeal_code, partner_project_code
+from project_codes import project_code
 
 logger = get_logger(__name__)
 
@@ -67,8 +70,12 @@ def _response(report) -> dict:
 
 
 def _routes(router: APIRouter, *, guard: Callable, load: Callable, find: Callable,
-            target: str, code: Callable) -> None:
+            target: str) -> None:
     """The same five endpoints for one kind of project."""
+
+    def code(db: Session, project_id: int) -> str:
+        """"P7" for the logs; the row id when it has no project number."""
+        return project_code(load(db, project_id)) or "%s #%d" % (target, project_id)
 
     def _require(db: Session, project_id: int):
         report = find(db, project_id)
@@ -92,7 +99,7 @@ def _routes(router: APIRouter, *, guard: Callable, load: Callable, find: Callabl
         except service.ImpactReportError as exc:
             db.rollback()
             raise HTTPException(status_code=400, detail=str(exc))
-        logger.info("Impact report for %s %s by %s", code(project_id),
+        logger.info("Impact report for %s %s by %s", code(db, project_id),
                     "created" if existing is None else "saved", user.email)
         return _response(report)
 
@@ -103,14 +110,14 @@ def _routes(router: APIRouter, *, guard: Callable, load: Callable, find: Callabl
             report = service.publish(db, _require(db, project_id), user_id=user.id)
         except service.ImpactReportError as exc:
             raise HTTPException(status_code=400, detail=str(exc))
-        logger.info("Impact report for %s published by %s", code(project_id), user.email)
+        logger.info("Impact report for %s published by %s", code(db, project_id), user.email)
         return _response(report)
 
     @router.post("/{project_id}/impact-report/unpublish")
     async def unpublish_report(project_id: int, db: Session = Depends(get_db), user: User = Depends(guard)):
         load(db, project_id)
         report = service.unpublish(db, _require(db, project_id), user_id=user.id)
-        logger.info("Impact report for %s unpublished by %s", code(project_id), user.email)
+        logger.info("Impact report for %s unpublished by %s", code(db, project_id), user.email)
         return _response(report)
 
     @router.delete("/{project_id}/impact-report")
@@ -118,7 +125,7 @@ def _routes(router: APIRouter, *, guard: Callable, load: Callable, find: Callabl
         load(db, project_id)
         db.delete(_require(db, project_id))
         db.commit()
-        logger.info("Impact report for %s deleted by %s", code(project_id), user.email)
+        logger.info("Impact report for %s deleted by %s", code(db, project_id), user.email)
         return {"deleted": True}
 
 
@@ -138,8 +145,8 @@ def _load_donation_appeal(db: Session, project_id: int) -> FundraisingProject:
 
 # Partner projects: the proposals router's roles (admin or manager).
 _routes(partner_router, guard=get_current_manager_or_admin, load=_load_partner_project,
-        find=service.for_partner_project, target="project_id", code=partner_project_code)
+        find=service.for_partner_project, target="project_id")
 
 # Donation appeals: the fundraising router's role (admin only).
 _routes(appeal_router, guard=get_current_admin, load=_load_donation_appeal,
-        find=service.for_donation_appeal, target="fundraising_project_id", code=donation_appeal_code)
+        find=service.for_donation_appeal, target="fundraising_project_id")

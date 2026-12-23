@@ -1,7 +1,7 @@
 /**
- * Donation appeals (A-0003): the public pages donors give to, with a goal.
- * Called "fundraising projects" in the code and the API; staff see the name
- * and code from utils/projectCodes.ts everywhere.
+ * Donation appeals: the public pages donors give to, with a goal. Called
+ * "fundraising projects" in the code and the API; staff see the name from
+ * utils/projectCodes.ts, and the project number (P3) the server sends.
  *
  * The card list is designed for the common workflow: "I raised more money for
  * project X, let me bump the spent amount." The inline "+$…" quick-add button
@@ -23,11 +23,12 @@ import MediaInput from '../../components/MediaInput'
 import { useConfirmation } from '../../hooks/useConfirmation'
 import { PageHeader, LoadingBlock, ErrorState, EmptyState, StatusBadge, CodeBadge, ProjectKindsHelp, Modal } from '../../components/admin'
 import ImpactReportPanel, { ImpactReportStatusBadge, type ImpactReportStatus } from '../../components/admin/ImpactReportPanel'
-import { DONATION_APPEALS, donationAppealCode } from '../../utils/projectCodes'
+import { DONATION_APPEALS, withCode } from '../../utils/projectCodes'
 
 interface Project {
   id: number
-  /** "A-0003". Newer servers only; read through donationAppealCode(), which falls back to the id. */
+  /** "P3", the project number shared with partner projects, given when the
+   *  appeal is created. Read through appealName() for messages. */
   code?: string | null
   title: string
   slug: string
@@ -55,6 +56,9 @@ interface Project {
   /** Its impact report for donors: null when there is none (older servers: absent). */
   impact_report_status?: ImpactReportStatus | null
 }
+
+/** "P3" in messages; the title in quotes for an appeal the server sent no number for. */
+const appealName = (p: Pick<Project, 'code' | 'title'>): string => p.code || `“${p.title}”`
 
 const EMPTY_FORM = {
   title: '',
@@ -174,7 +178,7 @@ const AdminFundraisingProjects = () => {
         body: JSON.stringify(body),
       })
       if (resp.ok) {
-        showSuccess('Saved', editing ? `${donationAppealCode(editing.id, editing.code)} updated` : 'Donation appeal created')
+        showSuccess('Saved', editing ? `${appealName(editing)} updated` : 'Donation appeal created')
         resetForm(); fetchItems()
       } else {
         const err = await resp.json().catch(() => ({ detail: 'Failed' }))
@@ -186,7 +190,7 @@ const AdminFundraisingProjects = () => {
 
   const handleDelete = async (p: Project) => {
     const ok = await confirm({
-      title: `Delete donation appeal ${donationAppealCode(p.id, p.code)}?`,
+      title: `Delete donation appeal ${appealName(p)}?`,
       message: `"${p.title}" will be removed from the admin and from the website.`,
       confirmText: 'Delete',
       variant: 'danger',
@@ -198,7 +202,7 @@ const AdminFundraisingProjects = () => {
         headers: { Authorization: `Bearer ${token}` },
       })
       if (resp.ok) {
-        showSuccess('Deleted', `${donationAppealCode(p.id, p.code)} removed`)
+        showSuccess('Deleted', `${appealName(p)} removed`)
         fetchItems()
       } else showError('Error', 'Failed to delete')
     } catch { showError('Error', 'Network error') }
@@ -216,7 +220,7 @@ const AdminFundraisingProjects = () => {
         body: JSON.stringify({ delta_amount: delta }),
       })
       if (resp.ok) {
-        showSuccess('Updated', `${donationAppealCode(project.id, project.code)}: added ${new Intl.NumberFormat('en-US', { style: 'currency', currency: project.currency, maximumFractionDigits: 0 }).format(delta)} to raised`)
+        showSuccess('Updated', `${appealName(project)}: added ${new Intl.NumberFormat('en-US', { style: 'currency', currency: project.currency, maximumFractionDigits: 0 }).format(delta)} to raised`)
         setQuickAmount((s) => ({ ...s, [project.id]: '' }))
         fetchItems()
       } else showError('Error', 'Could not add the amount')
@@ -232,7 +236,7 @@ const AdminFundraisingProjects = () => {
         headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
         body: JSON.stringify({ is_active: !project.is_active }),
       })
-      if (resp.ok) { showSuccess('Updated', `${donationAppealCode(project.id, project.code)} ${project.is_active ? 'hidden from the website' : 'now shown on the website'}`); fetchItems() }
+      if (resp.ok) { showSuccess('Updated', `${appealName(project)} ${project.is_active ? 'hidden from the website' : 'now shown on the website'}`); fetchItems() }
       else showError('Error', 'Could not change its visibility')
     } catch { showError('Error', 'Network error') }
     finally { setBusyId(null) }
@@ -292,7 +296,7 @@ const AdminFundraisingProjects = () => {
                       {p.is_featured && <StatusBadge tone="warning" icon={Sparkles}>Featured</StatusBadge>}
                     </div>
                     <p className="flex items-center gap-1.5 text-xs text-gray-500 min-w-0">
-                      <CodeBadge code={donationAppealCode(p.id, p.code)} />
+                      <CodeBadge code={p.code} />
                       <span className="truncate">/{p.slug} · order {p.display_order}</span>
                       <ImpactReportStatusBadge status={p.impact_report_status} />
                     </p>
@@ -379,7 +383,7 @@ const AdminFundraisingProjects = () => {
           <div role="dialog" aria-modal="true" aria-labelledby="project-form-title" className="bg-white rounded-2xl shadow-xl max-w-2xl w-full max-h-[92vh] overflow-y-auto">
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <div className="flex items-center justify-between gap-4">
-                <h2 id="project-form-title" className="text-lg font-semibold text-gray-900 min-w-0">{editing ? `Edit ${donationAppealCode(editing.id, editing.code)} · ${editing.title}` : 'New donation appeal'}</h2>
+                <h2 id="project-form-title" className="text-lg font-semibold text-gray-900 min-w-0">{editing ? `Edit ${withCode(editing.code, editing.title)}` : 'New donation appeal'}</h2>
                 <button type="button" onClick={resetForm} aria-label="Close" className="p-1.5 rounded-lg text-gray-500 hover:bg-gray-100 hover:text-gray-700"><X className="w-5 h-5" aria-hidden="true" /></button>
               </div>
 
@@ -490,7 +494,7 @@ const AdminFundraisingProjects = () => {
 
       {reportFor && (
         <Modal
-          title={<>Impact report · {donationAppealCode(reportFor.id, reportFor.code)} {reportFor.title}</>}
+          title={<>Impact report · {withCode(reportFor.code, reportFor.title)}</>}
           size="lg"
           onClose={() => setReportFor(null)}
         >

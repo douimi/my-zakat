@@ -66,8 +66,8 @@ export type FolderId = string
 export interface ProjectFolder {
   folder_id?: FolderId | null
   kind?: 'proposal' | 'fundraising' | null
-  /** "P-0007" / "A-0003", the name of its Drive folder too. Newer servers only:
-   *  read it through utils/projectCodes.folderCode, which falls back to the id. */
+  /** "P7", the project number both kinds share, which starts its Drive folder's
+   *  name too. Null for Unassigned and for a partner project not yet approved. */
   code?: string | null
   project_id: number | null
   fundraising_project_id?: number | null

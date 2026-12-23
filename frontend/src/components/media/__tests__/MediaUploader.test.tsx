@@ -38,17 +38,17 @@ describe('MediaUploader', () => {
 
   it('offers partner projects and donation appeals by code, and files under the one chosen', async () => {
     vi.mocked(mediaLibraryApi.upload).mockResolvedValue({ id: 1 } as never)
-    const folder = (folder_id: string, kind: 'proposal' | 'fundraising', name: string) => ({
-      folder_id, kind, name, project_id: kind === 'proposal' ? Number(folder_id) : null,
+    const folder = (folder_id: string, kind: 'proposal' | 'fundraising', name: string, code: string) => ({
+      folder_id, kind, name, code, project_id: kind === 'proposal' ? Number(folder_id) : null,
       status: 'active', fileable: true, asset_count: 0, image_count: 0, video_count: 0, submitted_count: 0,
     })
     render(<MediaUploader onUploaded={vi.fn()} projects={[
-      folder('f3', 'fundraising', 'Winter blankets'), folder('7', 'proposal', 'Water well'),
+      folder('f3', 'fundraising', 'Winter blankets', 'P5'), folder('7', 'proposal', 'Water well', 'P2'),
     ]} />)
 
     const select = screen.getByLabelText('File under') as HTMLSelectElement
-    expect(screen.getByRole('group', { name: 'Donation appeals' })).toHaveTextContent('A-0003 · Winter blankets')
-    expect(screen.getByRole('group', { name: 'Partner projects' })).toHaveTextContent('P-0007 · Water well')
+    expect(screen.getByRole('group', { name: 'Donation appeals' })).toHaveTextContent('P5 · Winter blankets')
+    expect(screen.getByRole('group', { name: 'Partner projects' })).toHaveTextContent('P2 · Water well')
     // Same order as the Drive folders: 1. Partner projects, 2. Donation appeals.
     expect(screen.getAllByRole('group').map((g) => g.getAttribute('label'))).toEqual(['Partner projects', 'Donation appeals'])
     fireEvent.change(select, { target: { value: 'f3' } })

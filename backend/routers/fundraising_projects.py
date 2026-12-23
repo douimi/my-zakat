@@ -23,7 +23,7 @@ from database import get_db
 from logging_config import get_logger
 import impact_report_service
 from models import Donation, FundraisingProject, ImpactReport, User
-from project_codes import donation_appeal_code
+import project_codes
 
 logger = get_logger(__name__)
 router = APIRouter()
@@ -64,9 +64,9 @@ def _serialize(p: FundraisingProject, donated: tuple[int, int] = (0, 0)) -> dict
         progress = min(100.0, round(raised_cents / p.goal_cents * 100, 1))
     return {
         "id": p.id,
-        # "A-0003": tells a donation appeal from a partner project (P-0007),
-        # whose ids overlap; also the prefix of its Drive folder's name.
-        "code": donation_appeal_code(p.id),
+        # "P3", the project number shared with partner projects, which also
+        # starts its Drive folder's name (project_codes.py).
+        "code": project_codes.project_code(p),
         "title": p.title,
         "slug": p.slug,
         "short_description": p.short_description,
@@ -272,9 +272,12 @@ async def create_project(
         created_by=current_admin.id,
     )
     db.add(p)
+    # A donation appeal is a project from the start: its number, in the same commit.
+    project_codes.ensure_project_no(db, p)
     db.commit()
     db.refresh(p)
-    logger.info("Admin %s created project %s (%s)", current_admin.email, p.id, p.slug)
+    logger.info("Admin %s created project %s %s (%s)", current_admin.email,
+                project_codes.project_code(p), p.id, p.slug)
     return _serialize(p, donated_map(db, [p.id]).get(p.id, (0, 0)))
 
 

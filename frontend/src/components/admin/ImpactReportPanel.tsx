@@ -1,6 +1,6 @@
 /**
- * The "Impact report" panel on a Partner project (P-0007) or a Donation appeal
- * (A-0003): what the project achieved, written here and shown with the project
+ * The "Impact report" panel on a Partner project or a Donation appeal (P7, the
+ * project number both share): what the project achieved, written here and shown with the project
  * on the public site once published.
  *
  *   no report  → a short explanation and "Write the impact report"

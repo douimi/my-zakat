@@ -5,16 +5,18 @@ the site knows nothing about, typically a project that is already done. The
 admin page "Drive folders to file" lists them (list_unfiled) and files one
 (file_folder), in one of three ways:
 
-  attach  to a partner project (P-0007) or donation appeal (A-0003) that has
-          no Drive folder yet. The folder becomes its folder, by id, with no
+  attach  to a partner project or donation appeal, named by its project
+          number (P7, shared by both kinds: project_codes.py), that has no
+          Drive folder yet. The folder becomes its folder, by id, with no
           layout signature, so the worker's drive_folders.reorganise moves it
-          under its category and renames it to the convention within a pass
-          or two. Its "Photos & videos" subfolder is found by name or made.
+          under "1. Projects" and renames it to the convention within a pass
+          or two. Its "3. Photos & videos" subfolder is found by name (or the
+          older "Photos & videos") or made, and so are the other two.
   merge   into one that already has a folder: the folder moves, whole and
-          under its own name, into that record's "Photos & videos". One Drive
-          call; nothing is lost and there is nothing to resume.
-  create  a new donation appeal, status completed, with its own public page,
-          then attach as above.
+          under its own name, into that record's "3. Photos & videos". One
+          Drive call; nothing is lost and there is nothing to resume.
+  create  a new donation appeal, status completed, with its own public page
+          and the next project number, then attach as above.
 
 Then every photo and video in the folder's tree goes to the media library,
 filed under the record: `submitted` (the review queue), or `public` when the
@@ -55,7 +57,8 @@ from models import (
     DriveFolderFiling, DrivePath, FundraisingProject, MediaAsset, MediaImport, ProjectProposal,
     ProposalReport, ProposalVersion, User,
 )
-from project_codes import donation_appeal_code, partner_project_code
+import project_codes
+from project_codes import project_code
 
 logger = get_logger(__name__)
 
@@ -160,7 +163,9 @@ def tracked_folder_ids(db: Session) -> set[str]:
                         ProjectProposal.drive_agreement_folder_id).all():
         ids.update(row)
     for row in db.query(FundraisingProject.drive_folder_id,
-                        FundraisingProject.drive_media_folder_id).all():
+                        FundraisingProject.drive_media_folder_id,
+                        FundraisingProject.drive_reports_folder_id,
+                        FundraisingProject.drive_agreement_folder_id).all():
         ids.update(row)
     for (folder_id,) in db.query(ProposalReport.drive_folder_id).all():
         ids.add(folder_id)
@@ -258,6 +263,9 @@ def list_unfiled(db: Session, *, refresh: bool = False) -> dict:
         fresh = (_cache["data"] is not None and not refresh
                  and time.monotonic() - _cache["at"] < LIST_TTL_SECONDS)
         data = _cache["data"] if fresh else None
+    # Every target needs its project number: it is how staff name it (catch-up;
+    # normally given at creation and approval already).
+    project_codes.number_missing(db)
     if data is None:
         data = _build_listing(db)
         with _cache_lock:
@@ -325,27 +333,34 @@ def thumbnail(file_id: str) -> Optional[bytes]:
 
 def filing_targets(db: Session) -> list[dict]:
     """Partner projects from approval on, and every donation appeal, for the
-    picker. `has_folder`: already has its own Drive folder (merge only)."""
+    picker. `code`: its project number, "P7", what attach_to names.
+    `has_folder`: already has its own Drive folder (merge only)."""
     out = []
     rows = (db.query(ProjectProposal, ProposalVersion.project_name)
             .outerjoin(ProposalVersion, ProposalVersion.id == ProjectProposal.current_version_id)
             .filter(ProjectProposal.status.in_(drive_folders.FOLDER_STATUSES))
             .order_by(ProjectProposal.id.desc()).all())
     for dossier, name in rows:
-        out.append({"kind": "proposal", "id": dossier.id, "code": partner_project_code(dossier.id),
+        out.append({"kind": "proposal", "id": dossier.id, "code": project_code(dossier),
                     "name": name or "Project %d" % dossier.id, "status": dossier.status,
                     "has_folder": bool(dossier.drive_folder_id)})
     for project in db.query(FundraisingProject).order_by(FundraisingProject.id.desc()).all():
         out.append({"kind": "fundraising", "id": project.id,
-                    "code": donation_appeal_code(project.id), "name": project.title,
+                    "code": project_code(project), "name": project.title,
                     "status": project.status, "has_folder": bool(project.drive_folder_id)})
     return out
 
 
 def _filing_summary(db: Session, filing: DriveFolderFiling) -> dict:
     counts = _import_counts(db, filing.id)
-    code = (partner_project_code(filing.proposal_id) if filing.proposal_id
-            else donation_appeal_code(filing.fundraising_project_id))
+    if filing.proposal_id:
+        record = db.query(ProjectProposal).filter(ProjectProposal.id == filing.proposal_id).first()
+    elif filing.fundraising_project_id:
+        record = (db.query(FundraisingProject)
+                  .filter(FundraisingProject.id == filing.fundraising_project_id).first())
+    else:
+        record = None
+    code = project_code(record)
     return {
         "id": filing.id, "folder_id": filing.folder_id, "folder_name": filing.folder_name,
         "action": filing.action, "code": code, "status": filing.status,
@@ -372,16 +387,12 @@ def recent_filings(db: Session, limit: int = 10) -> list[dict]:
 
 # ── Filing ────────────────────────────────────────────────────────────
 
-_CODE = re.compile(r"^\s*([PA])\s*-?\s*0*(\d{1,9})\s*$", re.IGNORECASE)
-
-
-def parse_code(code: str) -> tuple[str, int]:
-    """"P-0007" -> ("proposal", 7); "A-0003" -> ("fundraising", 3)."""
-    match = _CODE.match(code or "")
-    if not match or int(match.group(2)) <= 0:
-        raise FilingProblem(400, "Give a project code such as P-0007 or A-0003.")
-    kind = "proposal" if match.group(1).upper() == "P" else "fundraising"
-    return kind, int(match.group(2))
+def parse_code(code: str) -> int:
+    """"P7" (or "p7", "7") -> 7, the project number."""
+    number = project_codes.parse_code(code)
+    if number is None:
+        raise FilingProblem(400, "Give a project code such as P7.")
+    return number
 
 
 def _loose_folder(db: Session, client, folder_id: str) -> dict:
@@ -512,20 +523,19 @@ def file_folder(db: Session, folder_id: str, *, admin: User, attach_to: Optional
     record = None
     action = "attach"
     if attach_to:
-        kind, record_id = parse_code(attach_to)
-        model = ProjectProposal if kind == "proposal" else FundraisingProject
-        record = db.query(model).filter(model.id == record_id).first()
-        code = (partner_project_code if kind == "proposal" else donation_appeal_code)(record_id)
+        number = parse_code(attach_to)
+        code = project_codes.code_for(number)
+        record = project_codes.find_by_number(db, number)
         if record is None:
             raise FilingProblem(404, "There is no project %s." % code)
-        if kind == "proposal" and record.status not in drive_folders.FOLDER_STATUSES:
+        if (isinstance(record, ProjectProposal)
+                and record.status not in drive_folders.FOLDER_STATUSES):
             raise FilingProblem(409, "%s is not approved yet. Only approved partner projects "
                                      "have a Drive folder." % code)
         if record.drive_folder_id:
             if not merge:
                 _category, label = _record_label(db, record)
-                media_name = (drive_folders.PROJECT_MEDIA_FOLDER_NAME if kind == "proposal"
-                              else drive_folders.MEDIA_FOLDER_NAME)
+                media_name = drive_folders.PROJECT_MEDIA_FOLDER_NAME
                 raise FilingProblem(
                     409, "%s already has its own Drive folder. You can move this folder into "
                          "its \"%s\" instead: nothing is renamed or lost." % (code, media_name),
@@ -543,14 +553,15 @@ def file_folder(db: Session, folder_id: str, *, admin: User, attach_to: Optional
             location=fields["location"], completed_on=fields["completed_on"],
             created_by=admin.id)
         db.add(record)
+        project_codes.ensure_project_no(db, record)     # a new project: the next number
         db.commit()
         db.refresh(record)
         action = "create"
 
     proposal = isinstance(record, ProjectProposal)
-    code = partner_project_code(record.id) if proposal else donation_appeal_code(record.id)
-    media_names = ((drive_folders.PROJECT_MEDIA_FOLDER_NAME, drive_folders.MEDIA_FOLDER_NAME)
-                   if proposal else (drive_folders.MEDIA_FOLDER_NAME,))
+    code = project_code(record)
+    media_names = (drive_folders.PROJECT_MEDIA_FOLDER_NAME,
+                   drive_folders.LEGACY_APPEAL_MEDIA_FOLDER_NAME)
     if action == "merge":
         try:
             if proposal:
@@ -562,7 +573,7 @@ def file_folder(db: Session, folder_id: str, *, admin: User, attach_to: Optional
             db.rollback()
             raise
         category, label = _record_label(db, record)
-        media_name = drive_folders.PROJECT_MEDIA_FOLDER_NAME if proposal else drive_folders.MEDIA_FOLDER_NAME
+        media_name = drive_folders.PROJECT_MEDIA_FOLDER_NAME
         destination = "%s/%s/%s/%s" % (category, label, media_name, folder_name)
     else:
         media_id = _adopt_media_subfolder(client, folder_id, media_names)

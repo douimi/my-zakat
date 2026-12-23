@@ -175,7 +175,7 @@ const AttachModal = ({ folder, targets, onClose, onDone }: {
           Pick the project this folder belongs to. It becomes that project's Drive folder.
         </p>
         <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} autoFocus
-          placeholder="Search by name or code (P-0007, A-0003)" aria-label="Search projects"
+          placeholder="Search by name or number (P7, or just 7)" aria-label="Search projects"
           className="w-full rounded-lg border border-gray-300 px-3 py-2 text-sm" />
         {free.length > 0 ? (
           <ul className="space-y-1.5 max-h-64 overflow-y-auto">
@@ -388,12 +388,12 @@ const AdminDriveFoldersToFile = () => {
         ) : undefined}
         help={<>
           <p>
-            The site keeps every project's files in <em>1. Projects</em>, one folder per project, named with its code.
+            The site keeps every project's files in <em>1. Projects</em>, one folder per project, named with its project number (<em>P7 — …</em>).
             A folder someone created next to it, at the top of the Drive, is invisible to the site until you file it.
           </p>
           <p>
             <strong>Attach to an existing project</strong>: the folder becomes that project's Drive folder. Within a
-            few minutes it is moved into 1. Projects and renamed with the project's code. If the project already
+            few minutes it is moved into 1. Projects and renamed with the project's number. If the project already
             has a folder, this one is moved inside its “Photos &amp; videos” instead, keeping its name.
           </p>
           <p>

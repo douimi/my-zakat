@@ -337,21 +337,39 @@ describe('AdminProjectProposals - the reworked list', () => {
     expect(screen.queryByText(/public pages\s+donors give to/i)).not.toBeInTheDocument()
   })
 
-  it("shows each row's code and finds a project by it, however it is typed", async () => {
+  it("shows each row's project number and finds a project by it, however it is typed", async () => {
     const user = userEvent.setup()
-    mockList([COMPLETE, { ...COMPLETE, id: 31, project_name: 'Winter Clothes', email: 'b@example.com', full_name: 'Bilal' }])
+    mockList([
+      { ...COMPLETE, code: 'P4' },
+      { ...COMPLETE, id: 31, code: 'P9', project_name: 'Winter Clothes', email: 'b@example.com', full_name: 'Bilal' },
+    ])
     renderPage()
-    expect(await screen.findByText('P-0002')).toBeInTheDocument()
-    expect(screen.getByText('P-0031')).toBeInTheDocument()
-    await user.type(screen.getByRole('textbox', { name: /search partner projects/i }), 'p31')
+    expect(await screen.findByText('P4')).toBeInTheDocument()
+    expect(screen.getByText('P9')).toBeInTheDocument()
+    await user.type(screen.getByRole('textbox', { name: /search partner projects/i }), 'p9')
     expect(screen.queryByText('Community Water Well')).not.toBeInTheDocument()
     expect(screen.getByText('Winter Clothes')).toBeInTheDocument()
   })
 
-  it('prefers the code the server sends', async () => {
-    mockList([{ ...COMPLETE, code: 'P-0002' }])
+  it('finds by the project number, never by the database id', async () => {
+    const user = userEvent.setup()
+    mockList([
+      { ...COMPLETE, id: 9, code: 'P4' },
+      { ...COMPLETE, id: 31, code: 'P9', project_name: 'Winter Clothes', email: 'b@example.com', full_name: 'Bilal' },
+    ])
     renderPage()
-    expect(await screen.findByText('P-0002')).toBeInTheDocument()
+    await screen.findByText('P4')
+    await user.type(screen.getByRole('textbox', { name: /search partner projects/i }), '9')
+    expect(screen.queryByText('Community Water Well')).not.toBeInTheDocument()
+    expect(screen.getByText('Winter Clothes')).toBeInTheDocument()
+  })
+
+  it('shows no code for an application not yet approved', async () => {
+    mockList([{ ...COMPLETE, id: 2, code: null }])
+    renderPage()
+    expect(await screen.findByText(/Community Water Well/)).toBeInTheDocument()
+    expect(screen.queryByText(/^P\d/)).not.toBeInTheDocument()
+    expect(screen.queryByText('P-0002')).not.toBeInTheDocument()
   })
 
   it('leaves a row that needs nothing visibly quiet', async () => {

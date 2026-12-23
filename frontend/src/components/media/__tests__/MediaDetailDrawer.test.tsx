@@ -220,14 +220,14 @@ describe('MediaDetailDrawer', () => {
   })
 
   it('shows a closed project as the current home but does not offer it elsewhere', async () => {
-    const closed = folder({ project_id: 9, name: 'Old project', fileable: false })
+    const closed = folder({ project_id: 9, code: 'P9', name: 'Old project', fileable: false })
     vi.mocked(mediaLibraryApi.detail).mockResolvedValue(detail({ project_id: 9 }) as never)
     render(<MediaDetailDrawer assetId={1} canReview={false} projects={[folder(), closed]}
       onClose={vi.fn()} onChanged={vi.fn()} />)
 
     const select = await screen.findByLabelText('Project')
     expect(select).toHaveValue('9')
-    expect(screen.getByRole('option', { name: 'P-0009 · Old project' })).toBeDisabled()
+    expect(screen.getByRole('option', { name: 'P9 · Old project' })).toBeDisabled()
   })
 
   it('locks the project for an owner once the media is public', async () => {

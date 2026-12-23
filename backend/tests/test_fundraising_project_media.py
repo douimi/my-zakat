@@ -151,7 +151,10 @@ def test_field_staff_send_resumably_into_a_fundraising_project(
     row = db_session.query(MediaImport).one()
     assert row.fundraising_project_id == appeal.id and row.proposal_id is None
     assert drive.files[row.drive_file_id]["parents"] == [appeal.drive_media_folder_id]
-    assert drive.files[appeal.drive_folder_id]["name"] == "A-%04d — Winter blankets" % appeal.id
+    # Numbered when its folder was made (it had none: created outside the admin).
+    assert appeal.project_no is not None
+    assert drive.files[appeal.drive_folder_id]["name"] == "P%d — Winter blankets" % appeal.project_no
+    assert drive.files[appeal.drive_media_folder_id]["name"] == "3. Photos & videos"
     category = drive.files[appeal.drive_folder_id]["parents"][0]
     assert drive.files[category]["name"] == "1. Projects"
 

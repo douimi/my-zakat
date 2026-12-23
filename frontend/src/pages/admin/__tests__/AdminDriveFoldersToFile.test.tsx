@@ -37,8 +37,8 @@ const FOLDER = {
 const LISTING = {
   enabled: true, folders: [FOLDER], loose_files: 2, not_counted: 0, checked_at: null, recent: [],
   targets: [
-    { kind: 'fundraising', id: 12, code: 'A-0012', name: 'Winter blankets', status: 'completed', has_folder: false },
-    { kind: 'proposal', id: 7, code: 'P-0007', name: 'Water well', status: 'completed', has_folder: true },
+    { kind: 'fundraising', id: 12, code: 'P7', name: 'Winter blankets', status: 'completed', has_folder: false },
+    { kind: 'proposal', id: 7, code: 'P4', name: 'Water well', status: 'completed', has_folder: true },
   ],
 }
 
@@ -67,29 +67,29 @@ describe('AdminDriveFoldersToFile', () => {
   it('attaches to a project without a folder and tells what happens next', async () => {
     list.mockResolvedValue(LISTING)
     file.mockResolvedValue({
-      filing_id: 1, action: 'attach', code: 'A-0012', kind: 'fundraising', record_id: 12, title: 'Winter blankets',
-      destination: '1. Projects/A-0012 — Winter blankets', publish: false, public_page: '/projects/winter',
+      filing_id: 1, action: 'attach', code: 'P7', kind: 'fundraising', record_id: 12, title: 'Winter blankets',
+      destination: '1. Projects/P7 — Winter blankets', publish: false, public_page: '/projects/winter',
       images: 37, videos: 4, more: false,
-      message: 'The folder will be moved to 1. Projects/A-0012 — Winter blankets within a few minutes. '
+      message: 'The folder will be moved to 1. Projects/P7 — Winter blankets within a few minutes. '
         + '37 photos and 4 videos will be imported for review.',
     })
     const user = userEvent.setup()
     render(<AdminDriveFoldersToFile />)
     await user.click(await screen.findByRole('button', { name: /attach to an existing project/i }))
     const dialog = screen.getByRole('dialog')
-    await user.type(within(dialog).getByRole('searchbox'), 'a12')
-    await user.click(within(dialog).getByRole('button', { name: /A-0012/ }))
+    await user.type(within(dialog).getByRole('searchbox'), 'p7')
+    await user.click(within(dialog).getByRole('button', { name: /P7/ }))
     await user.click(within(dialog).getByRole('button', { name: 'Attach' }))
-    expect(file).toHaveBeenCalledWith('f1', { attach_to: 'A-0012', merge: false, publish: false })
+    expect(file).toHaveBeenCalledWith('f1', { attach_to: 'P7', merge: false, publish: false })
     expect(await screen.findByText(/37 photos and 4 videos will be imported for review/)).toBeInTheDocument()
   })
 
   it('offers to move the folder inside when the project already has one', async () => {
-    list.mockResolvedValue({ ...LISTING, targets: [{ ...LISTING.targets[0], has_folder: false, code: 'A-0012' }] })
+    list.mockResolvedValue({ ...LISTING, targets: [{ ...LISTING.targets[0], has_folder: false, code: 'P7' }] })
     file.mockRejectedValueOnce({
-      response: { status: 409, data: { detail: 'A-0012 already has its own Drive folder.', reason: 'has_folder' } },
+      response: { status: 409, data: { detail: 'P7 already has its own Drive folder.', reason: 'has_folder' } },
     }).mockResolvedValueOnce({
-      filing_id: 2, action: 'merge', code: 'A-0012', kind: 'fundraising', record_id: 12, title: 'Winter blankets',
+      filing_id: 2, action: 'merge', code: 'P7', kind: 'fundraising', record_id: 12, title: 'Winter blankets',
       destination: 'x', publish: true, public_page: '/projects/winter', images: 1, videos: 0, more: false,
       message: 'The folder was moved into somewhere.',
     })
@@ -97,19 +97,19 @@ describe('AdminDriveFoldersToFile', () => {
     render(<AdminDriveFoldersToFile />)
     await user.click(await screen.findByRole('button', { name: /attach to an existing project/i }))
     const dialog = screen.getByRole('dialog')
-    await user.click(within(dialog).getByRole('button', { name: /A-0012/ }))
+    await user.click(within(dialog).getByRole('button', { name: /P7/ }))
     await user.click(within(dialog).getByRole('checkbox'))
     await user.click(within(dialog).getByRole('button', { name: 'Attach' }))
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('already has its own Drive folder')
     await user.click(within(dialog).getByRole('button', { name: /move it into its photos & videos/i }))
-    expect(file).toHaveBeenLastCalledWith('f1', { attach_to: 'A-0012', merge: true, publish: true })
+    expect(file).toHaveBeenLastCalledWith('f1', { attach_to: 'P7', merge: true, publish: true })
     expect(await screen.findByText('The folder was moved into somewhere.')).toBeInTheDocument()
   })
 
   it('creates a completed project from the folder', async () => {
     list.mockResolvedValue(LISTING)
     file.mockResolvedValue({
-      filing_id: 3, action: 'create', code: 'A-0013', kind: 'fundraising', record_id: 13, title: 'Blankets',
+      filing_id: 3, action: 'create', code: 'P8', kind: 'fundraising', record_id: 13, title: 'Blankets',
       destination: 'x', publish: false, public_page: '/projects/blankets', images: 37, videos: 4, more: false,
       message: 'Done.',
     })

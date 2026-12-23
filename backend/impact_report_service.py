@@ -2,8 +2,10 @@
 
 One report per project, on either kind of project:
 
-  partner project   a ProjectProposal (P-0007)   ImpactReport.project_id
-  donation appeal   a FundraisingProject (A-0003) ImpactReport.fundraising_project_id
+  partner project   a ProjectProposal     ImpactReport.project_id
+  donation appeal   a FundraisingProject  ImpactReport.fundraising_project_id
+
+(Both kinds share one project number, P7: project_codes.py.)
 
 Staff write it in the admin (routers/impact_reports.py) as a draft, then
 publish it. Only a published report is public: the public serializers below

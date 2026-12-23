@@ -625,10 +625,20 @@ class FundraisingProject(Base):
     # (migration 50), created when field staff first file media under it.
     drive_folder_id = Column(String(128), nullable=True)
     drive_media_folder_id = Column(String(128), nullable=True)
+    # Its other two subfolders, as a partner project has (migration 54):
+    # "1. Agreement" and "2. Reports" ("3. Photos & videos" is the media one).
+    drive_agreement_folder_id = Column(String(128), nullable=True)
+    drive_reports_folder_id = Column(String(128), nullable=True)
     # A hash of the name and parent last given to that folder (migration 51),
-    # so the worker renames or moves it only when the title changed or it is
-    # not yet under "2. Donation appeals". See drive_folders.reorganise.
+    # so the worker renames or moves it only when its name changed or it is
+    # not yet in place. See drive_folders.reorganise.
     drive_folder_applied = Column(String(64), nullable=True)
+    # The project number, shared with partner projects: P7 (migration 54,
+    # project_codes.py). Given at creation; never reused.
+    project_no = Column(Integer, nullable=True, unique=True)
+    # The Drive folder's title when it should differ from the site's title
+    # ("P7 — <drive_title>"); NULL uses the title.
+    drive_title = Column(String(200), nullable=True)
     # Where it took place and when it was finished (migration 52), shown on its
     # card and page. Set for appeals created from a Drive folder of work
     # already done (drive_filing.py); NULL for the others.
@@ -740,8 +750,15 @@ class ProjectProposal(Base):
     drive_agreement_folder_id = Column(String(128), nullable=True)
     # A hash of the name and parent last given to the project folder
     # (migration 51): the worker renames or moves it only when the project's
-    # name changed or it is not yet under "1. Partner projects".
+    # name changed or it is not yet under "1. Projects".
     drive_folder_applied = Column(String(64), nullable=True)
+    # The project number, shared with donation appeals: P7 (migration 54,
+    # project_codes.py). Given at approval; NULL for an application not yet
+    # approved. Never reused.
+    project_no = Column(Integer, nullable=True, unique=True)
+    # The Drive folder's title when it should differ from the project name
+    # ("P7 — <drive_title>"); NULL uses the current version's project name.
+    drive_title = Column(String(200), nullable=True)
 
     # Migration 48. Unused since 2026-12-09: completed dossiers are shown on
     # the site by themselves (routers/field_projects.py), not through a
