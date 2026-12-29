@@ -15,7 +15,10 @@ feature work ──push──▶ dev ──tests──▶ http://31.97.131.31:80
 ## Access
 
 - A password protects every page (HTTP basic auth). The user and password
-  come from the `DEV_BASIC_AUTH` repository secret (`user:password`).
+  come from the `DEV_BASIC_AUTH` repository secret (`user:password`). `/api`
+  is left open: the admin console's own login travels in the same
+  `Authorization` header and would otherwise be refused by nginx. Sign in to
+  the admin with your usual production account (same database).
 - Search engines are kept out: `X-Robots-Tag: noindex` on every page and a
   `robots.txt` that disallows everything.
 - HTTP only: there is no certificate without a domain name. Do not reuse a real

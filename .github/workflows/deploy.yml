@@ -414,8 +414,11 @@ jobs:
           # Without the password the site must answer 401.
           code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${DEV_PORT}/")"
           [ "$code" = "401" ] || { echo "::error::Dev answered $code without a password (expected 401)"; exit 1; }
-          code="$(curl -s -o /dev/null -w '%{http_code}' -u "$DEV_BASIC_AUTH" "http://localhost:${DEV_PORT}/api/slideshow/?active_only=true")"
+          code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${DEV_PORT}/api/slideshow/?active_only=true")"
           [ "$code" = "200" ] || { echo "::error::Dev API answered $code through nginx"; $COMPOSE logs --tail=40 frontend-dev backend-dev; exit 1; }
+          # A signed-in admin call must reach the backend (its 401, as JSON), not nginx's password wall.
+          body="$(curl -s -H 'Authorization: Bearer invalid' "http://localhost:${DEV_PORT}/api/auth/me")"
+          echo "$body" | grep -q '"detail"' || { echo "::error::nginx still blocks signed-in API calls"; exit 1; }
 
           docker image prune -f
           $COMPOSE ps
