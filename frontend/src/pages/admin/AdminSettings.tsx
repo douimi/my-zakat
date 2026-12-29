@@ -274,8 +274,8 @@ const AdminSettings = () => {
             : `On · “Not now” keeps it away ${valueOf('appeal_spotlight_snooze_days') || '3'} days`}
         >
           <p className="help-text -mt-1 mb-3">
-            A card that slides in at the bottom corner with one open appeal, chosen at random, about 12 seconds into a
-            visit (or after a screen of scrolling). Once a visit at most, never on the donation form, calculators,
+            A window over the page with one open appeal, chosen at random, about 12 seconds into a visit (or after a
+            screen of scrolling). Once a visit at most, never on the donation form, calculators,
             forms or legal pages, and never while a campaign pop-up runs. Each visitor’s choice is kept in their own
             browser.
           </p>

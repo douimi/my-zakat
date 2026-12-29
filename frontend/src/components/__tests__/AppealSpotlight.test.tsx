@@ -4,7 +4,7 @@
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, cleanup, fireEvent, act } from '@testing-library/react'
-import { MemoryRouter, Route, Routes, Link } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, Link, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from 'react-query'
 
 vi.mock('../../utils/api', () => ({
@@ -29,19 +29,21 @@ const appeal = (slug: string, title: string) => ({
   },
 })
 
+const Where = () => <output data-testid="where">{useLocation().pathname + useLocation().search}</output>
+
 const renderAt = (path = '/') =>
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter initialEntries={[path]}>
         <Routes>
-          <Route path="*" element={<><Link to="/donate">to donate</Link><AppealSpotlightGate /></>} />
+          <Route path="*" element={<><Link to="/donate">to donate</Link><Where /><AppealSpotlightGate /></>} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   )
 
-const findCard = () => screen.findByRole('complementary', { name: 'An appeal open today' }, { timeout: 3000 })
-const noCard = () => expect(screen.queryByRole('complementary', { name: 'An appeal open today' })).toBeNull()
+const findCard = () => screen.findByRole('dialog', { name: 'Wrap Gaza in warmth' }, { timeout: 3000 })
+const noCard = () => expect(screen.queryByRole('dialog')).toBeNull()
 
 beforeEach(() => {
   localStorage.clear()
@@ -65,14 +67,19 @@ describe('Appeal pop-up', () => {
     noCard()
     await act(async () => { await vi.advanceTimersByTimeAsync(3000) })
     const card = await findCard()
-    expect(card).toHaveTextContent('Wrap Gaza in warmth')
-    expect(screen.getByRole('link', { name: 'Give $50' })).toHaveAttribute('href', '/donate?amount=50&project=winter')
+    expect(card).toHaveAttribute('aria-modal', 'true')
     expect(screen.getByRole('link', { name: /See the appeal/ })).toHaveAttribute('href', '/projects/winter')
     // Remembered as shown this visit.
     expect(sessionStorage.getItem(SESSION_KEY)).toBe('1')
+    // $50 is picked; another amount, then the button opens the form with the appeal chosen.
+    expect(screen.getByRole('radio', { name: '$50' })).toBeChecked()
+    fireEvent.click(screen.getByRole('radio', { name: '$100' }))
+    fireEvent.click(screen.getByRole('button', { name: /Donate \$100 to this appeal/ }))
+    expect(screen.getByTestId('where')).toHaveTextContent('/donate?project=winter&amount=100')
+    noCard()
   })
 
-  it('"Not now" keeps it away for the admin\'s number of days', async () => {
+  it('closing it (Escape, Not now, outside) keeps it away for the admin\'s number of days', async () => {
     vi.mocked(settingsAPI.getAll).mockResolvedValue([{ key: 'appeal_spotlight_snooze_days', value: '5' }] as never)
     vi.useFakeTimers({ shouldAdvanceTime: true })
     renderAt('/')
@@ -80,7 +87,7 @@ describe('Appeal pop-up', () => {
     await act(async () => { await vi.advanceTimersByTimeAsync(SHOW_AFTER_MS + 100) })
     await findCard()
     const before = Date.now()
-    fireEvent.click(screen.getByRole('button', { name: 'Not now' }))
+    fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' })
     const until = readMemory().snoozedUntil
     expect(until - before).toBeGreaterThan(4.9 * 24 * 3600 * 1000)
     expect(until - before).toBeLessThan(5.1 * 24 * 3600 * 1000)
