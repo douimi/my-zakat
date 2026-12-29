@@ -23,7 +23,7 @@ import { defineMessages, useFormat, useLocale, useT } from '../../i18n'
 import { C } from '../../i18n/common'
 import { TRUST } from '../trust/TrustStrip'
 import { useSiteSettings } from '../../hooks/useSiteSettings'
-import { isOpenAppeal, useProjects } from './HomeProjects'
+import { isGivableAppeal, useProjects } from '../../utils/openAppeals'
 
 export const QD = defineMessages({
   title: { en: 'Make a donation', ar: 'قدّم تبرعك' },
@@ -70,7 +70,7 @@ const QuickDonate = ({ className }: { className?: string }) => {
   const { data: projects } = useProjects()
   // Appeals taking donations now (upcoming ones cannot be given to yet).
   const appeals = (projects?.items ?? [])
-    .filter((item) => isOpenAppeal(item) && item.fundraising?.status === 'active' && item.fundraising.slug)
+    .filter(isGivableAppeal)
     .map((item) => ({ slug: item.fundraising!.slug, title: item.fundraising!.title || item.title }))
   const example = preset ? (getSetting(exampleKey(preset, locale)) || '').trim() : ''
 

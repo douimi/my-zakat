@@ -187,11 +187,16 @@ DRIVE_FOLDER_RENAMED = "drive.folder_renamed"
 # project (drive_filing.py). Carries action= (attach | merge | create) and the
 # record's code; its photos and videos then arrive as drive.mirrored.
 DRIVE_FOLDER_FILED = "drive.folder_filed"
+# The site was brought in line with the projects' Drive folders
+# (drive_media_sync.py): carries imported=, moved=, hidden=, restored= counts,
+# and trigger= (worker | admin). Hides held back by the safety limit log
+# drive.sync_failed with reason=unexpected instead.
+DRIVE_MEDIA_SYNCED = "drive.media_synced"
 
 DRIVE_EVENTS = (
     DRIVE_FOLDER_CREATED, DRIVE_UPLOAD_STARTED, DRIVE_UPLOAD_COMPLETED,
     DRIVE_UPLOAD_REJECTED, DRIVE_UPLOAD_FAILED, DRIVE_MIRRORED, DRIVE_SYNC_FAILED,
-    DRIVE_FOLDER_MOVED, DRIVE_FOLDER_RENAMED, DRIVE_FOLDER_FILED,
+    DRIVE_FOLDER_MOVED, DRIVE_FOLDER_RENAMED, DRIVE_FOLDER_FILED, DRIVE_MEDIA_SYNCED,
 )
 
 # ---------------------------------------------------------------------------

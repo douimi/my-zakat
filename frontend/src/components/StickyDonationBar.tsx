@@ -29,7 +29,7 @@ const HIDDEN_ON = [
   '/my-requests',
 ]
 
-const isHiddenOn = (pathname: string) =>
+export const isHiddenOn = (pathname: string) =>
   HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))
 
 /**

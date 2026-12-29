@@ -18,6 +18,7 @@ import {
   type UnfiledFolder, type UnfiledListing, type FilingTarget, type FilingOutcome, type RecentFiling,
 } from '../../utils/driveFilingApi'
 import { matchesCode, PARTNER_PROJECTS, DONATION_APPEALS } from '../../utils/projectCodes'
+import DriveMediaSync from './DriveMediaSync'
 
 const shortDate = (iso: string | null) =>
   iso ? new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' }) : '—'
@@ -407,6 +408,8 @@ const AdminDriveFoldersToFile = () => {
           </p>
         </>}
       />
+
+      {data?.enabled && <DriveMediaSync />}
 
       {outcome && (
         <div className="flex gap-3 rounded-xl border border-green-200 bg-green-50 p-4 text-sm text-green-900" role="status">

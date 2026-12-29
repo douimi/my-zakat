@@ -1097,6 +1097,10 @@ class MediaAsset(Base):
     # 'site' (uploaded here) or 'drive' (dropped into the folder, imported).
     drive_file_id = Column(String(128), nullable=True, unique=True)
     drive_md5 = Column(String(64), nullable=True)
+    # Hidden by drive_media_sync.py because its Drive file left every project
+    # folder (migration 56); the status it had, to restore when it comes back.
+    drive_hidden_at = Column(DateTime, nullable=True)
+    drive_hidden_status = Column(String(20), nullable=True)
     source = Column(String(10), nullable=False, default="site", server_default="site")
     title = Column(String(200), nullable=True)
     description = Column(Text, nullable=True)

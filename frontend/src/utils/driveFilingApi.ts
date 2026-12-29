@@ -96,12 +96,47 @@ export interface FilingOutcome {
   message: string
 }
 
+/** One line of the Drive → site media sync plan (drive_media_sync.py). */
+export interface SyncItem {
+  asset_id?: number
+  import_id?: number
+  filename: string
+  media_type?: string
+  kind?: string
+  status?: string
+  from?: string
+  to?: string
+  back_to?: string
+}
+
+export interface MediaSyncPlan {
+  complete: boolean
+  problems: string[]
+  projects: number
+  files_seen: number
+  imports: number
+  moves: number
+  hides: number
+  restores: number
+  hides_held_back: boolean
+  lists: { imports: SyncItem[]; moves: SyncItem[]; hides: SyncItem[]; restores: SyncItem[] }
+  worker_enabled?: boolean
+  applied?: { imported: number; moved: number; hidden: number; restored: number }
+}
+
 export const driveFilingAPI = {
   list: async (refresh = false): Promise<UnfiledListing> =>
     (await api.get('/api/drive-folders/unfiled', { params: refresh ? { refresh: true } : undefined })).data,
 
   file: async (folderId: string, body: FileRequest): Promise<FilingOutcome> =>
     (await api.post(`/api/drive-folders/unfiled/${encodeURIComponent(folderId)}/file`, body)).data,
+
+  /** What syncing the site with the projects' Drive folders would change. Changes nothing. */
+  mediaSyncPreview: async (): Promise<MediaSyncPlan> => (await api.get('/api/drive-folders/media-sync')).data,
+
+  /** Sync now; `forceHides` confirms hides the safety limit held back. */
+  mediaSyncApply: async (forceHides = false): Promise<MediaSyncPlan> =>
+    (await api.post('/api/drive-folders/media-sync/apply', { force_hides: forceHides })).data,
 
   /** A preview the list showed, through our API (never a Drive link). */
   thumbnailUrl: (fileId: string): string =>

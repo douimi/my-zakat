@@ -9,6 +9,9 @@ Admin only. See drive_filing.py.
   POST /api/drive-folders/unfiled/{folder_id}/file        file one: {"attach_to": "P7" (project number),
                                                            "merge": bool} or {"create": {...}},
                                                            plus "publish": bool
+  GET  /api/drive-folders/media-sync                      what syncing the site with the projects' Drive
+                                                           folders would change (drive_media_sync.py)
+  POST /api/drive-folders/media-sync/apply                do it now: {"force_hides": bool}
 """
 from __future__ import annotations
 
@@ -107,3 +110,53 @@ def file_folder(
     # Queue the imports now rather than at the next worker pass.
     background_tasks.add_task(drive_filing.scan_after_filing, filing.id)
     return {"filing_id": filing.id, **outcome}
+
+
+# ── Drive → site media sync (drive_media_sync.py) ────────────────────────
+
+class MediaSyncRequest(BaseModel):
+    # Apply hides the safety limit held back (an admin checked the Drive).
+    force_hides: bool = False
+
+
+SYNC_LIST_LIMIT = 200
+
+
+def _public_plan(plan) -> dict:
+    """The plan for the admin: counts, and each list without internal refs."""
+    def clean(items):
+        return [{k: v for k, v in item.items() if k not in ("to_ref", "file_id")} for item in items[:SYNC_LIST_LIMIT]]
+    return {**plan.summary(), "lists": {
+        "imports": clean(plan.imports), "moves": clean(plan.moves),
+        "hides": clean(plan.hides), "restores": clean(plan.restores),
+    }}
+
+
+@router.get("/media-sync")
+def media_sync_preview(db: Session = Depends(get_db), admin: User = Depends(get_current_admin)):
+    """What a sync would change, without changing anything."""
+    import drive_media_sync
+    if not drive_client.is_enabled():
+        raise HTTPException(status_code=503, detail="Google Drive is not configured on this server.")
+    try:
+        plan = drive_media_sync.build_plan(db)
+    except Exception as exc:
+        logger.warning("Media sync preview failed: %s", exc)
+        raise HTTPException(status_code=502, detail=DRIVE_DOWN)
+    return {**_public_plan(plan), "worker_enabled": drive_media_sync.is_enabled()}
+
+
+@router.post("/media-sync/apply")
+def media_sync_apply(body: MediaSyncRequest, db: Session = Depends(get_db),
+                     admin: User = Depends(get_current_admin)):
+    """Sync now. New files go to the review queue; nothing is ever deleted."""
+    import drive_media_sync
+    if not drive_client.is_enabled():
+        raise HTTPException(status_code=503, detail="Google Drive is not configured on this server.")
+    try:
+        plan = drive_media_sync.build_plan(db)
+    except Exception as exc:
+        logger.warning("Media sync failed: %s", exc)
+        raise HTTPException(status_code=502, detail=DRIVE_DOWN)
+    counts = drive_media_sync.apply_plan(db, plan, force_hides=body.force_hides, trigger="admin")
+    return {"applied": counts, **_public_plan(plan)}

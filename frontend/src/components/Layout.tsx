@@ -4,6 +4,7 @@ import { Helmet } from 'react-helmet-async'
 import Header from './Header'
 import Footer from './Footer'
 import StickyDonationBar from './StickyDonationBar'
+import AppealSpotlightGate from './AppealSpotlightGate'
 import ClosingCta from './trust/ClosingCta'
 import { getGlobalJsonLd } from '../utils/seo'
 import { useSocialLinks } from '../hooks/useSiteSettings'
@@ -39,6 +40,7 @@ const Layout = () => {
       <ClosingCta />
       <Footer />
       <StickyDonationBar />
+      <AppealSpotlightGate />
     </div>
   )
 }

@@ -11,12 +11,13 @@
  * Both read GET /api/field-projects once, through the same react-query key.
  */
 import { useState } from 'react'
-import { useQuery } from 'react-query'
 import { Link } from 'react-router-dom'
 import { ArrowRight, HeartHandshake, Home as HomeIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { ProjectGridSkeleton, ProjectItemGrid } from '../OurProjectsSection'
-import { fetchProjects, hasMedia, type ProjectItem } from '../../utils/fieldProjectsApi'
+import { hasMedia, type ProjectItem } from '../../utils/fieldProjectsApi'
+import { isOpenAppeal, useProjects } from '../../utils/openAppeals'
+import { ProjectCard } from '../FundraisingProjectsSection'
 import { defineMessages, useFormat, useT } from '../../i18n'
 import { C } from '../../i18n/common'
 import { useSponsorshipStats } from '../../hooks/useSponsorshipStats'
@@ -104,17 +105,9 @@ const OtherWaysToGive = () => {
 }
 
 const PREVIEW = 3
-const OPEN_STATUSES = ['active', 'upcoming']
 
-export const useProjects = () =>
-  useQuery('field-projects', () => fetchProjects(), { retry: 1, staleTime: 5 * 60 * 1000 })
-
-const isFullyFunded = (item: ProjectItem) => !!item.fundraising && item.fundraising.progress_percent >= 100
-
-/** Still collecting: open (or about to open) and short of its goal. */
-export const isOpenAppeal = (item: ProjectItem) =>
-  item.kind === 'fundraising' && !!item.fundraising && !item.completed
-  && OPEN_STATUSES.includes(item.fundraising.status) && !isFullyFunded(item)
+// Kept here as re-exports: the widget and tests import them from this module.
+export { useProjects, isOpenAppeal }
 
 interface BlockProps {
   id: string
@@ -126,9 +119,11 @@ interface BlockProps {
   className: string
   /** Shown after the cards; with it, the section stays even when there are no cards. */
   extra?: ReactNode
+  /** How a lone card is shown, when it should not sit alone in a three-column grid. */
+  single?: (item: ProjectItem) => ReactNode
 }
 
-const Block = ({ id, eyebrow, title, lead, link, items, className, extra }: BlockProps) => {
+const Block = ({ id, eyebrow, title, lead, link, items, className, extra, single }: BlockProps) => {
   const t = useT()
   const [showAll, setShowAll] = useState(false)
   if (items !== null && items.length === 0 && !extra) return null
@@ -150,7 +145,8 @@ const Block = ({ id, eyebrow, title, lead, link, items, className, extra }: Bloc
           <ProjectGridSkeleton label={t(M.loading)} />
         ) : (
           <>
-            {visible.length > 0 && <ProjectItemGrid items={visible} />}
+            {visible.length === 1 && single ? single(visible[0])
+              : visible.length > 0 && <ProjectItemGrid items={visible} />}
             {items.length > visible.length && (
               <div className="mt-10 text-center">
                 <button type="button" className="btn-secondary" onClick={() => setShowAll(true)}>
@@ -185,6 +181,10 @@ export const OpenAppeals = ({ className = 'section' }: { className?: string }) =
       items={items}
       className={className}
       extra={thin ? <OtherWaysToGive /> : undefined}
+      // One appeal: shown wide (its poster in full beside the figures), not as a lone small card.
+      single={(item) => item.fundraising
+        ? <ProjectCard project={item.fundraising} media={item} layout="wide" />
+        : <ProjectItemGrid items={[item]} />}
     />
   )
 }

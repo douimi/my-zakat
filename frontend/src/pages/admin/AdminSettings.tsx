@@ -268,6 +268,38 @@ const AdminSettings = () => {
         </Collapsible>
 
         <Collapsible
+          title="Appeal pop-up"
+          preview={valueOf('appeal_spotlight_enabled') === 'false'
+            ? 'Off'
+            : `On · “Not now” keeps it away ${valueOf('appeal_spotlight_snooze_days') || '3'} days`}
+        >
+          <p className="help-text -mt-1 mb-3">
+            A card that slides in at the bottom corner with one open appeal, chosen at random, about 12 seconds into a
+            visit (or after a screen of scrolling). Once a visit at most, never on the donation form, calculators,
+            forms or legal pages, and never while a campaign pop-up runs. Each visitor’s choice is kept in their own
+            browser.
+          </p>
+          <ToggleRow
+            label="Show the appeal pop-up"
+            hint="Off: no pop-up anywhere. Nothing shows anyway when no appeal is open."
+            checked={valueOf('appeal_spotlight_enabled') !== 'false'}
+            disabled={updateMutation.isLoading}
+            onToggle={() => saveKey('appeal_spotlight_enabled',
+              valueOf('appeal_spotlight_enabled') === 'false' ? 'true' : 'false', 'Appeal pop-up on the public site')}
+          />
+          <div className="mt-3 max-w-xs">
+            <KeyField
+              id="appeal-spotlight-days"
+              label="Days of quiet after “Not now”"
+              value={valueOf('appeal_spotlight_snooze_days')}
+              placeholder="3"
+              validate={(v) => (v === '' || /^\d{1,3}$/.test(v) ? null : 'A whole number of days, for example 3.')}
+              onSave={(v) => saveKey('appeal_spotlight_snooze_days', v, 'Days the appeal pop-up stays away after Not now')}
+            />
+          </div>
+        </Collapsible>
+
+        <Collapsible
           title="Homepage donation form"
           preview={(() => {
             const written = PRESET_AMOUNTS.filter((amount) => valueOf(exampleKey(amount, 'en'))).length

@@ -215,6 +215,26 @@ async def import_field_media(ctx: dict[str, Any]) -> None:
         logger.info("import_field_media: %s ready for review", done)
 
 
+async def sync_drive_media(ctx: dict[str, Any]) -> None:
+    """Every 10 min, bring the site's project media in line with the projects'
+    Drive folders (drive_media_sync.py): new files to review, moved files
+    refiled, removed files hidden. Off with DRIVE_MEDIA_SYNC=off."""
+    import asyncio
+
+    import drive_media_sync
+
+    def _run() -> dict:
+        db = SessionLocal()
+        try:
+            return drive_media_sync.run_pass(db)
+        finally:
+            db.close()
+
+    counts = await asyncio.to_thread(_run)
+    if counts and any(counts.values()):
+        logger.info("sync_drive_media: %s", counts)
+
+
 # ─────────────────────────────────────────────────────────────────────
 # Worker settings (consumed by `arq backend.marketing.queue.WorkerSettings`)
 # ─────────────────────────────────────────────────────────────────────
@@ -242,6 +262,7 @@ class WorkerSettings:
         cron(sync_mailboxes, minute=set(range(0, 60, 2)), second=40, timeout=600),
         cron(sync_site_to_drive, minute=set(range(1, 60, 2)), second=10, timeout=600),
         cron(import_field_media, second=50, timeout=3600, unique=True),
+        cron(sync_drive_media, minute=set(range(7, 60, 10)), second=30, timeout=900, unique=True),
     ]
     redis_settings = _redis_settings()
     max_jobs = 10

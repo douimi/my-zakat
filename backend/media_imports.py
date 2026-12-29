@@ -192,8 +192,9 @@ def process_one(db: Session, row: MediaImport) -> bool:
         asset.fundraising_project_id = None if row.proposal_id else row.fundraising_project_id
         asset.owner_id = row.owner_id
         asset.drive_file_id = row.drive_file_id
-        # 'drive': found in a folder staff made in Drive (drive_filing.py).
-        asset.source = {"portal": "portal", "drive_folder": "drive"}.get(row.source, "site")
+        # 'drive': found in a folder staff made in Drive (drive_filing.py), or
+        # in a project's Drive folder by the sync (drive_media_sync.py).
+        asset.source = {"portal": "portal", "drive_folder": "drive", "drive_sync": "drive"}.get(row.source, "site")
         asset.status = "submitted"
         if row.publish:
             # The admin who filed the folder chose "publish right away": that
