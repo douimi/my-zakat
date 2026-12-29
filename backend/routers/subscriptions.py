@@ -220,3 +220,122 @@ async def send_newsletter(
         "sent_count": email_count,
         "subject": newsletter.subject
     }
+
+
+# ─────────────────────────────────────────────────────────────────────
+# Email sign-up with confirmation (homepage "News from the field")
+# ─────────────────────────────────────────────────────────────────────
+#
+# Double opt-in: the address is stored with wants_email = False and a
+# single-use token, and a confirmation email is queued. Only the click on that
+# link sets wants_email = True, which is what the marketing audience reads
+# (marketing/audience.py), and writes the opt-in to email_consent_log. The
+# answer is the same whatever the address's state, so the form cannot be used
+# to find out who is on the list.
+
+import secrets as _secrets
+import time as _time
+from collections import defaultdict as _defaultdict, deque as _deque
+from typing import Literal as _Literal
+
+from pydantic import EmailStr as _EmailStr, Field as _Field
+from sqlalchemy import func as _func
+
+EMAIL_SIGNUP_CONSENT_TEXT = (
+    "I would like to receive news from MyZakat's projects and zakat reminders by email. "
+    "I can unsubscribe at any time."
+)
+# One confirmation email per address per this many minutes, however often the form is sent.
+CONFIRM_RESEND_MINUTES = 10
+# Sign-ups per IP per hour, counted per worker process (approximate on purpose:
+# it only has to stop a script mailing confirmations to strangers in bulk).
+SIGNUPS_PER_IP_PER_HOUR = 10
+_recent_signups: dict[str, _deque] = _defaultdict(_deque)
+
+
+class EmailSignupRequest(BaseModel):
+    email: _EmailStr
+    source: str = _Field("home", max_length=50, pattern=r"^[a-z0-9_-]+$")
+    lang: _Literal["en", "ar"] = "en"
+
+
+class EmailConfirmRequest(BaseModel):
+    token: str = _Field(min_length=20, max_length=64)
+
+
+def _ip_over_limit(ip: str) -> bool:
+    now = _time.monotonic()
+    hits = _recent_signups[ip]
+    while hits and now - hits[0] > 3600:
+        hits.popleft()
+    if len(hits) >= SIGNUPS_PER_IP_PER_HOUR:
+        return True
+    hits.append(now)
+    return False
+
+
+def _send_confirmation(email: str, token: str, lang: str) -> None:
+    import email_service  # local: keeps this router importable without the mail stack
+
+    email_service.send_email_signup_confirmation(email, token, lang)
+
+
+@router.post("/email-signup")
+async def email_signup(payload: EmailSignupRequest, request: Request, db: Session = Depends(get_db)):
+    """Start an email sign-up: store the address unconfirmed and mail the link."""
+    accepted = {"ok": True}
+    if _ip_over_limit(_client_ip(request) or "unknown"):
+        raise HTTPException(status_code=429, detail="Too many sign-ups from this address. Please try again later.")
+
+    email = payload.email.strip().lower()
+    now = datetime.utcnow()
+    row = db.query(Subscription).filter(_func.lower(Subscription.email) == email).first()
+
+    if row and row.wants_email:
+        return accepted  # already on the list: nothing to confirm, same answer
+    if row and row.email_confirm_sent_at and (now - row.email_confirm_sent_at).total_seconds() < CONFIRM_RESEND_MINUTES * 60:
+        return accepted  # a link went out moments ago
+
+    token = _secrets.token_urlsafe(32)
+    if row is None:
+        row = Subscription(email=email, wants_email=False, wants_sms=False)
+        db.add(row)
+    row.email_source = payload.source
+    row.email_confirm_token = token
+    row.email_confirm_sent_at = now
+    db.commit()
+
+    _send_confirmation(email, token, payload.lang)
+    logger.info("Email sign-up started (source=%s)", payload.source)
+    return accepted
+
+
+@router.post("/email-confirm")
+async def email_confirm(payload: EmailConfirmRequest, request: Request, db: Session = Depends(get_db)):
+    """The click on the mailed link: the address joins the list."""
+    from marketing.compliance import log_consent, unsuppress_email
+
+    row = db.query(Subscription).filter(Subscription.email_confirm_token == payload.token).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="This link has already been used or is no longer valid.")
+
+    row.wants_email = True
+    row.email_confirmed_at = datetime.utcnow()
+    row.email_confirm_token = None
+    if not row.subscribed_at:
+        row.subscribed_at = row.email_confirmed_at
+    db.commit()
+
+    # A visitor who once unsubscribed from marketing and now asks again is back on.
+    unsuppress_email(db, row.email, scope="marketing")
+    log_consent(
+        db,
+        row.email,
+        action="opt_in",
+        source=f"email_signup:{row.email_source or 'unknown'}",
+        ip_address=_client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        consent_text=EMAIL_SIGNUP_CONSENT_TEXT,
+    )
+    logger.info("Email sign-up confirmed (source=%s)", row.email_source)
+    return {"ok": True}

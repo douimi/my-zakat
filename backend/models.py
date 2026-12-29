@@ -192,6 +192,12 @@ class Subscription(Base):
     sms_consent_at = Column(DateTime, nullable=True)
     sms_consent_ip = Column(String(45), nullable=True)
     sms_consent_text = Column(Text, nullable=True)
+    # Email sign-up with confirmation (migration 55). wants_email stays False
+    # until the visitor clicks the link mailed to them.
+    email_source = Column(String(50), nullable=True)
+    email_confirm_token = Column(String(64), nullable=True, index=True)
+    email_confirm_sent_at = Column(DateTime, nullable=True)
+    email_confirmed_at = Column(DateTime, nullable=True)
 
 
 class DonationSubscription(Base):
@@ -243,6 +249,14 @@ class SlideshowSlide(Base):
     image_url = Column(String(500), nullable=True)  # Preferred: direct image URL
     cta_text = Column(String(100), nullable=True)
     cta_url = Column(String(500), nullable=True)
+    # The slide's words on the /ar site (migration 55). Without title_ar the
+    # Arabic homepage shows the photo under its own fixed heading.
+    title_ar = Column(String(255), nullable=True)
+    description_ar = Column(Text, nullable=True)
+    cta_text_ar = Column(String(100), nullable=True)
+    # Optional run of dates (UTC): outside it the public list leaves the slide out.
+    starts_at = Column(DateTime, nullable=True)
+    ends_at = Column(DateTime, nullable=True)
     display_order = Column(Integer, default=0)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)

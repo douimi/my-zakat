@@ -21,6 +21,7 @@ import { useCounts } from '../../components/sponsorship/useCounts'
 import { defineMessages, useFormat, useLocale, usePick, useT } from '../../i18n'
 import { C } from '../../i18n/common'
 import { errorDetail, fetchCase, startCheckout, type PublicDetail } from '../../utils/sponsorshipApi'
+import { attributionFields } from '../../utils/attribution'
 
 const MIN_CENTS = 1000
 const SHARES = [2500, 5000, 10000]
@@ -133,6 +134,7 @@ const SponsorBox = ({ profile }: { profile: PublicDetail }) => {
     try {
       const session = await startCheckout(profile.reference, {
         name: donorName.trim(), email: address.trim(), monthly_amount_cents: amount, lang: locale,
+        ...attributionFields(),
       })
       if (session.url) {
         window.location.assign(session.url)

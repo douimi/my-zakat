@@ -1,0 +1,30 @@
+{% extends "layouts/base.html" %}
+{% block content %}
+{% if lang == "ar" %}
+<div dir="rtl" style="text-align: right;">
+<h2 style="color: #1e2a5e; margin: 0 0 20px 0; font-size: 20px;">أكّد اشتراكك</h2>
+<p>السلام عليكم،</p>
+<p>طلبتَ تلقّي أخبار مشاريع MyZakat وتذكيرات الزكاة عبر البريد الإلكتروني. اضغط الزر أدناه لتأكيد الاشتراك:</p>
+<p style="text-align: center; margin: 30px 0;">
+    <a href="{{ confirm_link }}" class="btn">تأكيد الاشتراك</a>
+</p>
+<p style="color: #6b7280; font-size: 14px;">أو انسخ هذا الرابط والصقه في متصفحك:</p>
+<p dir="ltr" style="color: #1e2a5e; font-size: 13px; word-break: break-all; background-color: #f9fafb; border-radius: 4px; padding: 10px; text-align: left;">{{ confirm_link }}</p>
+<p style="color: #6b7280; font-size: 12px; margin-top: 28px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
+    إن لم تطلب هذا الاشتراك فتجاهل هذه الرسالة، ولن تصلك منا رسائل أخرى. ويمكنك إلغاء الاشتراك في أي وقت من الرابط الموجود في كل رسالة.
+</p>
+</div>
+{% else %}
+<h2 style="color: #1e2a5e; margin: 0 0 20px 0; font-size: 20px;">Confirm your subscription</h2>
+<p>Assalamu alaikum,</p>
+<p>You asked to receive news from MyZakat's projects and zakat reminders by email. Please confirm by clicking the button below:</p>
+<p style="text-align: center; margin: 30px 0;">
+    <a href="{{ confirm_link }}" class="btn">Confirm my subscription</a>
+</p>
+<p style="color: #6b7280; font-size: 14px;">Or copy and paste this link into your browser:</p>
+<p style="color: #1e2a5e; font-size: 13px; word-break: break-all; background-color: #f9fafb; border-radius: 4px; padding: 10px;">{{ confirm_link }}</p>
+<p style="color: #6b7280; font-size: 12px; margin-top: 28px; padding-top: 16px; border-top: 1px solid #e5e7eb;">
+    If you did not ask for this, ignore this email and you will not hear from us again. Every email we send has a link to unsubscribe at any time.
+</p>
+{% endif %}
+{% endblock %}

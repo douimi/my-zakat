@@ -6,6 +6,7 @@ import { PageHeader, LoadingBlock, Collapsible } from '../../components/admin'
 import { settingsAPI } from '../../utils/api'
 import type { Setting } from '../../types'
 import { SOCIAL_NETWORKS, isProfileUrl } from '../../utils/org'
+import { PRESET_AMOUNTS, exampleKey } from '../../components/home/QuickDonate'
 
 interface SettingForm {
   key: string
@@ -266,6 +267,38 @@ const AdminSettings = () => {
           </div>
         </Collapsible>
 
+        <Collapsible
+          title="Homepage donation form"
+          preview={(() => {
+            const written = PRESET_AMOUNTS.filter((amount) => valueOf(exampleKey(amount, 'en'))).length
+            return written ? `${written} of ${PRESET_AMOUNTS.length} amounts say what they do` : 'No amount examples yet'
+          })()}
+        >
+          <p className="help-text -mt-1 mb-3">
+            One short line per amount, shown under the amounts when a donor picks it, e.g. “feeds a family of five
+            for a week”. Write only what the program team has confirmed with current costs. An amount left empty shows
+            no line. Saves when you leave the field.
+          </p>
+          {PRESET_AMOUNTS.map((amount) => (
+            <div key={amount} className="grid gap-x-4 sm:grid-cols-2">
+              <KeyField
+                id={`qd-example-${amount}`}
+                label={`$${amount} (English)`}
+                value={valueOf(exampleKey(amount, 'en'))}
+                placeholder="feeds a family of five for a week"
+                onSave={(v) => saveKey(exampleKey(amount, 'en'), v, `What $${amount} does, homepage donation form`)}
+              />
+              <KeyField
+                id={`qd-example-${amount}-ar`}
+                label={`$${amount} (Arabic)`}
+                value={valueOf(exampleKey(amount, 'ar'))}
+                dir="rtl"
+                onSave={(v) => saveKey(exampleKey(amount, 'ar'), v, `What $${amount} does, homepage donation form, Arabic`)}
+              />
+            </div>
+          ))}
+        </Collapsible>
+
         <Collapsible title="Social media" preview={socialCount ? `${socialCount} profile${socialCount > 1 ? 's' : ''} linked` : 'No profiles linked yet'}>
           <p className="help-text -mt-1 mb-3">
             Paste the full address of each official profile (https://…). Icons appear in the site footer and on the
@@ -289,7 +322,7 @@ const AdminSettings = () => {
           <Collapsible title="Sticky donation bar" preview={onOff(isOn(stickyDonationBarSetting))}>
             <ToggleRow
               label="Enable Sticky Donation Bar"
-              hint="A quick-donate bar along the bottom of every page."
+              hint="A quick-donate bar along the bottom of every page. On the homepage it appears once the visitor has scrolled past the donation form."
               checked={isOn(stickyDonationBarSetting)}
               disabled={updateMutation.isLoading}
               onToggle={() => save(stickyDonationBarSetting, isOn(stickyDonationBarSetting) ? 'false' : 'true')}

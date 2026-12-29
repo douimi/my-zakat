@@ -1,0 +1,124 @@
+# Dev environment: the `dev` branch, on the production VPS, on production's
+# database. The client reviews here before a change is merged into main.
+#
+#   http://<VPS IP>:8081   (no DNS change; HTTP; password-protected, noindex)
+#
+# Deployed by the "Deploy dev" job in .github/workflows (push to `dev`), which
+# also fills the variables below. See docs/DEV_ENVIRONMENT.md.
+#
+# It shares production's data, so it is careful with it:
+#   - No worker. Production's worker already sends the email queue, the
+#     follow-ups, the mailbox and Drive syncs; a second one would do it all twice.
+#   - No media clean-up at start-up (STARTUP_MEDIA_CLEANUP=false): only
+#     production deletes files.
+#   - Stripe in test mode only. The deploy refuses to start without sk_test_ /
+#     pk_test_ keys, so no real card is ever charged from here. A test donation
+#     is still written to the shared database (status pending: no webhook comes
+#     back to dev).
+#   - Schema changes reach the shared database before main: the job applies the
+#     "pre" (additive) migrations and never the "post" (destructive) ones, so
+#     production's code keeps working on the wider schema.
+#   - Logs carry service="backend-dev", which production's Grafana panels
+#     ({service="backend"}) do not select.
+#
+# Anything edited in dev's admin console is edited in production too: same
+# database. Say so to whoever reviews.
+
+name: myzakat-dev
+
+networks:
+  dev:
+    external: false
+  # Production's private network, for the database, Redis and MinIO.
+  prod-internal:
+    external: true
+    name: ${PROD_INTERNAL_NETWORK:?set by the deploy job}
+
+volumes:
+  # Files production's backend keeps on disk (older uploads), shared so dev shows them.
+  prod-uploads:
+    external: true
+    name: ${PROD_UPLOADS_VOLUME:?set by the deploy job}
+  # Dev's own Drive cache: disposable, and kept apart from production's.
+  dev-drive-cache:
+
+services:
+  backend-dev:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: myzakat-dev-backend
+    restart: unless-stopped
+    # Two workers are plenty for one reviewer.
+    command: ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000", "--workers", "2", "--timeout-keep-alive", "65", "--log-level", "info", "--no-access-log"]
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+    env_file:
+      - ${PROD_ENV_FILE:?set by the deploy job}
+    environment:
+      - PYTHONUNBUFFERED=1
+      - LOG_LEVEL=${LOG_LEVEL:-INFO}
+      - DATABASE_URL=postgresql://${POSTGRES_USER:-myzakat_user}:${POSTGRES_PASSWORD}@db:5432/myzakat
+      - SECRET_KEY=${SECRET_KEY}
+      # Test mode only (checked by the deploy job before anything starts).
+      - STRIPE_SECRET_KEY=${DEV_STRIPE_SECRET_KEY:?test key required}
+      - STRIPE_PUBLISHABLE_KEY=${DEV_STRIPE_PUBLISHABLE_KEY:?test key required}
+      - STRIPE_WEBHOOK_SECRET=
+      - FRONTEND_URL=${DEV_PUBLIC_URL:?set by the deploy job}
+      # "production" keeps create_all() off: the schema belongs to migrations/.
+      - ENVIRONMENT=production
+      - STARTUP_MEDIA_CLEANUP=false
+      - API_HOST=0.0.0.0
+      - API_PORT=8000
+      - S3_ENDPOINT=http://minio:9000
+      - S3_ACCESS_KEY=${MINIO_ROOT_USER:-minioadmin}
+      - S3_SECRET_KEY=${MINIO_ROOT_PASSWORD:-minioadmin}
+      - S3_BUCKET_NAME=${S3_BUCKET_NAME:-myzakat-media}
+      - S3_REGION=${S3_REGION:-us-east-1}
+      - S3_USE_SSL=false
+      - S3_PUBLIC_URL=${S3_PUBLIC_URL:-http://31.97.131.31:9000}
+      - REDIS_URL=redis://redis:6379/0
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - RESEND_FROM_EMAIL=${RESEND_FROM_EMAIL:-noreply@myzakat.org}
+      - RESEND_FROM_NAME=${RESEND_FROM_NAME:-MyZakat}
+      - RESEND_REPLY_TO=${RESEND_REPLY_TO:-info@myzakat.org}
+      - RESEND_WEBHOOK_SECRET=${RESEND_WEBHOOK_SECRET}
+      - METALS_API_KEY=${METALS_API_KEY:-}
+      - METALS_API_URL=${METALS_API_URL:-https://api.metals.dev/v1/latest}
+      - GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON=${GOOGLE_DRIVE_SERVICE_ACCOUNT_JSON:-}
+      - GOOGLE_DRIVE_SHARED_DRIVE_ID=${GOOGLE_DRIVE_SHARED_DRIVE_ID:-}
+      - GOOGLE_DRIVE_ROOT_FOLDER_ID=${GOOGLE_DRIVE_ROOT_FOLDER_ID:-}
+      - GOOGLE_DRIVE_IMPERSONATE=${GOOGLE_DRIVE_IMPERSONATE:-}
+      - SITE_MEDIA_STORAGE=${SITE_MEDIA_STORAGE:-}
+      - DRIVE_CACHE_DIR=/app/cache/drive
+      - DRIVE_CACHE_MAX_MB=512
+    volumes:
+      - prod-uploads:/app/uploads
+      - dev-drive-cache:/app/cache/drive
+    networks:
+      - dev
+      - prod-internal
+
+  frontend-dev:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Same origin: this container's nginx passes /api to backend-dev.
+        VITE_API_URL: ${DEV_PUBLIC_URL:?set by the deploy job}
+        VITE_STRIPE_PUBLISHABLE_KEY: ${DEV_STRIPE_PUBLISHABLE_KEY:?test key required}
+        NGINX_CONF: nginx.dev.conf
+    container_name: myzakat-dev-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend-dev
+    ports:
+      - "${DEV_PORT:-8081}:80"
+    volumes:
+      # Written by the deploy job from the DEV_BASIC_AUTH secret.
+      - ${DEV_HTPASSWD_FILE:?set by the deploy job}:/etc/nginx/.htpasswd:ro
+    networks:
+      - dev

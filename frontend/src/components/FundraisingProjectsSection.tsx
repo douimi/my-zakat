@@ -277,10 +277,10 @@ export const ProjectCard = ({ project, media, layout = 'grid' }: {
           // Wide: the whole image (appeal posters carry text), over a blurred copy of itself.
           <>
             <img src={image} alt="" aria-hidden="true" className="absolute inset-0 h-full w-full scale-110 object-cover opacity-60 blur-2xl" />
-            <img src={image} alt="" className="relative h-full w-full object-contain" loading="lazy" />
+            <img src={image} alt={title} className="relative h-full w-full object-contain" loading="lazy" />
           </>
         ) : image ? (
-          <img src={image} alt="" className="photo-zoom h-full w-full object-cover" loading="lazy" />
+          <img src={image} alt={title} className="photo-zoom h-full w-full object-cover" loading="lazy" />
         ) : (
           <div className="flex h-full w-full items-center justify-center" aria-hidden="true">
             <HeartHandshake className="h-12 w-12 text-sand-300" />

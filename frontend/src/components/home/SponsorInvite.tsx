@@ -1,8 +1,13 @@
 /**
  * Homepage invitation to monthly sponsorship (kafala), with the two doors:
- * orphans and families. No counts: a door is hidden when the public stats say
- * nothing is published behind it (an empty list would hurt more than help);
- * while the stats are unknown both doors show.
+ * orphans and families. A door is hidden when the public stats say nothing is
+ * published behind it (an empty list would hurt more than help); while the
+ * stats are unknown both doors show.
+ *
+ * Above the doors, two live figures when there is something to say: how many
+ * profiles are waiting for a sponsor and what they still need each month, all
+ * together ("4 families are waiting · $850 a month still needed", the audit's
+ * week-one message). A figure at zero is never shown.
  *
  * The photo is the family (or orphan) program's own photo from the API. A
  * sponsorship profile photo is never used here: it would present one real
@@ -11,9 +16,10 @@
 import { useQuery } from 'react-query'
 import { Link } from 'react-router-dom'
 import { ArrowRight, BadgeCheck, EyeOff, RefreshCw } from 'lucide-react'
-import { defineMessages, useT } from '../../i18n'
+import { defineMessages, useFormat, useT } from '../../i18n'
 import { C } from '../../i18n/common'
-import { fetchStats } from '../../utils/sponsorshipApi'
+import { useSponsorshipStats } from '../../hooks/useSponsorshipStats'
+import { programCategoriesAPI } from '../../utils/api'
 import type { ProgramCategory } from '../../types'
 
 const M = defineMessages({
@@ -28,14 +34,27 @@ const M = defineMessages({
   verified: { en: 'Every profile is checked against documents before it is published.', ar: 'يُراجَع كل ملف بالاستناد إلى الوثائق قبل نشره.' },
   anonymous: { en: 'The family never learns who you are.', ar: 'لا تعرف الأسرة هويتك أبدًا.' },
   stop: { en: 'You can stop at any time, with no commitment period.', ar: 'يمكنك التوقف متى شئت، دون مدة التزام.' },
+  waitingLabel: { en: 'waiting for a sponsor', ar: 'بانتظار كافل' },
+  familyOne: { en: 'family', ar: 'أسرة' },
+  familyMany: { en: 'families', ar: 'أسر' },
+  orphanOne: { en: 'orphan', ar: 'يتيم' },
+  orphanMany: { en: 'orphans', ar: 'أيتام' },
+  neededLabel: { en: 'still needed each month', ar: 'ما زال مطلوبًا كل شهر' },
+  figures: { en: 'Sponsorship today', ar: 'الكفالة اليوم' },
 })
 
 /** Program slugs whose photo can stand for sponsorship, in order of preference. */
 const PHOTO_SLUGS = ['helping-families', 'orphan-care']
 
-const SponsorInvite = ({ categories, className = 'section' }: { categories?: ProgramCategory[]; className?: string }) => {
+const SponsorInvite = ({ categories: given, className = 'section' }: { categories?: ProgramCategory[]; className?: string }) => {
   const t = useT()
-  const { data: stats } = useQuery('sponsorship-stats', fetchStats, { retry: 1, staleTime: 5 * 60 * 1000 })
+  // The programs list (same cache key as the programs pages), for the photo, unless the page passes it.
+  const { data: fetched } = useQuery<ProgramCategory[]>('program-categories', () => programCategoriesAPI.getAll(true), {
+    retry: 1, staleTime: 5 * 60 * 1000, enabled: !given,
+  })
+  const categories = given ?? fetched
+  const { money, number } = useFormat()
+  const { data: stats } = useSponsorshipStats()
 
   const showOrphans = !stats || stats.orphan.published > 0
   const showFamilies = !stats || stats.family.published > 0
@@ -46,6 +65,13 @@ const SponsorInvite = ({ categories, className = 'section' }: { categories?: Pro
     .find((url): url is string => Boolean(url && url.trim()))
 
   const title = showOrphans && showFamilies ? M.titleBoth : showFamilies ? M.titleFamily : M.titleOrphan
+
+  // Live figures, zeros left out.
+  const waiting = [
+    { count: stats?.family.waiting ?? 0, one: M.familyOne, many: M.familyMany },
+    { count: stats?.orphan.waiting ?? 0, one: M.orphanOne, many: M.orphanMany },
+  ].filter((w) => w.count > 0)
+  const neededCents = (stats?.family.remaining_monthly_cents ?? 0) + (stats?.orphan.remaining_monthly_cents ?? 0)
   const points = [
     { Icon: BadgeCheck, text: t(M.verified) },
     { Icon: EyeOff, text: t(M.anonymous) },
@@ -64,6 +90,23 @@ const SponsorInvite = ({ categories, className = 'section' }: { categories?: Pro
           <p className="eyebrow">{t(M.eyebrow)}</p>
           <h2 id="home-sponsor-title" className="section-title mt-2">{t(title)}</h2>
           <p className="section-lead">{t(M.lead)}</p>
+          {(waiting.length > 0 || neededCents > 0) && (
+            <dl aria-label={t(M.figures)} className="mt-6 inline-flex flex-wrap gap-x-10 gap-y-4 rounded-2xl bg-accent-50 px-5 py-4 ring-1 ring-accent-100">
+              {/* Label first for screen readers ("families waiting for a sponsor: 4"), shown under the figure. */}
+              {waiting.map((w) => (
+                <div key={w.one.en} className="flex flex-col-reverse">
+                  <dt className="text-sm text-gray-700">{t(w.count === 1 ? w.one : w.many)} {t(M.waitingLabel)}</dt>
+                  <dd className="font-heading text-3xl font-semibold text-primary-950 tabular-nums">{number(w.count)}</dd>
+                </div>
+              ))}
+              {neededCents > 0 && (
+                <div className="flex flex-col-reverse">
+                  <dt className="text-sm text-gray-700">{t(M.neededLabel)}</dt>
+                  <dd className="font-heading text-3xl font-semibold text-primary-950 tabular-nums">{money(neededCents)}</dd>
+                </div>
+              )}
+            </dl>
+          )}
           <ul className="mt-6 space-y-3">
             {points.map(({ Icon, text }) => (
               <li key={text} className="flex items-start gap-3 text-gray-700">

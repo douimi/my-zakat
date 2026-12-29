@@ -1,8 +1,8 @@
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException, status
 from sqlalchemy.orm import Session
-from sqlalchemy import desc, func
+from sqlalchemy import desc, func, or_
 from typing import List, Optional
-from datetime import datetime
+from datetime import datetime, timezone
 import os
 import traceback
 
@@ -20,13 +20,42 @@ router = APIRouter()
 UPLOAD_DIR = "uploads/media/images"
 
 
+def _naive_utc(value: Optional[datetime]) -> Optional[datetime]:
+    """The columns are plain TIMESTAMPs holding UTC: drop any offset after converting."""
+    if value is None or value.tzinfo is None:
+        return value
+    return value.astimezone(timezone.utc).replace(tzinfo=None)
+
+
+def _check_dates(data: dict, slide: Optional[SlideshowSlide] = None) -> None:
+    """Normalise starts_at / ends_at in place and refuse a run that ends before it starts."""
+    for key in ("starts_at", "ends_at"):
+        if key in data:
+            data[key] = _naive_utc(data[key])
+    starts = data.get("starts_at", slide.starts_at if slide else None)
+    ends = data.get("ends_at", slide.ends_at if slide else None)
+    if starts and ends and ends <= starts:
+        raise HTTPException(status_code=400, detail="The end date must come after the start date.")
+
+
 @router.get("/", response_model=List[SlideshowSlideResponse])
 async def get_slideshow_slides(active_only: bool = False, db: Session = Depends(get_db)):
-    """Get all slideshow slides, optionally filtered to active only"""
+    """Get all slideshow slides, optionally filtered to active only.
+
+    active_only is the homepage's list: switched on, and inside the slide's run
+    of dates when it has one (starts_at / ends_at, UTC), so a campaign slide
+    goes up and comes down on its own. The admin list (active_only=false)
+    shows every slide, scheduled or past.
+    """
     try:
         query = db.query(SlideshowSlide)
         if active_only:
-            query = query.filter(SlideshowSlide.is_active == True)
+            now = datetime.utcnow()
+            query = query.filter(
+                SlideshowSlide.is_active == True,
+                or_(SlideshowSlide.starts_at.is_(None), SlideshowSlide.starts_at <= now),
+                or_(SlideshowSlide.ends_at.is_(None), SlideshowSlide.ends_at > now),
+            )
         # Handle NULL display_order values by using COALESCE to default to a large number
         # This puts NULL values at the end
         slides = query.order_by(
@@ -47,6 +76,11 @@ async def get_slideshow_slides(active_only: bool = False, db: Session = Depends(
                     'image_url': slide.image_url,
                     'cta_text': slide.cta_text,
                     'cta_url': slide.cta_url,
+                    'title_ar': slide.title_ar,
+                    'description_ar': slide.description_ar,
+                    'cta_text_ar': slide.cta_text_ar,
+                    'starts_at': slide.starts_at,
+                    'ends_at': slide.ends_at,
                     'display_order': slide.display_order if slide.display_order is not None else 0,
                     'is_active': slide.is_active if slide.is_active is not None else True,
                     'created_at': slide.created_at if slide.created_at is not None else datetime.utcnow(),
@@ -91,9 +125,10 @@ async def create_slideshow_slide(
     current_admin = Depends(get_current_admin)
 ):
     """Create a new slideshow slide"""
+    # Use model_dump() for Pydantic v2 compatibility
+    slide_data = slide.model_dump() if hasattr(slide, 'model_dump') else slide.dict()
+    _check_dates(slide_data)  # outside the try: its 400 must not become a 500
     try:
-        # Use model_dump() for Pydantic v2 compatibility
-        slide_data = slide.model_dump() if hasattr(slide, 'model_dump') else slide.dict()
         db_slide = SlideshowSlide(**slide_data)
         db.add(db_slide)
         db.commit()
@@ -120,6 +155,7 @@ async def update_slideshow_slide(
     
     # Use model_dump() for Pydantic v2 compatibility
     update_data = slide_update.model_dump(exclude_unset=True) if hasattr(slide_update, 'model_dump') else slide_update.dict(exclude_unset=True)
+    _check_dates(update_data, slide)
     
     # Handle image file deletion when image fields are updated
     # Delete old image_filename if being cleared or changed

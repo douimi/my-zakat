@@ -151,6 +151,11 @@ class CheckoutRequest(BaseModel):
     email: EmailStr
     monthly_amount_cents: int = Field(gt=0, le=svc.MAX_MONTHLY_CENTS)
     lang: Literal["en", "ar"] = "en"
+    # Campaign tags of the link the visitor arrived by (frontend utils/attribution.ts).
+    utm_source: Optional[str] = Field(None, max_length=100)
+    utm_medium: Optional[str] = Field(None, max_length=100)
+    utm_campaign: Optional[str] = Field(None, max_length=100)
+    utm_content: Optional[str] = Field(None, max_length=100)
 
 
 class CodeRequest(BaseModel):

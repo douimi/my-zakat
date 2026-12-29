@@ -5,6 +5,7 @@ import { C } from '../i18n/common'
 import { ORG } from '../utils/org'
 import TrustStrip from './trust/TrustStrip'
 import SocialLinks from './trust/SocialLinks'
+import { useOrphanDoorOpen } from '../hooks/useSponsorshipStats'
 
 /**
  * Footer, on every public page. Its top row repeats the facts a donor can
@@ -68,6 +69,7 @@ const linkClass = 'text-primary-100 transition-colors hover:text-white hover:und
 
 const Footer = () => {
   const t = useT()
+  const orphanDoor = useOrphanDoorOpen()
   return (
     <footer className="bg-primary-900 text-white">
       {/* Facts a donor can check, and where to follow us. */}
@@ -107,7 +109,7 @@ const Footer = () => {
             <div key={group.title.en}>
               <h2 className={headingClass}>{t(group.title)}</h2>
               <ul className="space-y-2.5 text-sm">
-                {group.links.map((link) => (
+                {group.links.filter((link) => orphanDoor || link.to !== '/sponsor/orphans').map((link) => (
                   <li key={link.to}>
                     <Link to={link.to} className={linkClass}>{t(link.label)}</Link>
                   </li>

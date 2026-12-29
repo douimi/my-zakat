@@ -1,8 +1,6 @@
 import { Routes, Route, Navigate } from 'react-router-dom'
 
-import { Elements } from '@stripe/react-stripe-js'
 
-import { loadStripe } from '@stripe/stripe-js'
 
 import { ToastProvider } from './contexts/ToastContext'
 
@@ -12,7 +10,6 @@ import Layout from './components/Layout'
 
 import AdminRoute from './components/AdminRoute'
 
-import AdminLayout from './components/AdminLayout'
 
 import UserRoute from './components/UserRoute'
 
@@ -31,6 +28,11 @@ import { useLocale } from './i18n'
 
 
 // Lazy load all pages for code splitting - reduces initial bundle size
+
+const AdminLayout = lazy(() => import('./components/AdminLayout'))
+
+// Stripe Elements, only around the pages that take a payment.
+const WithStripe = lazy(() => import('./components/WithStripe'))
 
 const Home = lazy(() => import('./pages/Home'))
 
@@ -146,6 +148,7 @@ const TermsOfService = lazy(() => import('./pages/TermsOfService'))
 const SmsOptIn = lazy(() => import('./pages/SmsOptIn'))
 
 const Unsubscribe = lazy(() => import('./pages/Unsubscribe'))
+const SubscribeConfirm = lazy(() => import('./pages/SubscribeConfirm'))
 
 const SubmitProposal = lazy(() => import('./pages/SubmitProposal'))
 
@@ -207,7 +210,7 @@ const AdminSponsorshipTransfers = lazy(() => import('./pages/admin/sponsorship/A
 
 // Initialize Stripe
 
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '')
+// Stripe loads only on the pages that take a payment: see components/WithStripe.
 
 
 
@@ -319,7 +322,7 @@ function App() {
 
       <ToastProvider>
 
-        <Elements stripe={stripePromise}>
+        <>
 
           <ScrollToTop />
 
@@ -339,7 +342,7 @@ function App() {
 
                 <Route path="faq" element={<Faq />} />
 
-                <Route path="donate" element={<Donate />} />
+                <Route path="donate" element={<WithStripe><Donate /></WithStripe>} />
 
                 <Route path="donation-success" element={<DonationSuccess />} />
 
@@ -396,6 +399,7 @@ function App() {
                 <Route path="sms-opt-in" element={en(<SmsOptIn />)} />
 
                 <Route path="unsubscribe" element={<Unsubscribe />} />
+                <Route path="subscribe/confirm" element={<SubscribeConfirm />} />
 
                 <Route path="submit-proposal" element={<SubmitProposal />} />
 
@@ -421,7 +425,7 @@ function App() {
 
                 <Route path="sponsor/apply/:kind" element={<SponsorApply />} />
 
-                <Route path="sponsor/:ref" element={<SponsorProfile />} />
+                <Route path="sponsor/:ref" element={<WithStripe><SponsorProfile /></WithStripe>} />
 
                 <Route path="my-requests" element={<MyRequests />} />
 
@@ -539,7 +543,7 @@ function App() {
 
           </Suspense>
 
-        </Elements>
+        </>
 
       </ToastProvider>
 

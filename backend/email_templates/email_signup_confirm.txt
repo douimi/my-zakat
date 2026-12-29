@@ -1,0 +1,23 @@
+{% if lang == "ar" %}أكّد اشتراكك في أخبار MyZakat
+
+السلام عليكم،
+
+طلبتَ تلقّي أخبار مشاريع MyZakat وتذكيرات الزكاة عبر البريد الإلكتروني. افتح الرابط التالي لتأكيد الاشتراك:
+
+{{ confirm_link }}
+
+إن لم تطلب هذا الاشتراك فتجاهل هذه الرسالة، ولن تصلك منا رسائل أخرى.
+
+— فريق MyZakat
+{% else %}Confirm your subscription to MyZakat news
+
+Assalamu alaikum,
+
+You asked to receive news from MyZakat's projects and zakat reminders by email. Please confirm by opening this link:
+
+{{ confirm_link }}
+
+If you did not ask for this, ignore this email and you will not hear from us again.
+
+— The MyZakat Team
+{% endif %}

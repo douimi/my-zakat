@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from 'react-query'
 import { useForm } from 'react-hook-form'
-import { Image as ImageIcon, Edit, Trash2, Save, Plus, ArrowUp, ArrowDown, Eye, EyeOff } from 'lucide-react'
+import { Image as ImageIcon, Edit, Trash2, Save, Plus, ArrowUp, ArrowDown, Eye, EyeOff, CalendarClock, Languages } from 'lucide-react'
 import { PageHeader, LoadingBlock, EmptyState, StatusBadge, Modal } from '../../components/admin'
 import { slideshowAPI } from '../../utils/api'
 import { useToast } from '../../contexts/ToastContext'
@@ -16,6 +16,12 @@ interface SlideshowSlide {
   image_url?: string
   cta_text?: string
   cta_url?: string
+  title_ar?: string | null
+  description_ar?: string | null
+  cta_text_ar?: string | null
+  /** UTC, without offset (the API's plain TIMESTAMP). */
+  starts_at?: string | null
+  ends_at?: string | null
   display_order: number
   is_active: boolean
 }
@@ -26,8 +32,53 @@ interface SlideForm {
   image_url: string
   cta_text: string
   cta_url: string
+  title_ar: string
+  description_ar: string
+  cta_text_ar: string
+  /** YYYY-MM-DD in the admin's own time zone; '' for no limit. */
+  starts_on: string
+  ends_on: string
   display_order: number
   is_active: boolean
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000
+const pad = (n: number) => String(n).padStart(2, '0')
+const localDay = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+/** The API's UTC timestamp as a Date (it carries no offset). */
+const fromApi = (value?: string | null) => (value ? new Date(/[zZ]|[+-]\d\d:\d\d$/.test(value) ? value : `${value}Z`) : null)
+
+/** A start date shows the slide from that day's midnight, local time. */
+const startToApi = (day: string) => (day ? new Date(`${day}T00:00:00`).toISOString() : null)
+/** An end date keeps it up through that whole day: it comes down at the next midnight. */
+const endToApi = (day: string) => (day ? new Date(new Date(`${day}T00:00:00`).getTime() + DAY_MS).toISOString() : null)
+const startFromApi = (value?: string | null) => { const d = fromApi(value); return d ? localDay(d) : '' }
+const endFromApi = (value?: string | null) => { const d = fromApi(value); return d ? localDay(new Date(d.getTime() - DAY_MS)) : '' }
+
+/** The fields both create and update send. Empty optional texts and dates are sent as null, so they can be cleared. */
+const toPayload = (data: SlideForm) => ({
+  title: data.title,
+  description: data.description || undefined,
+  image_url: data.image_url || undefined,
+  cta_text: data.cta_text || undefined,
+  cta_url: data.cta_url || undefined,
+  title_ar: (data.title_ar || '').trim() || null,
+  description_ar: (data.description_ar || '').trim() || null,
+  cta_text_ar: (data.cta_text_ar || '').trim() || null,
+  starts_at: startToApi(data.starts_on),
+  ends_at: endToApi(data.ends_on),
+  display_order: data.display_order,
+  is_active: data.is_active,
+})
+
+/** Whether the homepage shows the slide today, by its dates. */
+const scheduleOf = (slide: SlideshowSlide, now = new Date()) => {
+  const starts = fromApi(slide.starts_at)
+  const ends = fromApi(slide.ends_at)
+  if (starts && starts > now) return { state: 'scheduled' as const, text: `Starts ${starts.toLocaleDateString()}` }
+  if (ends && ends <= now) return { state: 'ended' as const, text: `Ended ${new Date(ends.getTime() - DAY_MS).toLocaleDateString()}` }
+  if (ends) return { state: 'running' as const, text: `Until ${new Date(ends.getTime() - DAY_MS).toLocaleDateString()}` }
+  return null
 }
 
 const AdminSlideshow = () => {
@@ -42,15 +93,7 @@ const AdminSlideshow = () => {
   const { register, handleSubmit, reset, setValue, watch } = useForm<SlideForm>()
   
   const createMutation = useMutation(
-    (data: SlideForm) => slideshowAPI.create({
-      title: data.title,
-      description: data.description || undefined,
-      image_url: data.image_url || undefined,
-      cta_text: data.cta_text || undefined,
-      cta_url: data.cta_url || undefined,
-      display_order: data.display_order,
-      is_active: data.is_active,
-    }),
+    (data: SlideForm) => slideshowAPI.create(toPayload(data)),
     {
       onSuccess: () => {
         queryClient.invalidateQueries('admin-slideshow')
@@ -58,22 +101,14 @@ const AdminSlideshow = () => {
         setShowForm(false)
         showSuccess('Success', 'Slide created successfully')
       },
-      onError: () => {
-        showError('Error', 'Failed to create slide')
+      onError: (err: { response?: { data?: { detail?: string } } }) => {
+        showError('Error', typeof err?.response?.data?.detail === 'string' ? err.response.data.detail : 'Failed to create slide')
       }
     }
   )
 
   const updateMutation = useMutation(
-    ({ id, data }: { id: number; data: Partial<SlideForm> }) => slideshowAPI.update(id, {
-      title: data.title,
-      description: data.description || undefined,
-      image_url: data.image_url || undefined,
-      cta_text: data.cta_text || undefined,
-      cta_url: data.cta_url || undefined,
-      display_order: data.display_order,
-      is_active: data.is_active,
-    }),
+    ({ id, data }: { id: number; data: SlideForm }) => slideshowAPI.update(id, toPayload(data)),
     {
       onSuccess: () => {
         queryClient.invalidateQueries('admin-slideshow')
@@ -82,8 +117,8 @@ const AdminSlideshow = () => {
         setShowForm(false)
         showSuccess('Success', 'Slide updated successfully')
       },
-      onError: () => {
-        showError('Error', 'Failed to update slide')
+      onError: (err: { response?: { data?: { detail?: string } } }) => {
+        showError('Error', typeof err?.response?.data?.detail === 'string' ? err.response.data.detail : 'Failed to update slide')
       }
     }
   )
@@ -127,6 +162,11 @@ const AdminSlideshow = () => {
     setValue('image_url', slide.image_url || slide.image_filename ? (slide.image_url || `/api/uploads/media/images/${slide.image_filename}`) : '')
     setValue('cta_text', slide.cta_text || '')
     setValue('cta_url', slide.cta_url || '')
+    setValue('title_ar', slide.title_ar || '')
+    setValue('description_ar', slide.description_ar || '')
+    setValue('cta_text_ar', slide.cta_text_ar || '')
+    setValue('starts_on', startFromApi(slide.starts_at))
+    setValue('ends_on', endFromApi(slide.ends_at))
     setValue('display_order', slide.display_order)
     setValue('is_active', slide.is_active)
   }
@@ -214,7 +254,7 @@ const AdminSlideshow = () => {
         title="Slideshow"
         icon={ImageIcon}
         count={slides?.length}
-        description="Homepage slides, shown in display order (lowest first)."
+        description="The homepage's first screen. Each active slide shows its photo, title, text and button beside the donation form, in display order (lowest first)."
         actions={newButton}
       />
 
@@ -273,9 +313,22 @@ const AdminSlideshow = () => {
                   {slide.description && (
                     <p className="text-sm text-gray-600 mt-1 line-clamp-2">{slide.description}</p>
                   )}
-                  <p className="mt-1 text-xs text-gray-500">
-                    Order {slide.display_order}
-                    {!slide.is_active && ' · Hidden from homepage slideshow'}
+                  <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-gray-500">
+                    <span>Order {slide.display_order}</span>
+                    {!slide.is_active && <span>Hidden from homepage slideshow</span>}
+                    {(() => {
+                      const schedule = scheduleOf(slide)
+                      return schedule && (
+                        <span className={`inline-flex items-center gap-1 ${schedule.state === 'running' ? '' : 'font-medium text-amber-700'}`}>
+                          <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />
+                          {schedule.text}{schedule.state !== 'running' && ' · not on the homepage now'}
+                        </span>
+                      )
+                    })()}
+                    <span className={`inline-flex items-center gap-1 ${slide.title_ar ? '' : 'text-amber-700'}`}>
+                      <Languages className="h-3.5 w-3.5" aria-hidden="true" />
+                      {slide.title_ar ? 'Arabic ready' : 'No Arabic: photo only on /ar'}
+                    </span>
                   </p>
                 </div>
 
@@ -383,8 +436,47 @@ const AdminSlideshow = () => {
                 id="slide-cta-url"
                 {...register('cta_url')}
                 className="input-field"
-                placeholder="e.g., /donate"
+                placeholder="e.g., /projects/winter-blankets"
               />
+            </div>
+          </div>
+          <p className="help-text -mt-3">
+            Link the button to one appeal, a sponsorship page or a calculator. A button to plain /donate is not shown:
+            the donation form already sits beside every slide. Leave both empty for no button.
+          </p>
+
+          <div className="border-t border-gray-100 pt-4 space-y-4">
+            <div>
+              <p className="text-sm font-semibold text-gray-900">Arabic version (shown on the /ar site)</p>
+              <p className="help-text">Without an Arabic title, Arabic visitors see this slide's photo under the site's own Arabic heading.</p>
+            </div>
+            <div>
+              <label htmlFor="slide-title-ar" className="label">Title (Arabic)</label>
+              <input id="slide-title-ar" dir="rtl" {...register('title_ar')} className="input-field" />
+            </div>
+            <div>
+              <label htmlFor="slide-description-ar" className="label">Description (Arabic)</label>
+              <textarea id="slide-description-ar" dir="rtl" rows={2} {...register('description_ar')} className="input-field" />
+            </div>
+            <div>
+              <label htmlFor="slide-cta-text-ar" className="label">Button text (Arabic)</label>
+              <input id="slide-cta-text-ar" dir="rtl" {...register('cta_text_ar')} className="input-field" placeholder="تبرّع للحملة" />
+              <p className="help-text">Uses the same link as the English button.</p>
+            </div>
+          </div>
+
+          <div className="border-t border-gray-100 pt-4">
+            <p className="text-sm font-semibold text-gray-900">When to show it (optional)</p>
+            <p className="help-text mb-3">For a campaign: the slide goes up on the first day and comes down after the last, on its own. Leave empty to show it whenever it is active.</p>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="slide-starts" className="label">First day</label>
+                <input id="slide-starts" type="date" {...register('starts_on')} className="input-field" />
+              </div>
+              <div>
+                <label htmlFor="slide-ends" className="label">Last day</label>
+                <input id="slide-ends" type="date" {...register('ends_on')} className="input-field" />
+              </div>
             </div>
           </div>
 

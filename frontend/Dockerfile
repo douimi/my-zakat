@@ -24,11 +24,15 @@ RUN npm run build
 # Production stage
 FROM nginx:alpine
 
+# nginx.conf in production; the dev environment passes nginx.dev.conf
+# (docker-compose.dev.yml), which also forwards /api and asks for a password.
+ARG NGINX_CONF=nginx.conf
+
 # Copy built assets from build stage
 COPY --from=build /app/dist /usr/share/nginx/html
 
 # Copy nginx configuration
-COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY ${NGINX_CONF} /etc/nginx/conf.d/default.conf
 
 # Expose port 80
 EXPOSE 80

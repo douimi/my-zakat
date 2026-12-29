@@ -575,6 +575,18 @@ export const subscriptionsAPI = {
     const response = await api.post('/api/subscriptions/send-newsletter', newsletter)
     return response.data
   },
+
+  /** Public sign-up: stores the address unconfirmed and mails a confirmation link. */
+  emailSignup: async (body: { email: string; source: string; lang: 'en' | 'ar' }) => {
+    const response = await api.post('/api/subscriptions/email-signup', body)
+    return response.data as { ok: boolean }
+  },
+
+  /** The click on that link. 404 when the link was used already or is unknown. */
+  emailConfirm: async (token: string) => {
+    const response = await api.post('/api/subscriptions/email-confirm', { token })
+    return response.data as { ok: boolean }
+  },
 }
 
 // Admin API
@@ -683,6 +695,11 @@ export const slideshowAPI = {
     image_url?: string
     cta_text?: string
     cta_url?: string
+    title_ar?: string | null
+    description_ar?: string | null
+    cta_text_ar?: string | null
+    starts_at?: string | null
+    ends_at?: string | null
     display_order?: number
     is_active?: boolean
   }) => {
@@ -697,6 +714,11 @@ export const slideshowAPI = {
     image_url?: string
     cta_text?: string
     cta_url?: string
+    title_ar?: string | null
+    description_ar?: string | null
+    cta_text_ar?: string | null
+    starts_at?: string | null
+    ends_at?: string | null
     display_order?: number
     is_active?: boolean
   }) => {

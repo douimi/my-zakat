@@ -41,3 +41,9 @@ backend/certificates/
 
 # Visual brainstorming companion session files
 .superpowers/
+
+# Client audits: internal, the repository is public
+docs/audits/
+
+# Dev environment password file (written by the deploy job)
+.htpasswd-dev

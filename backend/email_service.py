@@ -406,3 +406,21 @@ def send_proposal_access_code(*, email: str, code: str, ttl_minutes: int = 10) -
         context={"code": code, "ttl_minutes": ttl_minutes},
         category="transactional",
     )
+
+
+def send_email_signup_confirmation(email: str, token: str, lang: str = "en") -> bool:
+    """The double opt-in link for the homepage email sign-up (routers/subscriptions.py)."""
+    prefix = "/ar" if lang == "ar" else ""
+    confirm_link = f"{FRONTEND_URL.rstrip('/')}{prefix}/subscribe/confirm?token={token}"
+    subject = (
+        "أكّد اشتراكك في أخبار MyZakat" if lang == "ar"
+        else "Confirm your subscription to MyZakat news"
+    )
+    return _enqueue(
+        "email_signup_confirm",
+        to_email=email,
+        subject=subject,
+        context={"confirm_link": confirm_link, "lang": lang},
+        category="transactional",
+        idempotency_key=f"email-signup-{token[:32]}",
+    )

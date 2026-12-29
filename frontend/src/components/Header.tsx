@@ -10,6 +10,7 @@ import NavDropdown, { navItemClass, navPanelItemClass } from './nav/NavDropdown'
 import {
   ABOUT_LINKS, ABOUT_PATHS, SPONSOR_LINKS, ZAKAT_GROUPS, ZAKAT_PATHS, isSponsorPath, matchesPath,
 } from './nav/navLinks'
+import { useOrphanDoorOpen } from '../hooks/useSponsorshipStats'
 import UtilityBar from './nav/UtilityBar'
 import { useLocale, useT } from '../i18n'
 import { C } from '../i18n/common'
@@ -94,6 +95,9 @@ const Header = () => {
     t(C.donateNow)
   const emergencyBannerCtaUrl = settings?.find((s: any) => s.key === 'emergency_banner_cta_url')?.value ||
     '/donate'
+  // No orphan profile published: drop that door rather than lead to an empty page.
+  const orphanDoor = useOrphanDoorOpen()
+  const sponsorLinks = orphanDoor ? SPONSOR_LINKS : SPONSOR_LINKS.filter((item) => item.to !== '/sponsor/orphans')
   const emergencyBannerEnabled = settings?.find((s: any) => s.key === 'emergency_banner_enabled')?.value === 'true'
 
   // Close the mobile menu on navigation and on Escape.
@@ -179,7 +183,7 @@ const Header = () => {
             </Link>
 
             <NavDropdown label={t(C.sponsor)} active={isSponsorActive} panelClassName="w-80">
-              {SPONSOR_LINKS.map((item) => (
+              {sponsorLinks.map((item) => (
                 <Link
                   key={item.to}
                   to={item.to}
@@ -323,7 +327,7 @@ const Header = () => {
               <div>
                 <p className="eyebrow px-3 pb-1">{t(C.sponsor)}</p>
                 <div className="grid grid-cols-2 gap-x-2">
-                  {SPONSOR_LINKS.map((item) => (
+                  {sponsorLinks.map((item) => (
                     <Link key={item.to} to={item.to} onClick={closeMobileMenu} className={mobileItemClass(pathname === item.to)}>
                       {t(item.title)}
                     </Link>

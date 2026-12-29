@@ -89,9 +89,17 @@ export interface PublicDetail extends PublicCard {
   orphan_type?: 'father' | 'mother' | 'both'
 }
 
+export interface KindStats {
+  published: number
+  waiting: number
+  fully_sponsored: number
+  /** What the published profiles still lack each month, together (older servers: absent). */
+  remaining_monthly_cents?: number
+}
+
 export interface Stats {
-  family: { published: number; waiting: number; fully_sponsored: number }
-  orphan: { published: number; waiting: number; fully_sponsored: number }
+  family: KindStats
+  orphan: KindStats
   active_sponsorships: number
   distributed_cents: number
 }
@@ -156,7 +164,11 @@ export const fetchCase = async (ref: string): Promise<PublicDetail> =>
   (await publicApi.get(`${BASE}/cases/${encodeURIComponent(ref)}`)).data
 
 export const startCheckout = async (
-  ref: string, body: { name: string; email: string; monthly_amount_cents: number; lang: 'en' | 'ar' },
+  ref: string,
+  body: {
+    name: string; email: string; monthly_amount_cents: number; lang: 'en' | 'ar'
+    utm_source?: string; utm_medium?: string; utm_campaign?: string; utm_content?: string
+  },
 ): Promise<{ id: string; url: string | null }> =>
   (await publicApi.post(`${BASE}/cases/${encodeURIComponent(ref)}/checkout`, body)).data
 

@@ -54,9 +54,11 @@ interface WhoWeAreProps {
   className?: string
   /** A real photo of the team at work (the homepage passes a gallery photo). */
   photoUrl?: string | null
+  /** What the photo shows, for screen readers and image search. */
+  photoAlt?: string
 }
 
-const WhoWeAre = ({ className = 'section-alt', photoUrl }: WhoWeAreProps) => {
+const WhoWeAre = ({ className = 'section-alt', photoUrl, photoAlt = '' }: WhoWeAreProps) => {
   const t = useT()
   const points = [
     { Icon: BadgeCheck, title: M.registeredTitle, body: t(M.registeredBody) },
@@ -111,7 +113,7 @@ const WhoWeAre = ({ className = 'section-alt', photoUrl }: WhoWeAreProps) => {
         {photoUrl ? (
           <div className="relative pb-24 sm:pb-16">
             <div className="overflow-hidden rounded-3xl bg-sand-200">
-              <img src={photoUrl} alt="" loading="lazy" className="aspect-[4/5] w-full object-cover sm:aspect-[5/4] lg:aspect-[4/5]" />
+              <img src={photoUrl} alt={photoAlt} loading="lazy" className="aspect-[4/5] w-full object-cover sm:aspect-[5/4] lg:aspect-[4/5]" />
             </div>
             <div className="absolute inset-x-4 bottom-0 sm:inset-x-auto sm:start-6 sm:end-24 lg:-start-8 lg:end-12">{promise}</div>
           </div>

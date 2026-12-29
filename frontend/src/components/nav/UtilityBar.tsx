@@ -17,6 +17,7 @@ import { useT } from '../../i18n'
 import { C } from '../../i18n/common'
 import { matchesPath } from './navLinks'
 import { ORG } from '../../utils/org'
+import { useOrphanDoorOpen } from '../../hooks/useSponsorshipStats'
 
 export const PHONE_DISPLAY = ORG.phoneDisplay
 export const PHONE_HREF = ORG.phoneHref
@@ -30,11 +31,20 @@ const linkClass = (active: boolean) =>
 const UtilityBar = () => {
   const t = useT()
   const { pathname } = useLocation()
+  // No orphan profile published: the family door takes the orphan door's place.
+  const orphanDoor = useOrphanDoorOpen()
 
   const shortcuts = [
     { to: '/zakat-calculator', label: t(C.zakatCalculator), Icon: Calculator, className: 'hidden md:inline-flex' },
-    { to: '/sponsor/orphans', label: t(C.sponsorAnOrphan), Icon: User, className: 'hidden min-[420px]:inline-flex' },
-    { to: '/sponsor/families', label: t(C.sponsorAFamily), Icon: Home, className: 'hidden sm:inline-flex' },
+    ...(orphanDoor
+      ? [{ to: '/sponsor/orphans', label: t(C.sponsorAnOrphan), Icon: User, className: 'hidden min-[420px]:inline-flex' }]
+      : []),
+    {
+      to: '/sponsor/families',
+      label: t(C.sponsorAFamily),
+      Icon: Home,
+      className: orphanDoor ? 'hidden sm:inline-flex' : 'hidden min-[420px]:inline-flex',
+    },
   ]
 
   return (

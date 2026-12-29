@@ -158,9 +158,14 @@ if not TESTING_MODE:
         except Exception as e:
             logger.warning("Could not initialize cleanup system: %s", e)
     
-    # Run cleanup in background thread
-    cleanup_thread = threading.Thread(target=run_startup_cleanup, daemon=True)
-    cleanup_thread.start()
+    # Run cleanup in background thread. STARTUP_MEDIA_CLEANUP=false turns it
+    # off: the dev environment shares production's database and media, and
+    # only production may delete files (docker-compose.dev.yml).
+    if os.getenv("STARTUP_MEDIA_CLEANUP", "true").lower() != "false":
+        cleanup_thread = threading.Thread(target=run_startup_cleanup, daemon=True)
+        cleanup_thread.start()
+    else:
+        logger.info("Startup media cleanup disabled (STARTUP_MEDIA_CLEANUP=false)")
 
 app = FastAPI(
     title="MyZakat API",

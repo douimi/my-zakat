@@ -1,4 +1,5 @@
-import { Outlet } from 'react-router-dom'
+import { useEffect } from 'react'
+import { Outlet, useLocation } from 'react-router-dom'
 import { Helmet } from 'react-helmet-async'
 import Header from './Header'
 import Footer from './Footer'
@@ -9,6 +10,7 @@ import { useSocialLinks } from '../hooks/useSiteSettings'
 import LanguageSuggestion from './i18n/LanguageSuggestion'
 import { useT } from '../i18n'
 import { C } from '../i18n/common'
+import { captureAttribution } from '../utils/attribution'
 
 // /login, /register and /verify-email deliberately render outside this layout (see App.tsx).
 // Nothing inside it may carry an accessible name or placeholder containing "Email":
@@ -16,6 +18,11 @@ import { C } from '../i18n/common'
 const Layout = () => {
   const t = useT()
   const social = useSocialLinks()
+  const { search } = useLocation()
+  // Keep a campaign link's tags from whichever page the visitor lands on (audit E4).
+  useEffect(() => {
+    captureAttribution(search)
+  }, [search])
   return (
     <div className="min-h-screen flex flex-col">
       <Helmet>

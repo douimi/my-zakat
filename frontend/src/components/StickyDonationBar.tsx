@@ -29,15 +29,39 @@ const HIDDEN_ON = [
   '/my-requests',
 ]
 
-/**
- * Hidden on these exact paths only (not their sub-pages): the home page hero
- * has its own inline quick-donate widget, so the bar would repeat it.
- */
-const HIDDEN_EXACT = ['/']
-
 const isHiddenOn = (pathname: string) =>
-  HIDDEN_EXACT.includes(pathname)
-  || HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+  HIDDEN_ON.some((path) => pathname === path || pathname.startsWith(`${path}/`))
+
+/**
+ * The homepage's first screen has its own donation form (QuickDonate, marked
+ * data-quick-donate). There the bar waits until that form has scrolled out of
+ * view above, so the two never show at once, and leaves again when the visitor
+ * scrolls back up to it. Elsewhere it always counts as "past".
+ */
+const usePastHomeForm = (onHome: boolean) => {
+  const [past, setPast] = useState(false)
+  useEffect(() => {
+    if (!onHome) return undefined
+    let frame = 0
+    const check = () => {
+      frame = 0
+      const form = document.querySelector('[data-quick-donate]')
+      setPast(!!form && form.getBoundingClientRect().bottom < 0)
+    }
+    const onScroll = () => {
+      if (!frame) frame = window.requestAnimationFrame(check)
+    }
+    check()
+    window.addEventListener('scroll', onScroll, { passive: true })
+    window.addEventListener('resize', onScroll)
+    return () => {
+      window.removeEventListener('scroll', onScroll)
+      window.removeEventListener('resize', onScroll)
+      if (frame) window.cancelAnimationFrame(frame)
+    }
+  }, [onHome])
+  return !onHome || past
+}
 
 /** A field that opens the phone keyboard: the bar would sit on top of it. */
 const isTypingTarget = (el: EventTarget | null) =>
@@ -59,6 +83,7 @@ const StickyDonationBar = () => {
   const { pathname } = useLocation()
   const t = useT()
   const { money } = useFormat()
+  const pastHomeForm = usePastHomeForm(pathname === '/')
 
   useEffect(() => {
     fetchSetting()
@@ -130,7 +155,7 @@ const StickyDonationBar = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 
-  if (!isEnabled || isDismissed || !isVisible || isHiddenOn(pathname)) {
+  if (!isEnabled || isDismissed || !isVisible || isHiddenOn(pathname) || !pastHomeForm) {
     return null
   }
 

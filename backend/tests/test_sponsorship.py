@@ -743,3 +743,12 @@ def test_transfers_are_for_admins_only(client, auth_headers, manager_headers, db
     assert _fund_by_hand(client, manager_headers, case, 1000).status_code == 403
     assert admin(client, manager_headers, "post", "/payouts/plan", json={"period": "2026-11"}).status_code == 403
     assert admin(client, manager_headers, "get", "/payouts/export?period=2026-11").status_code == 403
+
+
+def test_the_stats_add_up_what_the_published_profiles_still_need(client, auth_headers, db_session, sent):
+    published_family(client, auth_headers, db_session)
+    stats = client.get("/api/sponsorship/stats").json()
+    assert stats["family"]["waiting"] == 1
+    # Approved at $100 a month, nobody sponsoring yet: all of it is still needed.
+    assert stats["family"]["remaining_monthly_cents"] == 10000
+    assert stats["orphan"]["remaining_monthly_cents"] == 0

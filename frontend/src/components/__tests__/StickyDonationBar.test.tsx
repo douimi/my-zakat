@@ -61,6 +61,29 @@ describe('StickyDonationBar', () => {
     },
   )
 
+  it('on the homepage, waits until the hero donation form has scrolled away, and leaves when it is back', async () => {
+    let bottom = 600 // the form's lower edge, in viewport pixels
+    const form = document.createElement('form')
+    form.setAttribute('data-quick-donate', '')
+    form.getBoundingClientRect = () => ({ bottom } as DOMRect)
+    document.body.appendChild(form)
+    try {
+      renderAt('/')
+      await new Promise((resolve) => setTimeout(resolve, 1200))
+      expect(screen.queryByRole('complementary', { name: /quick donation/i })).toBeNull()
+
+      bottom = -10
+      window.dispatchEvent(new Event('scroll'))
+      await findBar()
+
+      bottom = 300
+      window.dispatchEvent(new Event('scroll'))
+      await waitFor(() => expect(screen.queryByRole('complementary', { name: /quick donation/i })).toBeNull())
+    } finally {
+      form.remove()
+    }
+  })
+
   it('sends the chosen amount and frequency to /donate', async () => {
     const user = userEvent.setup()
     renderAt('/projects')

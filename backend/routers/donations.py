@@ -45,6 +45,7 @@ stripe_secret_key = os.getenv("STRIPE_SECRET_KEY")
 if stripe_secret_key and stripe_secret_key.startswith(('sk_test_', 'sk_live_')):
     stripe.api_key = stripe_secret_key
 
+UTM_FIELDS = ("utm_source", "utm_medium", "utm_campaign", "utm_content")
 router = APIRouter()
 
 
@@ -1642,7 +1643,13 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
                     existing_sub.status = "active"
                     existing_sub.fundraising_project_id = (
                         _project_from_metadata(metadata) or existing_sub.fundraising_project_id)
+                    # Campaign tags: the ones stored at checkout stand; fill any gap from metadata.
+                    for utm_field in UTM_FIELDS:
+                        if not getattr(existing_sub, utm_field, None) and metadata.get(utm_field):
+                            setattr(existing_sub, utm_field, str(metadata[utm_field])[:100])
                 else:
+                    # Sponsorship checkouts come straight here (no pending row):
+                    # their campaign tags travel in the metadata.
                     db.add(DonationSubscription(
                         stripe_subscription_id=subscription_id,
                         stripe_customer_id=customer_id,
@@ -1654,6 +1661,7 @@ async def stripe_webhook(request: Request, db: Session = Depends(get_db)):
                         payment_day=1,
                         status="active",
                         fundraising_project_id=_project_from_metadata(metadata),
+                        **{f: str(metadata[f])[:100] for f in UTM_FIELDS if metadata.get(f)},
                     ))
 
                 # NOTE: No donation record here. invoice.payment_succeeded

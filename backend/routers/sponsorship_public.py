@@ -81,6 +81,9 @@ async def stats(db: Session = Depends(get_db)):
             "published": len(rows),
             "waiting": sum(1 for c in rows if cov[c.id]["state"] != "full"),
             "fully_sponsored": sum(1 for c in rows if cov[c.id]["state"] == "full"),
+            # What the published profiles still lack each month, all together:
+            # the homepage says "4 families are waiting, $850 a month is still needed".
+            "remaining_monthly_cents": sum(int(cov[c.id]["remaining_cents"]) for c in rows),
         }
     active = db.query(Sponsorship).filter(Sponsorship.status.in_(svc.COMMITTED_STATUSES)).all()
     out["active_sponsorships"] = len(active)
@@ -227,6 +230,9 @@ async def start_checkout(ref: str, payload: CheckoutRequest, db: Session = Depen
         "donor_name": payload.name,
         "payment_day": str(datetime.utcnow().day),
         "payment_month": "",
+        # Campaign tags, filed on the DonationSubscription by the webhook.
+        **{f: v for f in ("utm_source", "utm_medium", "utm_campaign", "utm_content")
+           if (v := (getattr(payload, f) or "").strip())},
     }
     try:
         session = stripe.checkout.Session.create(

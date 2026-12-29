@@ -195,7 +195,7 @@ const CompletedProjectCard = ({ project }: { project: ProjectItem }) => {
     <>
       <div className="relative aspect-[4/3] overflow-hidden bg-sand-100">
         {project.cover_url ? (
-          <img src={getStaticFileUrl(`${project.cover_url}?w=800`)} alt="" loading="lazy"
+          <img src={getStaticFileUrl(`${project.cover_url}?w=800`)} alt={title} loading="lazy"
             className="photo-zoom h-full w-full object-cover" />
         ) : (
           <div className="flex h-full w-full items-center justify-center"><Camera className="h-12 w-12 text-sand-300" aria-hidden="true" /></div>

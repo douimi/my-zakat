@@ -2,13 +2,17 @@ name: Test & Deploy
 
 on:
   push:
-    branches: [main]
+    # main deploys production; dev deploys the review environment on port 8081
+    # (docs/DEV_ENVIRONMENT.md). Both run the tests first.
+    branches: [main, dev]
   pull_request:
     branches: [main]
   workflow_dispatch:
 
 concurrency:
-  group: deploy-production
+  # One production deploy at a time, one dev deploy at a time, never cancelled
+  # halfway; a dev push does not queue behind production or the reverse.
+  group: ${{ github.ref == 'refs/heads/main' && 'deploy-production' || format('ci-{0}', github.ref) }}
   cancel-in-progress: false
 
 # ---------------------------------------------------------------
@@ -295,3 +299,125 @@ jobs:
           else
             echo "::error::Deployment to production failed"
           fi
+
+  # ---------------------------------------------------------------
+  # JOB 4: Dev environment (push to the dev branch)
+  # ---------------------------------------------------------------
+  # Same VPS, same database as production, frontend on port 8081, password
+  # protected. What it shares and how it protects production is written at the
+  # top of docker-compose.dev.yml; how to use it is in docs/DEV_ENVIRONMENT.md.
+  #
+  # Repository secrets it needs (Settings → Secrets and variables → Actions):
+  #   DEV_BASIC_AUTH              user:password for the reviewer (required)
+  #   DEV_STRIPE_SECRET_KEY       sk_test_…  (optional; refused unless it is a TEST key)
+  #   DEV_STRIPE_PUBLISHABLE_KEY  pk_test_…  (optional; without both, payments are off in dev)
+  deploy-dev:
+    name: Deploy dev (port 8081)
+    runs-on: [self-hosted, deploy]
+    timeout-minutes: 20
+    needs: [test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    env:
+      PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+      DEV_STRIPE_SECRET_KEY: ${{ secrets.DEV_STRIPE_SECRET_KEY }}
+      DEV_STRIPE_PUBLISHABLE_KEY: ${{ secrets.DEV_STRIPE_PUBLISHABLE_KEY }}
+      DEV_BASIC_AUTH: ${{ secrets.DEV_BASIC_AUTH }}
+      DEV_PUBLIC_HOST: ${{ vars.DEV_PUBLIC_HOST || '31.97.131.31' }}
+    steps:
+      - name: Deploy dev on VPS
+        run: |
+          set -euo pipefail
+
+          PROD_DIR="/root/prod/my-zakat"
+          DEV_DIR="/root/dev/my-zakat"
+          export DEV_PORT=8081
+          export DEV_PUBLIC_URL="http://${DEV_PUBLIC_HOST}:${DEV_PORT}"
+          export PROD_ENV_FILE="$PROD_DIR/env.production"
+
+          echo "=== Dev deployment started at $(date) ==="
+
+          # ── 1. Never real money, never an open door ─────────────────────
+          # No test keys yet: dev still starts, with payments switched off
+          # (Stripe refuses the placeholder key, so checkout shows an error).
+          if [ -z "$DEV_STRIPE_SECRET_KEY" ] && [ -z "$DEV_STRIPE_PUBLISHABLE_KEY" ]; then
+            echo "::warning::No DEV_STRIPE_* secrets: dev runs with payments off."
+            export DEV_STRIPE_SECRET_KEY="sk_test_payments_off_in_dev"
+            export DEV_STRIPE_PUBLISHABLE_KEY="pk_test_payments_off_in_dev"
+          fi
+          case "$DEV_STRIPE_SECRET_KEY" in
+            sk_test_*) ;;
+            *) echo "::error::DEV_STRIPE_SECRET_KEY must be a Stripe TEST secret key (sk_test_...). Dev never charges real cards."; exit 1 ;;
+          esac
+          case "$DEV_STRIPE_PUBLISHABLE_KEY" in
+            pk_test_*) ;;
+            *) echo "::error::DEV_STRIPE_PUBLISHABLE_KEY must be a Stripe TEST publishable key (pk_test_...)."; exit 1 ;;
+          esac
+          case "$DEV_BASIC_AUTH" in
+            ?*:?*) ;;
+            *) echo "::error::DEV_BASIC_AUTH must be set as user:password. Dev is never served without a password."; exit 1 ;;
+          esac
+          [ -f "$PROD_ENV_FILE" ] || { echo "::error::$PROD_ENV_FILE not found"; exit 1; }
+
+          # ── 2. The dev branch, in its own folder ────────────────────────
+          if [ ! -d "$DEV_DIR/.git" ]; then
+            mkdir -p "$(dirname "$DEV_DIR")"
+            git clone "$(git -C "$PROD_DIR" remote get-url origin)" "$DEV_DIR"
+          fi
+          cd "$DEV_DIR"
+          git fetch origin dev
+          git reset --hard origin/dev
+          echo "Dev at $(git rev-parse --short HEAD)"
+
+          # ── 3. Production's network and upload volume, by inspection ────
+          # (their names carry production's compose project name)
+          export PROD_INTERNAL_NETWORK="$(docker inspect myzakat-db \
+            --format '{{range $name, $_ := .NetworkSettings.Networks}}{{println $name}}{{end}}' | grep '_internal$' | head -1)"
+          export PROD_UPLOADS_VOLUME="$(docker inspect myzakat-backend \
+            --format '{{range .Mounts}}{{if eq .Destination "/app/uploads"}}{{.Name}}{{end}}{{end}}')"
+          if [ -z "$PROD_INTERNAL_NETWORK" ] || [ -z "$PROD_UPLOADS_VOLUME" ]; then
+            echo "::error::Could not find production's network or upload volume (is production running?)"
+            exit 1
+          fi
+          echo "Production network: $PROD_INTERNAL_NETWORK, uploads volume: $PROD_UPLOADS_VOLUME"
+
+          # ── 4. The reviewer's password ──────────────────────────────────
+          export DEV_HTPASSWD_FILE="$DEV_DIR/.htpasswd-dev"
+          dev_user="${DEV_BASIC_AUTH%%:*}"
+          dev_pass="${DEV_BASIC_AUTH#*:}"
+          printf '%s:%s\n' "$dev_user" "$(printf '%s' "$dev_pass" | openssl passwd -apr1 -stdin)" > "$DEV_HTPASSWD_FILE"
+          chmod 644 "$DEV_HTPASSWD_FILE"
+
+          # ── 5. Schema: additive ("pre") migrations only ─────────────────
+          # The database is production's. Never --phase post from here: a
+          # destructive migration runs only with the production deploy.
+          ./scripts/migrate.sh \
+            --compose-file "$PROD_DIR/docker-compose.traefik.yml" --env-file "$PROD_ENV_FILE" --phase pre
+
+          # ── 6. Build and start ──────────────────────────────────────────
+          COMPOSE="docker compose -f docker-compose.dev.yml --env-file $PROD_ENV_FILE"
+          $COMPOSE build backend-dev frontend-dev
+          $COMPOSE up -d
+
+          echo "--- Health ---"
+          ok=""
+          for i in $(seq 1 12); do
+            if docker exec myzakat-dev-backend python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=5)" 2>/dev/null; then
+              ok=1; break
+            fi
+            sleep 5
+          done
+          if [ -z "$ok" ]; then
+            echo "::error::Dev backend did not become healthy"
+            $COMPOSE logs --tail=60 backend-dev
+            exit 1
+          fi
+          # Without the password the site must answer 401.
+          code="$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:${DEV_PORT}/")"
+          [ "$code" = "401" ] || { echo "::error::Dev answered $code without a password (expected 401)"; exit 1; }
+          code="$(curl -s -o /dev/null -w '%{http_code}' -u "$DEV_BASIC_AUTH" "http://localhost:${DEV_PORT}/api/slideshow/?active_only=true")"
+          [ "$code" = "200" ] || { echo "::error::Dev API answered $code through nginx"; $COMPOSE logs --tail=40 frontend-dev backend-dev; exit 1; }
+
+          docker image prune -f
+          $COMPOSE ps
+          echo "::notice::Dev deployed: ${DEV_PUBLIC_URL}"
+          echo "=== Dev deployment completed at $(date) ==="

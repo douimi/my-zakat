@@ -192,6 +192,11 @@ class SlideshowSlideCreate(BaseModel):
     image_url: Optional[str] = None
     cta_text: Optional[str] = None
     cta_url: Optional[str] = None
+    title_ar: Optional[str] = None
+    description_ar: Optional[str] = None
+    cta_text_ar: Optional[str] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
     display_order: Optional[int] = 0
     is_active: Optional[bool] = True
 
@@ -202,6 +207,11 @@ class SlideshowSlideUpdate(BaseModel):
     image_url: Optional[str] = None
     cta_text: Optional[str] = None
     cta_url: Optional[str] = None
+    title_ar: Optional[str] = None
+    description_ar: Optional[str] = None
+    cta_text_ar: Optional[str] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
     display_order: Optional[int] = None
     is_active: Optional[bool] = None
 
@@ -213,6 +223,11 @@ class SlideshowSlideResponse(BaseModel):
     image_url: Optional[str]
     cta_text: Optional[str]
     cta_url: Optional[str]
+    title_ar: Optional[str] = None
+    description_ar: Optional[str] = None
+    cta_text_ar: Optional[str] = None
+    starts_at: Optional[datetime] = None
+    ends_at: Optional[datetime] = None
     display_order: int
     is_active: bool
     created_at: datetime
